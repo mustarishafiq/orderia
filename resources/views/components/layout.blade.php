@@ -1,8 +1,9 @@
-@props(['title', 'at' => null, 'back' => null])
+@props(['title', 'at' => null, 'back' => null, 'tab' => null])
 @php
     $me = auth()->user();
     $bil = \App\Support\Dashboard::counts();
-    $tab = request('tab', 'new');
+    $pulang = \App\Support\Dashboard::returns()['todo'];
+    $tab ??= request('tab', 'new');
     $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
 @endphp
 <!doctype html>
@@ -20,6 +21,7 @@
         <a href="{{ route('orders', ['tab' => $k]) }}" @if ($at === 'orders' && $tab === $k) aria-current="page" @endif><span>{{ $n }}</span><em class="k{{ $w }}">{{ number_format($bil[$k]) }}</em></a>
         @endforeach
     </div>
+    <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
     <a href="{{ route('orders.create') }}" @if ($at === 'create') aria-current="page" @endif><x-ico n="tambah" /><span>{{ __('Manual order') }}</span></a>
     <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>

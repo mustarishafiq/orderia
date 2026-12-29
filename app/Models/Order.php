@@ -17,6 +17,9 @@ class Order extends Model
 
     public const STAMP = ['processing' => 'processed_at', 'ready' => 'packed_at', 'shipped' => 'shipped_at', 'done' => 'done_at', 'cancelled' => 'cancelled_at'];
 
+    /** Status yang tak dikira sebagai jualan. */
+    public const VOID = ['cancelled', 'returned'];
+
     public const PAY = ['cod', 'bank', 'paid'];
 
     protected $guarded = ['id'];
@@ -25,7 +28,7 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['stock_held' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', ...array_values(self::STAMP)], 'datetime');
+        return ['stock_held' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', 'returned_at', ...array_values(self::STAMP)], 'datetime');
     }
 
     public function items(): HasMany
@@ -38,6 +41,11 @@ class Order extends Model
         return $this->hasMany(OrderEvent::class)->orderByDesc('id');
     }
 
+    public function returns(): HasMany
+    {
+        return $this->hasMany(OrderReturn::class)->orderByDesc('id');
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
@@ -45,7 +53,7 @@ class Order extends Model
 
     public static function statusNames(): array
     {
-        return ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'done' => __('Delivered'), 'cancelled' => __('Cancelled')];
+        return ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'done' => __('Delivered'), 'returned' => __('Returned'), 'cancelled' => __('Cancelled')];
     }
 
     public static function holdNames(): array
@@ -66,6 +74,11 @@ class Order extends Model
     public function isOpen(): bool
     {
         return in_array($this->status, ['new', 'processing', 'ready'], true);
+    }
+
+    public function canReturn(): bool
+    {
+        return in_array($this->status, ['shipped', 'done'], true);
     }
 
     public function channelInfo(): array

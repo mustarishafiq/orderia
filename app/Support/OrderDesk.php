@@ -79,6 +79,8 @@ class OrderDesk
         foreach (collect($ids)->chunk(self::CHUNK) as $chunk) {
             $n += DB::transaction(function () use ($chunk, $from, $to, $by) {
                 $ok = Order::whereIn('id', $chunk)->where('status', $from)->when($from === 'new', fn ($q) => $q->whereNull('hold'))
+                    // Parcel yang sedang balik belum tentu sampai kepada pelanggan.
+                    ->when($from === 'shipped', fn ($q) => $q->whereDoesntHave('returns', fn ($r) => $r->where('status', 'waiting')))
                     ->orderBy('id')->lockForUpdate()->pluck('id');
                 if ($ok->isEmpty()) {
                     return 0;
@@ -136,7 +138,7 @@ class OrderDesk
     {
         DB::transaction(function () use ($o, $by) {
             $o = self::lock($o);
-            if ($o->paid_at || $o->status === 'cancelled') {
+            if ($o->paid_at || in_array($o->status, Order::VOID, true)) {
                 return;
             }
             $o->update(['paid_at' => now()]);
@@ -249,7 +251,7 @@ class OrderDesk
         return Order::lockForUpdate()->findOrFail($o->id);
     }
 
-    private static function log(int $order, ?User $by, string $kind, ?string $note = null): void
+    public static function log(int $order, ?User $by, string $kind, ?string $note = null): void
     {
         OrderEvent::create(['order_id' => $order, 'user_id' => $by?->id, 'kind' => $kind, 'note' => $note]);
     }

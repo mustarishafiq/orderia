@@ -20,7 +20,7 @@
     <p><strong data-nama></strong><br><span class="kelabu">{{ __('On the shelf') }}: <span data-ada></span></span></p>
     <div class="tiga">@foreach (['in' => ['tambah', __('Add')], 'out' => ['tolak', __('Take out')], 'count' => ['semula', __('Recount')]] as $k => [$i, $n])<label><input type="radio" name="kind" value="{{ $k }}" @checked($k === 'in')><x-ico :n="$i" /><span>{{ $n }}</span></label>@endforeach</div>
     <label class="md">{{ __('Quantity') }}<input type="number" name="qty" required min="0" max="9999999" inputmode="numeric"></label>
-    <label class="md">{{ __('Note') }} <small>{{ __('(optional)') }}</small><input name="note" maxlength="200" placeholder="{{ __('Example: from supplier, damaged') }}"></label>
+    <label class="md"><span>{{ __('Note') }} <small>{{ __('(optional)') }}</small></span><input name="note" maxlength="200" placeholder="{{ __('Example: from supplier, damaged') }}"></label>
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save stock') }}</button></div></form></x-panel>
 @endcan
 </x-layout>

@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
-    private const TABS = ['new', 'processing', 'ready', 'shipped', 'done', 'hold', 'cancelled', 'all'];
+    private const TABS = ['new', 'processing', 'ready', 'shipped', 'done', 'returned', 'hold', 'cancelled', 'all'];
 
     /** Had sekali tekan. Lebih daripada ni kena tekan sekali lagi. */
     private const BULK = 2000;
@@ -32,7 +32,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer']), 'couriers' => $this->couriers($order)]);
+        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns']), 'couriers' => $this->couriers($order)]);
     }
 
     public function create(Request $r)
@@ -112,7 +112,7 @@ class OrderController extends Controller
     public function labels(Request $r)
     {
         $ids = $this->chosen($r, self::LABELS);
-        $orders = Order::whereIn('id', $ids)->where('status', '!=', 'cancelled')->with('items')->orderBy('id')->get();
+        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with('items')->orderBy('id')->get();
         abort_if($orders->isEmpty(), 404);
         Order::whereIn('id', $orders->pluck('id'))->whereNull('printed_at')->update(['printed_at' => now()]);
 
@@ -122,7 +122,7 @@ class OrderController extends Controller
     public function csv(Request $r)
     {
         [$tab, $hold, $f] = $this->where($r);
-        $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Total (RM)')];
+        $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Total (RM)'), __('Refunded (RM)')];
 
         return response()->streamDownload(function () use ($tab, $hold, $f, $head) {
             $out = fopen('php://output', 'w');
@@ -131,10 +131,10 @@ class OrderController extends Controller
             $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
             fputcsv($out, $head, ',', '"', '');
             $m = fn ($sen) => number_format($sen / 100, 2, '.', '');
-            $this->find($tab, $hold, $f)->with('items')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
+            $this->find($tab, $hold, $f)->with('items')->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
                 $o->number, $o->created_at->format('Y-m-d H:i'), $o->channelInfo()['name'], $o->statusName(), $o->name, nomborTelefon($o->phone), (string) $o->address, (string) $o->postcode, (string) $o->city, (string) $o->state,
                 $o->items->map(fn ($i) => "$i->qty x $i->name".($i->variant ? " $i->variant" : ''))->implode('; '), __($o->courierInfo()['name']), (string) $o->tracking, Order::payNames()[$o->pay],
-                $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total),
+                $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total), $m((int) $o->refunded),
             ]), ',', '"', ''));
         }, 'orderia-'.today()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

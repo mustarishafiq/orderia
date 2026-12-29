@@ -5,6 +5,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
 use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
@@ -46,6 +47,15 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::get('customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
         Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
     });
+
+    Route::get('orders/{order}/return', [ReturnController::class, 'create'])->whereNumber('order')->name('returns.create');
+    Route::post('orders/{order}/return', [ReturnController::class, 'store'])->whereNumber('order');
+    Route::get('returns', [ReturnController::class, 'index'])->name('returns');
+    Route::get('returns/find', [ReturnController::class, 'find'])->name('returns.find');
+    Route::get('returns/{ret}', [ReturnController::class, 'show'])->whereNumber('ret')->name('returns.show');
+    Route::post('returns/{ret}/receive', [ReturnController::class, 'receive'])->middleware('can:stock')->name('returns.receive');
+    Route::post('returns/{ret}/refund', [ReturnController::class, 'refund'])->middleware('can:sales')->name('returns.refund');
+    Route::post('returns/{ret}/cancel', [ReturnController::class, 'cancel'])->name('returns.cancel');
 
     Route::get('products', [ProductController::class, 'index'])->name('products');
     Route::get('stock', [ProductController::class, 'stock'])->name('stock');

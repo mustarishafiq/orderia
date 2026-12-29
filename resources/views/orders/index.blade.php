@@ -5,7 +5,7 @@
     $to = fn (array $x) => route('orders', array_filter([...$q, ...$x]));
     $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay']]));
     $gerak = ['new' => ['main', __('Process'), __('Process orders')], 'processing' => ['kotak', __('Packed'), __('Mark as packed')], 'ready' => ['lori', __('Hand over'), __('Hand to courier')], 'shipped' => ['ok', __('Delivered'), __('Mark as delivered')]][$tab] ?? null;
-    $tabs = ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'hold' => __('Needs attention'), 'done' => __('Delivered'), 'cancelled' => __('Cancelled'), 'all' => __('All orders')];
+    $tabs = ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'hold' => __('Needs attention'), 'done' => __('Delivered'), 'returned' => __('Returned'), 'cancelled' => __('Cancelled'), 'all' => __('All orders')];
     $sub = in_array($tab, ['new', 'hold']) ? ['' => [__('Ready to process'), 'new', ['tab' => 'new', 'hold' => null]], 'address' => [__('Incomplete address'), 'address', ['tab' => 'hold', 'hold' => 'address']], 'stock' => [__('Not enough stock'), 'stock', ['tab' => 'hold', 'hold' => 'stock']], 'unpaid' => [__('Payment not confirmed'), 'unpaid', ['tab' => 'hold', 'hold' => 'unpaid']]] : null;
 @endphp
 <x-layout :title="__('Orders')" at="orders">
@@ -37,7 +37,7 @@
         @if ($orders->total() > $orders->count())<button type="button" class="ln" data-ambil hidden>{{ __('Choose all :n', ['n' => number_format($orders->total())]) }}</button>@endif
         <div class="kanan">
             @if ($gerak)<button class="bt h" data-perlu disabled><x-ico :n="$gerak[0]" /><span>{{ $gerak[2] }}</span></button>@endif
-            @if (! in_array($tab, ['cancelled', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif
+            @if (! in_array($tab, ['cancelled', 'returned', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif
             @can('sales')<a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
         </div>
     </div>

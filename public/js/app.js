@@ -43,6 +43,7 @@ if (bad && last?.path === location.pathname && document.getElementById(last.id))
 } else fromHash();
 document.addEventListener('submit', e => {
   const f = e.target, d = f.closest('dialog');
+  if (d && f.method === 'get') sessionStorage.setItem(KEY, JSON.stringify({ id: d.id, path: location.pathname }));
   if (f.method !== 'post' || e.submitter?.formTarget === '_blank') return;
   if (f.dataset.sent) return e.preventDefault();
   if (d) sessionStorage.setItem(KEY, JSON.stringify({ id: d.id, path: location.pathname, stok: d.id === 'p-laras' ? { ...f.dataset, qty: f.qty.value, kind: f.kind.value } : null }));
@@ -108,5 +109,31 @@ if (man) {
     try { const c = await (await fetch(`${man.dataset.cariPelanggan}?phone=${encodeURIComponent(seen)}`, { headers: { Accept: 'application/json' } })).json(); if (!c.name || seen !== man.phone.value) return; ['name', 'address', 'postcode', 'city', 'state'].forEach(k => { if (!man.elements[k].value && c[k]) man.elements[k].value = c[k]; }); known.hidden = false; } catch { /* borang masih boleh diisi sendiri */ }
   });
   addEventListener('pageshow', sum); sum();
+}
+
+/* ---------- pulangan ---------- */
+const ret = $('[data-pulang]'), chk = $('[data-semak]');
+const put = (i, n) => { i.value = Math.min(+i.max, Math.max(0, n || 0)); };
+[ret, chk].forEach(f => f?.addEventListener('click', e => { const b = e.target.closest('[data-langkah]'); if (!b) return; const i = $('input', b.parentNode); put(i, (parseInt(i.value) || 0) + +b.dataset.langkah); i.dispatchEvent(new Event('input', { bubbles: true })); }));
+[ret, chk].forEach(f => f?.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select()));
+if (ret) {
+  const money = $('[data-duit]', ret); let own = $('.mesej.salah') !== null;
+  const worth = () => {
+    if (!money || own) return;
+    const v = $$('[data-barang]', ret).reduce((t, p) => t + p.dataset.harga * (parseInt($('.bil input', p).value) || 0), 0);
+    money.value = (Math.min(+ret.dataset.max, Math.round(v * ret.dataset.kadar)) / 100).toFixed(2);
+  };
+  ret.addEventListener('input', e => { if (e.target === money) own = true; else worth(); });
+  $('[data-semua-barang]', ret).addEventListener('click', () => { $$('.bil input', ret).forEach(i => put(i, +i.max)); worth(); });
+  worth();
+}
+if (chk) {
+  // Elok dan rosak berkongsi bilangan yang sama: tambah satu, kurangkan yang satu lagi bila terlebih.
+  const line = (r, from) => {
+    const [g, d] = $$('.bil input', r), max = +r.dataset.jangka, n = i => parseInt(i.value) || 0;
+    if (n(g) + n(d) > max) { const other = from === g ? d : g; put(other, max - n(from || d)); }
+    const miss = max - n(g) - n(d), t = $('[data-kurang-n]', r); t.hidden = miss <= 0; t.textContent = t.dataset.kurangN.replace(':n', miss);
+  };
+  $$('.semak', chk).forEach(r => { r.addEventListener('input', e => line(r, e.target)); line(r); });
 }
 })();

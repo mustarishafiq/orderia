@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,7 @@ class CustomerController extends Controller
     public function index(Request $r)
     {
         $q = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
-        $real = fn ($w) => $w->where('status', '!=', 'cancelled');
+        $real = fn ($w) => $w->whereNotIn('status', Order::VOID);
 
         return view('customers.index', ['search' => $q, 'customers' => Customer::search($q)->withCount(['orders as n' => $real])->withSum(['orders as spent' => $real], 'total')->withMax(['orders as last' => $real], 'created_at')
             ->orderByDesc('last')->orderByDesc('id')->paginate(30)->withQueryString()]);
@@ -21,7 +22,7 @@ class CustomerController extends Controller
     public function show(Customer $customer)
     {
         return view('customers.show', ['c' => $customer, 'orders' => $customer->orders()->with('items.product')->orderByDesc('id')->paginate(20),
-            'sum' => $customer->orders()->where('status', '!=', 'cancelled')->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first()]);
+            'sum' => $customer->orders()->whereNotIn('status', Order::VOID)->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first()]);
     }
 
     public function update(Request $r, Customer $customer)

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Models\OrderReturn;
 use App\Models\Product;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ class Dashboard
     public static function counts(): array
     {
         $rows = Order::toBase()->selectRaw('status, hold, count(*) as n')->groupBy('status', 'hold')->get();
-        $c = ['new' => 0, 'processing' => 0, 'ready' => 0, 'shipped' => 0, 'done' => 0, 'cancelled' => 0, 'hold' => 0, 'all' => 0, 'address' => 0, 'stock' => 0, 'unpaid' => 0];
+        $c = ['new' => 0, 'processing' => 0, 'ready' => 0, 'shipped' => 0, 'done' => 0, 'returned' => 0, 'cancelled' => 0, 'hold' => 0, 'all' => 0, 'address' => 0, 'stock' => 0, 'unpaid' => 0];
         foreach ($rows as $r) {
             $c['all'] += $r->n;
             if ($r->status === 'new' && $r->hold) {
@@ -27,10 +28,17 @@ class Dashboard
         return $c;
     }
 
+    public static function returns(): array
+    {
+        $n = OrderReturn::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->all() + ['waiting' => 0, 'refund' => 0, 'done' => 0, 'cancelled' => 0];
+
+        return $n + ['all' => array_sum($n), 'todo' => $n['waiting'] + $n['refund']];
+    }
+
     public static function today(): array
     {
         $now = now();
-        $day = fn (Carbon $a, Carbon $b) => Order::where('status', '!=', 'cancelled')->where('created_at', '>=', $a)->where('created_at', '<', $b);
+        $day = fn (Carbon $a, Carbon $b) => Order::whereNotIn('status', Order::VOID)->where('created_at', '>=', $a)->where('created_at', '<', $b);
         $sum = function ($q) {
             $r = $q->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first();
 
@@ -62,7 +70,7 @@ class Dashboard
     public static function best(int $days = 7)
     {
         return DB::table('order_items as i')->join('orders as o', 'o.id', '=', 'i.order_id')->join('products as p', 'p.id', '=', 'i.product_id')
-            ->where('o.team_id', app(Tenant::class)->id)->where('o.status', '!=', 'cancelled')->where('o.created_at', '>=', today()->subDays($days - 1))
+            ->where('o.team_id', app(Tenant::class)->id)->whereNotIn('o.status', Order::VOID)->where('o.created_at', '>=', today()->subDays($days - 1))
             ->groupBy('p.id', 'p.name', 'p.variant', 'p.photo')->selectRaw('p.id, p.name, p.variant, p.photo, sum(i.qty) as qty, sum(i.qty * i.price) as rm')
             ->orderByDesc('rm')->limit(5)->get();
     }

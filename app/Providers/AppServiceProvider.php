@@ -8,6 +8,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -40,6 +41,17 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(function (Login $e) {
             $new = session()->pull(SetLocale::COOKIE) ?? $e->user->locale ?? SetLocale::chosen(request());
             $new === $e->user->locale || $e->user->forceFill(['locale' => $new])->save();
+        });
+        // SQLite dengan PHP bawah 8.4 abaikan transaction_mode IMMEDIATE, jadi dua orang yang menyimpan serentak
+        // boleh gagal dengan "database is locked". Tulisan kosong ini ambil kunci di awal dan menunggu giliran.
+        Event::listen(function (TransactionBeginning $e) {
+            if (PHP_VERSION_ID < 80400 && $e->connection->getDriverName() === 'sqlite' && $e->connection->transactionLevel() === 1) {
+                try {
+                    $e->connection->getPdo()->exec('update teams set id = id where 0');
+                } catch (\PDOException $x) {
+                    str_contains($x->getMessage(), 'no such table') || throw $x;
+                }
+            }
         });
         Gate::define('admin', fn ($user) => $user->isAdmin());
         Gate::define('sales', fn ($user) => in_array($user->role, ['admin', 'sales'], true));

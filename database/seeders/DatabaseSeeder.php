@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\OrderDesk;
+use App\Support\ReturnDesk;
 use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -96,6 +97,23 @@ class DatabaseSeeder extends Seeder
             }
         }
         Order::where('status', 'done')->where('pay', 'cod')->whereNull('paid_at')->limit(120)->update(['paid_at' => $end]);
+        // Pulangan contoh, sengaja di hujung supaya data lain tak berubah.
+        $why = ['damaged', 'wrong', 'changed', 'damaged', 'other'];
+        $some = Order::with('items')->where('status', 'done')->whereNotNull('paid_at')->latest('id')->limit(50)->get()->nth(4)
+            ->concat(Order::with('items')->where('status', 'shipped')->oldest('id')->limit(40)->get()->nth(6));
+        foreach ($some->values() as $i => $o) {
+            Carbon::setTestNow($end->copy()->subHours(50 - $i * 2));
+            $fail = $o->status === 'shipped';
+            $qty = $fail ? $o->items->pluck('qty', 'id')->all() : [$o->items[0]->id => 1];
+            $r = ReturnDesk::open($o, ['token' => null, 'reason' => $fail ? 'undelivered' : $why[$i % 5], 'parcel' => $i % 6 !== 5], $qty, $u['aisyah']);
+            if ($r->parcel && $i % 3 !== 1) {
+                Carbon::setTestNow(now()->addHours(3));
+                ReturnDesk::receive($r, $r->items->mapWithKeys(fn ($x) => [$x->id => $r->reason === 'damaged' ? ['good' => 0, 'damaged' => $x->qty] : ['good' => $x->qty, 'damaged' => 0]])->all(), $u['hakim']);
+            }
+            if ($r->refresh()->status === 'refund' && $i % 2 === 0) {
+                ReturnDesk::refund($r, $r->refund, "DEMO-R$i", $u['aisyah']);
+            }
+        }
         Carbon::setTestNow();
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

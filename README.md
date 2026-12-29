@@ -12,6 +12,7 @@
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
+- **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
 - **Staff access** for admins, sales and store, through one-time invite links.
 - **English and Malay**, chosen by each user. Malay is the default.
@@ -23,13 +24,15 @@ Marketplace sync (Shopee, TikTok Shop, Lazada) and courier booking are not built
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
 
+![Returns waiting for their parcels](docs/returns.png)
+
 | Phone: dashboard | Phone: orders | Phone: stock |
 | --- | --- | --- |
 | ![Dashboard on a phone](docs/phone-dashboard.png) | ![Orders on a phone](docs/phone-orders.png) | ![Stock on a phone](docs/phone-stock.png) |
 
 ## How stock is counted
 
-Units are reserved when an order is created and leave the shelf when the parcel is handed to the courier. If there is not enough stock, the order waits. When stock is added, waiting orders are filled from the oldest. Cancelling an order frees its units.
+Units are reserved when an order is created and leave the shelf when the parcel is handed to the courier. If there is not enough stock, the order waits. When stock is added, waiting orders are filled from the oldest. Cancelling an order frees its units. Returned units go back on the shelf only after the parcel is checked, and an order that comes back in full no longer counts as a sale.
 
 ## Run it locally
 
