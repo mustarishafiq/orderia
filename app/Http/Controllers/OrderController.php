@@ -36,7 +36,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages']), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
+        return view('orders.show', ['o' => $order->load(['items.product', 'items.parts.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages']), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
     }
 
     public function create(Request $r)
@@ -44,7 +44,7 @@ class OrderController extends Controller
         $c = $r->integer('customer') ? Customer::find($r->integer('customer')) : null;
 
         return view('orders.create', [
-            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->orderBy('name')->orderBy('variant')->limit(1000)->get(),
+            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->with('parts')->orderBy('name')->orderBy('variant')->limit(1000)->get(),
             'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(),
         ]);
     }
@@ -132,7 +132,7 @@ class OrderController extends Controller
     public function labels(Request $r)
     {
         $ids = OrderPick::ids($r, self::LABELS);
-        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with(['items', 'shipment'])->orderBy('id')->get();
+        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with(['items.product', 'items.parts.product', 'shipment'])->orderBy('id')->get();
         abort_if($orders->isEmpty(), 404);
         // Parcel yang dah ditempah mesti guna label rasmi courier.
         [$courier, $orders] = $orders->partition(fn ($o) => $o->hasLabel());

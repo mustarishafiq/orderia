@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Models\Order;
-use App\Models\OrderItem;
+use App\Models\OrderPart;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
@@ -49,7 +49,7 @@ class PurchaseDesk
             }
             // Produk yang dah tak dijual masih boleh kekal dalam belian yang sedia ada.
             $kept = $p->exists ? $p->items()->pluck('product_id')->all() : [];
-            $ok = Product::whereIn('id', array_keys($lines))->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $kept))->count();
+            $ok = Product::physical()->whereIn('id', array_keys($lines))->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $kept))->count();
             if (! $lines || $ok !== count($lines)) {
                 self::no('items', $lines ? __('One of the products is no longer sold. Choose again.') : __('Choose at least one product.'));
             }
@@ -184,17 +184,17 @@ class PurchaseDesk
     public static function needs(): Collection
     {
         $from = now()->subDays(self::LOOK);
-        $line = fn () => OrderItem::join('orders as o', 'o.id', '=', 'order_items.order_id')->where('o.team_id', app(Tenant::class)->id)->whereNotNull('order_items.product_id')
-            ->groupBy('order_items.product_id')->selectRaw('order_items.product_id as id, sum(order_items.qty) as n');
-        $sold = $line()->whereNotIn('o.status', Order::VOID)->where('o.created_at', '>=', $from)->toBase()->pluck('n', 'id');
-        $wait = $line()->where('o.status', 'new')->where('o.stock_held', false)->toBase()->pluck('n', 'id');
+        // Isi bundle yang terjual pun kena dibeli semula.
+        $line = fn () => OrderPart::rows()->where('orders.team_id', app(Tenant::class)->id)->groupBy('order_parts.product_id')->selectRaw('order_parts.product_id as id, sum('.OrderPart::UNITS.') as n');
+        $sold = $line()->whereNotIn('orders.status', Order::VOID)->where('orders.created_at', '>=', $from)->pluck('n', 'id');
+        $wait = $line()->where('orders.status', 'new')->where('orders.stock_held', false)->pluck('n', 'id');
         $open = fn (array $s) => PurchaseItem::join('purchases as b', 'b.id', '=', 'purchase_items.purchase_id')->where('b.team_id', app(Tenant::class)->id)->whereIn('b.status', $s)
             ->groupBy('product_id')->selectRaw('product_id as id, sum(qty - got) as n')->toBase()->pluck('n', 'id');
         $coming = $open(Purchase::COMING);
         $draft = $open(['draft']);
         $lead = Supplier::pluck('lead_days', 'id');
 
-        $list = Product::where('active', true)->get()->map(function ($p) use ($sold, $wait, $coming, $draft, $lead) {
+        $list = Product::physical()->where('active', true)->get()->map(function ($p) use ($sold, $wait, $coming, $draft, $lead) {
             $day = ($sold[$p->id] ?? 0) / max(7, min(self::LOOK, (int) ceil($p->created_at->diffInDays(now()))));
             $come = (int) ($coming[$p->id] ?? 0);
             $ready = $p->free() - (int) ($wait[$p->id] ?? 0);

@@ -44,7 +44,7 @@ class PackController extends Controller
             return redirect()->route('pack')->withErrors(['order' => $why])->with($order->status === 'ready' ? [] : ['stop' => $order->id]);
         }
 
-        return view('pack.show', ['o' => $order->load(['items.product', 'shipment'])]);
+        return view('pack.show', ['o' => $order->load(['items.product', 'items.parts.product', 'shipment'])]);
     }
 
     public function store(Request $r, Order $order)

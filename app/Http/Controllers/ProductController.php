@@ -20,19 +20,21 @@ class ProductController extends Controller
 
     public function stock(Request $r)
     {
-        return view('products.stock', $this->rows($r));
+        return view('products.stock', $this->rows($r, true));
     }
 
-    private function rows(Request $r): array
+    private function rows(Request $r, bool $rak = false): array
     {
-        $tab = in_array($r->input('tab'), ['low', 'out', 'off'], true) ? $r->input('tab') : 'all';
+        $tab = in_array($r->input('tab'), ['low', 'out', 'bundle', 'off'], true) ? $r->input('tab') : 'all';
         $q = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
-        $live = fn () => Product::where('active', true);
+        $live = fn () => Product::where('active', true)->when($rak, fn ($x) => $x->physical());
+        $sets = $rak ? 0 : $live()->where('bundle', true)->count();
 
         return [
             'tab' => $tab, 'search' => $q,
-            'products' => Product::where('active', $tab !== 'off')->level($tab)->search($q)->orderBy('name')->orderBy('variant')->paginate(30)->withQueryString(),
+            'products' => Product::with('parts')->where('active', $tab !== 'off')->when($rak, fn ($x) => $x->physical())->when($tab === 'bundle', fn ($x) => $x->where('bundle', true))->level($tab)->search($q)->orderBy('name')->orderBy('variant')->paginate(30)->withQueryString(),
             'tabs' => ['all' => [__('All'), $live()->count()], 'low' => [__('Low stock'), $live()->level('low')->count()], 'out' => [__('Out of stock'), $live()->level('out')->count()]]
+                + ($sets || $tab === 'bundle' ? ['bundle' => [__('Bundles'), $sets]] : [])
                 + ($r->user()->isAdmin() ? ['off' => [__('Not sold'), Product::where('active', false)->count()]] : []),
         ];
     }
@@ -46,7 +48,7 @@ class ProductController extends Controller
 
     public function store(Request $r)
     {
-        $d = $this->fields($r) + $r->validate(['on_hand' => 'nullable|integer|min:0|max:9999999']);
+        $d = self::fields($r) + $r->validate(['on_hand' => 'nullable|integer|min:0|max:9999999']);
         $n = (int) ($d['on_hand'] ?? 0);
         unset($d['on_hand']);
         $d['photo'] = Photos::store($r->file('photo'), 640);
@@ -62,7 +64,8 @@ class ProductController extends Controller
 
     public function update(Request $r, Product $product)
     {
-        $d = $this->fields($r, $product) + ['active' => $r->boolean('active')];
+        abort_if($product->bundle, 404);
+        $d = self::fields($r, $product) + ['active' => $r->boolean('active')];
         unset($d['photo']);
         $old = $product->photo;
         if ($new = Photos::store($r->file('photo'), 640)) {
@@ -76,6 +79,7 @@ class ProductController extends Controller
 
     public function adjust(Request $r, Product $product)
     {
+        abort_if($product->bundle, 404);
         $d = $r->validate(['kind' => 'required|in:in,out,count', 'qty' => ['required', 'integer', $r->input('kind') === 'count' ? 'min:0' : 'min:1', 'max:9999999'], 'note' => 'nullable|string|max:200']);
         $n = (int) $d['qty'];
         $freed = OrderDesk::adjust($product, $d['kind'] === 'out' ? -$n : $n, $d['kind'] === 'count', $r->user(), $d['note'] ?? null);
@@ -84,7 +88,7 @@ class ProductController extends Controller
         return back()->with('ok', $freed ? $say.' '.__(':n waiting orders now have enough stock.', ['n' => number_format($freed)]) : $say);
     }
 
-    private function fields(Request $r, ?Product $p = null): array
+    public static function fields(Request $r, ?Product $p = null): array
     {
         $r->merge(['sku' => Str::upper(Str::squish((string) $r->input('sku')))]);
         $r->merge(array_map(fn ($v) => Str::squish((string) $v) ?: null, ['barcode' => Str::upper((string) $r->input('barcode')), 'shelf' => $r->input('shelf')]));

@@ -5,11 +5,12 @@
         <p class="kelabu">{{ trans_choice('For :n order|For :n orders', $orders->n, ['n' => number_format($orders->n)]) }}, {{ $l->user?->name ?? '-' }}, {{ bila($l->created_at) }}</p></div>
     <div class="tindak rata"><form method="post" action="{{ route('picks.finish', $l) }}">@csrf<button class="bt h"><x-ico n="ok" />{{ __('Finish picking') }}</button></form><a class="bt" href="{{ route('picks.print', $l) }}" target="_blank"><x-ico n="cetak" /><span>{{ __('Print') }}</span></a><button type="button" class="bt x" data-buka="p-buang"><x-ico n="silang" /><span>{{ __('Remove list') }}</span></button></div>
 </section>
+@php($panjang = $lines->contains(fn ($x) => mb_strlen((string) $x->product->shelf) > 7))
 <section class="kd jadual-kd">
     @forelse ($lines as $x)
     @php($p = $x->product)
-    <form method="post" action="{{ route('picks.tick', $l) }}" @class(['am', 'dah' => $x->got === $x->need, 'kurang' => $x->got && $x->got < $x->need, 'lebih' => $x->got > $x->need]) data-am="{{ $p->id }}" data-need="{{ $x->need }}" data-got="{{ $x->got }}">@csrf<input type="hidden" name="product" value="{{ $p->id }}">
-        <span @class(['rak', 'tiada' => ! $p->shelf, 'pj' => mb_strlen((string) $p->shelf) > 7])>{{ $p->shelf ?? '-' }}</span><x-pic :p="$p" s="56" />
+    <form method="post" action="{{ route('picks.tick', $l) }}" @class(['am', 'am-p' => $panjang, 'dah' => $x->got === $x->need, 'kurang' => $x->got && $x->got < $x->need, 'lebih' => $x->got > $x->need]) data-am="{{ $p->id }}" data-need="{{ $x->need }}" data-got="{{ $x->got }}">@csrf<input type="hidden" name="product" value="{{ $p->id }}">
+        <span @class(['rak', 'tiada' => ! $p->shelf])>{{ $p->shelf ?? '-' }}</span><x-pic :p="$p" s="56" />
         <div class="am-n"><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant ? $p->variant.', ' : '' }}{{ $p->sku }}</span><span class="kelabu am-o">{{ $x->need ? trans_choice('in :n order|in :n orders', $x->orders, ['n' => number_format($x->orders)]) : __('The order was cancelled') }}</span>
             <button type="button" class="ln am-s" data-buka="p-ada" data-ada-ini>{{ __('Not enough?') }}</button></div>
         <div class="am-q"><b>{{ number_format($x->need) }}</b><small data-am-teks>{{ $x->got > $x->need ? __('put back :n', ['n' => number_format($x->got - $x->need)]) : ($x->got && $x->got < $x->need ? __(':n short', ['n' => number_format($x->need - $x->got)]) : __('units')) }}</small></div>

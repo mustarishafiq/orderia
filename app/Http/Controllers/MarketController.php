@@ -27,7 +27,7 @@ class MarketController extends Controller
             ->sortBy(fn ($s) => $s->broken_at ? 0 : ($s->error || $s->ending() ? 1 : 2))->values();
         // Apa yang akan berubah kalau stok mula dihantar.
         $push = $shops->where('push_stock', false)->mapWithKeys(function ($s) {
-            $rows = $s->listings()->stale()->with('product')->get();
+            $rows = $s->listings()->stale()->with('product.parts')->get();
 
             return [$s->id => ['n' => $rows->count(), 'zero' => $rows->filter(fn ($l) => $l->product->free() <= 0)->count()]];
         });
@@ -115,13 +115,13 @@ class MarketController extends Controller
         $show = in_array($r->input('show'), ['loose', 'linked', 'error'], true) ? $r->input('show') : 'all';
         $q = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
         $shop = $r->integer('shop') ?: null;
-        $rows = Listing::shown()->with(['product', 'shop'])->when($shop, fn ($x) => $x->where('market_shop_id', $shop))
+        $rows = Listing::shown()->with(['product.parts', 'shop'])->when($shop, fn ($x) => $x->where('market_shop_id', $shop))
             ->when($show === 'loose', fn ($x) => $x->whereNull('product_id'))->when($show === 'linked', fn ($x) => $x->whereNotNull('product_id'))->when($show === 'error', fn ($x) => $x->whereNotNull('error'))
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->whereLike('name', "%$q%")->orWhereLike('sku', "%$q%")->orWhereLike('variant', "%$q%")))
             ->orderByRaw('product_id is not null')->orderBy('name')->orderBy('model_id')->paginate(30)->withQueryString();
 
         return view('market.listings', ['rows' => $rows, 'show' => $show, 'search' => $q, 'shop' => $shop, 'shops' => MarketShop::on()->orderBy('id')->get(), 'loose' => self::loose(),
-            'products' => Product::where('active', true)->orderBy('name')->orderBy('variant')->limit(1000)->get()]);
+            'products' => Product::where('active', true)->with('parts')->orderBy('name')->orderBy('variant')->limit(1000)->get()]);
     }
 
     public function link(Request $r, Listing $listing)

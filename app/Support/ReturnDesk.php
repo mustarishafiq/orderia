@@ -88,14 +88,16 @@ class ReturnDesk
                 self::no('status', __('This parcel was already checked in.'));
             }
             $good = [];
-            foreach ($r->items()->with('item')->get() as $i) {
+            foreach ($r->items()->with('item.parts')->get() as $i) {
                 $g = $seen[$i->id]['good'] ?? 0;
                 $b = $seen[$i->id]['damaged'] ?? 0;
                 if ($g + $b > $i->qty) {
                     self::no('seen', __('More units than expected for :p.', ['p' => $i->item->name]));
                 }
                 $i->update(['good' => $g, 'damaged' => $b]);
-                $good[$i->item->product_id] = ($good[$i->item->product_id] ?? 0) + $g;
+                foreach ($i->item->parts as $x) {
+                    $good[$x->product_id] = ($good[$x->product_id] ?? 0) + $g * $x->each;
+                }
             }
             if (! $r->items()->where(fn ($q) => $q->where('good', '>', 0)->orWhere('damaged', '>', 0))->exists()) {
                 self::no('seen', __('Enter the units that arrived. If nothing arrived, leave this return waiting.'));

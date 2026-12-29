@@ -8,6 +8,7 @@
 
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
+- **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Order list** with search, filters, tabs for every status, and bulk actions on ticked orders or on every order that matches (2,000 at a time).
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
@@ -15,6 +16,7 @@
 - **Scan to pack** with a USB or Bluetooth scanner or the phone's camera. Scan the label, then each product: a wrong or extra item is stopped with a sound, and the order is marked as packed once everything is in. Each order records who packed it and how many units were counted by hand.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
+- **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
@@ -31,6 +33,10 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
+
+![Checking an Excel file before the orders are saved](docs/import.png)
+
+![Putting products together in a bundle](docs/bundle.png)
 
 ![Scanning products into a parcel](docs/pack.png)
 
@@ -66,7 +72,7 @@ Goods on the way from a supplier are not counted until they are received. Damage
 
 ## Run it locally
 
-You need PHP 8.3 with GD and SQLite, and Composer.
+You need PHP 8.3 with GD, Zip and SQLite, and Composer.
 
 ```bash
 composer install
@@ -80,6 +86,17 @@ php artisan serve
 Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales) or `hakim@example.test` (store) with the password `password`. All demo names, phone numbers and orders are made up. Do not seed a real server.
 
 Run the tests with `php artisan test`.
+
+## Import orders and products from Excel
+
+Choose Import on the order list, or Add, Import from Excel in Products. Your own file works as long as its first row holds the column names. An empty template and an export of your current products can be downloaded there too.
+
+- Rows with the same order reference become one order. A reference that was imported before is skipped.
+- Prices come from Products, not from the file. A SKU that is not in Products has to be added first.
+- Buyers are not messaged about imported orders unless you turn that on.
+- A product whose SKU already exists is updated, and an empty cell changes nothing. Its stock is only corrected when you ask for it.
+
+A file can be up to 5 MB. If the server's PHP setting `upload_max_filesize` is lower, that limit applies. PHP's default is 2 MB.
 
 ## Scan while packing
 
@@ -180,4 +197,4 @@ The WhatsApp part has been tested against simulated answers, not yet with a live
 
 ## Built with
 
-Laravel 13, Blade, one CSS file and one JavaScript file with no build step. The typeface is [Figtree](https://github.com/erikdkennedy/figtree) under the SIL Open Font License. Phones without a barcode reader in the browser, such as iPhones, use [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0). It is loaded only when the camera is opened.
+Laravel 13, Blade, one CSS file and one JavaScript file with no build step. The typeface is [Figtree](https://github.com/erikdkennedy/figtree) under the SIL Open Font License. Phones without a barcode reader in the browser, such as iPhones, use [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0). It is loaded only when the camera is opened. Excel files are read and written with [OpenSpout](https://github.com/openspout/openspout) (MIT).

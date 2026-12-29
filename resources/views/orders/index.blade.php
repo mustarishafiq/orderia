@@ -42,7 +42,7 @@
             @if ($tempah)<button class="bt" data-perlu disabled formaction="{{ route('shipments.pick') }}"><x-ico n="lori" /><span>{{ __('Book courier') }}</span></button>@endif
             @if ($atur)<button class="bt" data-perlu disabled formaction="{{ route('market.pick') }}"><x-ico n="kedai" /><span>{{ __('Arrange shipment') }}</span></button>@endif
             @if (! in_array($tab, ['cancelled', 'returned', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif
-            @can('sales')<a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
+            @can('sales')<a class="bt" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import') }}</span></a><a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
         </div>
     </div>
     <div class="kepala" aria-hidden="true"><span>{{ __('Products') }}</span><span>{{ __('Value and payment') }}</span><span>{{ __('Receiver') }}</span><span>{{ __('Courier and tracking') }}</span><span>{{ __('Status') }}</span><span></span></div>

@@ -41,7 +41,7 @@ class PurchaseController extends Controller
     {
         $d = $r->validate(['supplier_id' => 'nullable|integer', 'ids' => 'required|array|max:'.self::SHOW, 'ids.*' => 'integer', 'qty' => 'array'], ['ids.required' => __('Choose at least one product.')]);
         $costs = PurchaseDesk::lastCosts($d['ids']);
-        $lines = Product::where('active', true)->whereIn('id', $d['ids'])->get()->mapWithKeys(fn ($p) => [$p->id => ['qty' => min(999999, max(1, (int) ($d['qty'][$p->id] ?? 1))), 'cost' => $costs[$p->id] ?? $p->cost]])->all();
+        $lines = Product::physical()->where('active', true)->whereIn('id', $d['ids'])->get()->mapWithKeys(fn ($p) => [$p->id => ['qty' => min(999999, max(1, (int) ($d['qty'][$p->id] ?? 1))), 'cost' => $costs[$p->id] ?? $p->cost]])->all();
         $p = PurchaseDesk::save(null, ['supplier_id' => $d['supplier_id'] ?? null], $lines, $r->user());
 
         return redirect()->route('purchases.edit', $p)->with('ok', __('Draft :n saved. Check the prices, then order.', ['n' => $p->code()]));
@@ -129,7 +129,7 @@ class PurchaseController extends Controller
     private function form(Purchase $p)
     {
         $last = PurchaseDesk::lastCosts();
-        $products = Product::where(fn ($q) => $q->where('active', true)->orWhereIn('id', $p->items->pluck('product_id')))->orderBy('name')->orderBy('variant')->limit(2000)->get();
+        $products = Product::physical()->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $p->items->pluck('product_id')))->orderBy('name')->orderBy('variant')->limit(2000)->get();
 
         return view('purchases.form', ['p' => $p, 'products' => $products->each(fn ($x) => $x->buy = $last[$x->id] ?? $x->cost), 'suppliers' => Supplier::where('active', true)->orWhere('id', $p->supplier_id)->orderBy('name')->get()]);
     }

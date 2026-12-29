@@ -46,6 +46,9 @@ class Listing extends Model
     /** Stok Orderia berbeza dengan stok terakhir di marketplace. */
     public function scopeStale(Builder $q): void
     {
-        $q->where('live', true)->whereHas('product', fn ($p) => $p->whereRaw('(case when on_hand > reserved then on_hand - reserved else 0 end) != listings.stock'));
+        $q->where('live', true)->whereHas('product', fn ($p) => $p->where(fn ($w) => $w
+            ->where(fn ($a) => $a->where('bundle', false)->whereRaw('(case when on_hand > reserved then on_hand - reserved else 0 end) != listings.stock'))
+            // Stok bundle betul kalau isinya cukup untuk sebanyak tu, tapi tak cukup untuk satu lagi.
+            ->orWhere(fn ($b) => $b->where('bundle', true)->where(fn ($x) => $x->where(fn ($y) => $y->where('listings.stock', '>', 0)->whereExists(Product::short('listings.stock')))->orWhereNotExists(Product::short('(listings.stock + 1)'))))));
     }
 }

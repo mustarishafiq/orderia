@@ -27,7 +27,7 @@
     @elseif ($o->hold === 'unpaid' && ! $mp)<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt h"><x-ico n="ok" />{{ __('Confirm payment') }}</button></form>@endif
     @endcan
     @if ($o->hold === 'link' && Gate::check('admin'))<a class="bt h" href="{{ route('market.listings', ['show' => 'loose', 'shop' => $o->market_shop_id]) }}"><x-ico n="sambung" />{{ __('Match product') }}</a>@endif
-    @if ($o->hold === 'stock')<a class="bt h" href="{{ route('stock', ['search' => $o->items->count() === 1 ? $o->items[0]->sku : null]) }}"><x-ico n="stok" />{{ __('View stock') }}</a>@endif
+    @if ($o->hold === 'stock')<a class="bt h" href="{{ route('stock', ['search' => $o->items->count() === 1 && ! $o->items[0]->product?->bundle ? $o->items[0]->sku : null]) }}"><x-ico n="stok" />{{ __('View stock') }}</a>@endif
 </section>
 @endif
 <section class="kd">
@@ -51,7 +51,7 @@
 <div class="g2">
     <div class="gl">
         <section class="kd"><h2>{{ __('Products') }}</h2>
-            <div class="baris">@foreach ($o->items as $i)<div class="pr"><x-pic :p="$i->product" :name="$i->name" s="52" /><div><strong>{{ $i->name }}</strong><span class="kelabu">{{ $i->variant ? $i->variant.', ' : '' }}{{ $i->sku }}</span></div><span class="kali">{{ $i->qty }} x {{ rm($i->price) }}</span><strong>{{ rm($i->qty * $i->price) }}</strong></div>@endforeach</div>
+            <div class="baris">@foreach ($o->items as $i)<div class="pr"><x-pic :p="$i->product" :name="$i->name" s="52" /><div><strong>{{ $i->name }}</strong><span class="kelabu">{{ $i->variant ? $i->variant.', ' : '' }}{{ $i->sku }}</span>@if ($t = $i->contents())<span class="kelabu isi-t"><x-ico n="set" s="15" />{{ $t }}</span>@endif</div><span class="kali">{{ $i->qty }} x {{ rm($i->price) }}</span><strong>{{ rm($i->qty * $i->price) }}</strong></div>@endforeach</div>
             <div class="jumlah"><div class="du"><span>{{ __('Products') }}</span><span>{{ rm($o->subtotal) }}</span></div><div class="du"><span>{{ __('Shipping') }}</span><span>{{ rm($o->shipping) }}</span></div>@if ($o->discount)<div class="du"><span>{{ __('Discount') }}</span><span>{{ rm(-$o->discount) }}</span></div>@endif<div class="du besar"><strong>{{ __('Total') }}</strong><strong>{{ rm($o->total) }}</strong></div></div>
         </section>
         @if (! $mp && ($plan || $o->messages->isNotEmpty()))

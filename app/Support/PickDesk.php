@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\OrderPart;
 use App\Models\PickList;
 use App\Models\Product;
 use App\Models\Team;
@@ -67,7 +68,7 @@ class PickDesk
     /** Unit yang perlu dan yang dah diambil bagi beberapa senarai sekali gus. @return array<int,array{need:int,got:int}> */
     public static function progress(Collection $lists): array
     {
-        $need = self::rows($lists->pluck('id'))->selectRaw('orders.pick_list_id as l, order_items.product_id as p, sum(order_items.qty) as n')->groupBy('orders.pick_list_id', 'order_items.product_id')->get();
+        $need = self::rows($lists->pluck('id'))->selectRaw('orders.pick_list_id as l, order_parts.product_id as p, sum('.OrderPart::UNITS.') as n')->groupBy('orders.pick_list_id', 'order_parts.product_id')->get();
         $got = DB::table('pick_ticks')->whereIn('pick_list_id', $lists->pluck('id'))->get()->keyBy(fn ($t) => "$t->pick_list_id-$t->product_id");
         $out = $lists->mapWithKeys(fn ($l) => [$l->id => ['need' => 0, 'got' => 0]])->all();
         foreach ($need as $r) {
@@ -162,7 +163,7 @@ class PickDesk
     /**
      * Tandakan siap dipack. Bilangan disemak semula di sini, bukan dalam telefon sahaja.
      *
-     * @param  array<int,int>  $count  id item => unit yang dikira
+     * @param  array<int,int>  $count  id barang dalam order => unit yang dikira
      */
     public static function pack(Order $o, array $count, int $hand, User $by): void
     {
@@ -171,8 +172,8 @@ class PickDesk
             if ($why = self::refuse($o)) {
                 throw ValidationException::withMessages(['order' => $why]);
             }
-            $items = $o->items()->pluck('qty', 'id');
-            if ($items->diffAssoc($count)->isNotEmpty() || array_diff_key($count, $items->all())) {
+            $items = OrderPart::rows()->where('orders.id', $o->id)->selectRaw('order_parts.id, '.OrderPart::UNITS.' as n')->pluck('n', 'id')->map(fn ($n) => (int) $n);
+            if ($items->isEmpty() || $items->diffAssoc($count)->isNotEmpty() || array_diff_key($count, $items->all())) {
                 throw ValidationException::withMessages(['count' => __('The count does not match order #:n. Check the parcel again.', ['n' => $o->number])]);
             }
             $o->status === 'new' && OrderDesk::advance([$o->id], 'new', $by);
@@ -186,11 +187,11 @@ class PickDesk
 
     private static function need(PickList $l): Collection
     {
-        return self::rows([$l->id])->selectRaw('order_items.product_id, sum(order_items.qty) as need, count(distinct orders.id) as orders')->groupBy('order_items.product_id')->get()->keyBy('product_id');
+        return self::rows([$l->id])->selectRaw('order_parts.product_id, sum('.OrderPart::UNITS.') as need, count(distinct orders.id) as orders')->groupBy('order_parts.product_id')->get()->keyBy('product_id');
     }
 
     private static function rows($lists)
     {
-        return DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->whereIn('orders.pick_list_id', $lists)->whereNotIn('orders.status', Order::VOID)->whereNotNull('order_items.product_id');
+        return OrderPart::rows()->whereIn('orders.pick_list_id', $lists)->whereNotIn('orders.status', Order::VOID);
     }
 }

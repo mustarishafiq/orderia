@@ -299,7 +299,7 @@ class MarketDesk
     private static function stock(MarketShop $s): int
     {
         $n = 0;
-        $rows = $s->listings()->stale()->with('product')->orderBy('id')->limit(2000)->get();
+        $rows = $s->listings()->stale()->with('product.parts')->orderBy('id')->limit(2000)->get();
         // Satu iklan satu permintaan, paling banyak 50 variasi.
         $sets = $rows->groupBy('item_id')->flatMap(fn ($g) => $g->chunk(50))->values();
         $got = $s->api()->stock($sets->all());

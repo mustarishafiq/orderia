@@ -89,6 +89,6 @@ class Dashboard
 
     public static function low()
     {
-        return Product::where('active', true)->whereRaw('on_hand <= reserved + low_at')->orderByRaw('on_hand - reserved')->limit(5)->get();
+        return Product::physical()->where('active', true)->whereRaw('on_hand <= reserved + low_at')->orderByRaw('on_hand - reserved')->limit(5)->get();
     }
 }

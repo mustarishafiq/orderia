@@ -44,7 +44,7 @@ class ShipDesk
 
     public static function grams(Order $o, array $pickup): int
     {
-        return max(100, (int) $o->items->sum(fn ($i) => $i->qty * ($i->product->grams ?: $pickup['grams'])));
+        return max(100, (int) $o->items->sum(fn ($i) => $i->qty * $i->product->weight($pickup['grams'])));
     }
 
     /**
@@ -352,7 +352,7 @@ class ShipDesk
         $cod = self::cod($o);
 
         return ['reference' => "Order #$o->number", 'service_id' => $service, 'collection_date' => $on->toDateString(), 'weight' => self::kg(self::grams($o, $from))] + self::box($from) + [
-            'item' => $o->items->map(fn ($i) => ['content' => trim("$i->name $i->variant"), 'weight' => self::kg($i->product->grams ?: $from['grams']), 'currency_code' => 'MYR', 'value' => max(1, $i->price) / 100, 'quantity' => $i->qty] + self::box($from))->all(),
+            'item' => $o->items->map(fn ($i) => ['content' => trim("$i->name $i->variant"), 'weight' => self::kg($i->product->weight($from['grams'])), 'currency_code' => 'MYR', 'value' => max(1, $i->price) / 100, 'quantity' => $i->qty] + self::box($from))->all(),
             'sender' => $person($from), 'receiver' => $person($o->only(['name', 'phone', 'address', 'postcode', 'city', 'state'])),
             'feature' => ['sms_tracking' => false, 'email_tracking' => false, 'whatsapp_tracking' => false] + ($cod ? ['cod' => ['cod_amount' => $cod / 100, 'cod_currency' => 'MYR']] : [])];
     }

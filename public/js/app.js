@@ -7,7 +7,7 @@ const ms = document.documentElement.lang === 'ms', MS = {
   ':n orders ticked': ':n order ditanda', '1 order ticked': '1 order ditanda', 'All :n orders chosen': 'Semua :n order dipilih', 'Choose products first.': 'Pilih produk dulu.',
   'Point the camera at the code': 'Halakan kamera pada kod', 'The camera is not allowed. Allow it in the browser settings.': 'Kamera tak dibenarkan. Benarkan dalam tetapan browser.', 'No camera was found.': 'Kamera tak dijumpai.', 'The camera only works on a secure (https) address.': 'Kamera hanya boleh guna di alamat selamat (https).',
   ':c is not in this order. Take it out.': ':c tiada dalam order ni. Keluarkan.', 'Too many. :p only needs :n.': 'Terlebih. :p perlu :n sahaja.', ':p, :a of :b': ':p, :a / :b', 'Everything is in. Press Packed.': 'Semua dah masuk. Tekan Siap pack.', 'Saving': 'Sedang simpan',
-  'Not saved. Check the internet connection and try again.': 'Belum disimpan. Semak sambungan internet dan cuba lagi.', 'units': 'unit', ':n short': 'kurang :n', 'put back :n': 'pulangkan :n',
+  'Too many. :p is already in the parcel.': 'Terlebih. :p dah ada dalam parcel.', 'Not saved. Check the internet connection and try again.': 'Belum disimpan. Semak sambungan internet dan cuba lagi.', 'units': 'unit', ':n short': 'kurang :n', 'put back :n': 'pulangkan :n',
 };
 const T = (s, v = {}) => (ms && MS[s] || s).replace(/:(\w+)/g, (m, k) => v[k] ?? m);
 const rm = sen => (sen < 0 ? '-RM' : 'RM') + (Math.abs(sen) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -270,6 +270,43 @@ if (beli) {
   beli.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
 }
 
+/* ---------- import Excel ---------- */
+const muat = $('[data-muat]');
+if (muat) {
+  const z = $('.lepas', muat), t = $('[data-muat-t]', muat), asal = t.textContent;
+  ['dragenter', 'dragover'].forEach(k => z.addEventListener(k, () => z.classList.add('atas-z'))); ['dragleave', 'drop'].forEach(k => z.addEventListener(k, () => z.classList.remove('atas-z')));
+  muat.file.addEventListener('change', () => { if (!muat.file.files.length) return; t.textContent = `${t.dataset.sibuk}: ${muat.file.files[0].name}`; z.classList.add('sibuk'); muat.requestSubmit(); });
+  addEventListener('pageshow', e => { if (e.persisted) { t.textContent = asal; z.classList.remove('sibuk'); muat.file.value = ''; } });
+}
+$('[data-jalan-x]')?.addEventListener('submit', e => { const b = $('button', e.target), s = $('span', b); s.textContent = b.dataset.sibuk; b.classList.add('sibuk'); });
+
+/* ---------- bundle ---------- */
+const set = $('[data-bundle]');
+if (set) {
+  const box = $('[data-baris-b]', set), tpl = $('template', set), pan = $('#p-produk'), find = $('[data-tapis-b]', pan), opts = $$('[data-id]', pan), has = id => $(`[data-b="${id}"]`, box), put = (k, v) => $(`[data-${k}]`, set).textContent = v;
+  const sum = () => {
+    const all = $$('[data-b]', box).map(r => [opts.find(o => o.dataset.id === r.dataset.b).dataset, Math.max(0, parseInt($('input', r).value) || 0)]), tot = k => all.reduce((t, [d, n]) => t + d[k] * n, 0);
+    const asing = tot('harga'), kos = tot('kos'), harga = sen(set.elements.price.value), gap = asing - harga, laba = harga - kos, j = $('[data-jimat-b]', set), u = $('[data-untung-b]', set), ada = harga > 0 && all.length > 0;
+    put('asing', rm(asing)); put('harga-b', rm(harga)); put('kos-b', rm(kos)); u.textContent = ada ? rm(laba) : '-'; u.className = ada ? (laba < 0 ? 'rugi' : 'untung') : '';
+    const lb = $('span', j); lb.dataset.asal ??= lb.textContent; lb.textContent = ada && gap < 0 ? lb.dataset.lebih : lb.dataset.asal; $('strong', j).textContent = ada ? rm(Math.abs(gap)) + (asing && gap > 0 ? ` (${Math.round(gap / asing * 100)}%)` : '') : '-';
+    const lu = u.previousElementSibling; lu.dataset.asal ??= lu.textContent; lu.textContent = ada && laba < 0 ? lu.dataset.rugi : lu.dataset.asal;
+    put('boleh-b', (all.length ? Math.min(...all.map(([d, n]) => n ? Math.floor(d.ada / n) : 0)) : 0).toLocaleString('en'));
+    $('[data-kosong-b]', set).hidden = all.length > 0; opts.forEach(o => o.setAttribute('aria-pressed', !!has(o.dataset.id))); $('[data-simpan]', set).disabled = all.reduce((t, [, n]) => t + n, 0) < 2;
+  };
+  const add = (id, n) => {
+    const o = opts.find(o => o.dataset.id === String(id)); if (!o || has(id)) return;
+    const r = tpl.content.firstElementChild.cloneNode(true), d = o.dataset, q = $('input', r), x = $('[data-buang-b]', r); r.dataset.b = id;
+    $('.pic', r).replaceWith($('.pic', o).cloneNode(true)); $('strong', r).textContent = d.nama; $('.kelabu', r).textContent = d.sku; q.name = `parts[${id}]`; q.value = n; q.setAttribute('aria-label', `${q.dataset.n}, ${d.nama}`); x.setAttribute('aria-label', `${x.dataset.n} ${d.nama}`); box.append(r);
+  };
+  JSON.parse(set.dataset.bundle).forEach(x => add(...x));
+  set.addEventListener('click', e => { const b = e.target.closest('[data-langkah],[data-buang-b]'); if (!b) return; if ('langkah' in b.dataset) { const i = $('input', b.parentNode); i.value = Math.min(999, Math.max(1, (parseInt(i.value) || 0) + +b.dataset.langkah)); } else b.closest('[data-b]').remove(); sum(); });
+  pan.addEventListener('click', e => { const o = e.target.closest('[data-id]'); if (!o) return; const r = has(o.dataset.id); r ? r.remove() : add(o.dataset.id, 1); sum(); });
+  find.addEventListener('input', () => { const w = find.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; opts.forEach(o => { o.hidden = !w.every(x => o.dataset.kata.includes(x)); n += !o.hidden; }); $('[data-tiada-b]', pan).hidden = n > 0; });
+  [find, ...$$('input', set)].forEach(i => i.type !== 'file' && i.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault()));
+  set.addEventListener('focusin', e => e.target.matches('[data-b] input') && e.target.select());
+  set.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
+}
+
 /* ---------- imbas: pengimbas USB, kamera, bunyi ---------- */
 document.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('[data-tahan-enter]') && e.preventDefault());
 // Barcode EAN kadang dibaca tanpa sifar di depan, jadi sifar dibuang pada kedua-dua belah.
@@ -328,7 +365,7 @@ if (imb) {
 
   /* Pack: kira setiap barang yang masuk ke dalam parcel. */
   if (packing) {
-    const rows = $$('[data-item]', form).map(r => ({ r, codes: JSON.parse(r.dataset.kod2).map(kod), need: +r.dataset.perluN, n: 0, name: r.dataset.nama, i: $('input', r) })), all = rows.reduce((t, x) => t + x.need, 0), kata = $('[data-kata]', form), siap = $('[data-siap]', form), label = JSON.parse(form.dataset.label).map(kod);
+    const rows = $$('[data-item]', form).map(r => ({ r, codes: JSON.parse(r.dataset.kod2).map(kod), need: +r.dataset.perluN, set: r.dataset.set, tiap: +r.dataset.setN, setKod: JSON.parse(r.dataset.setKod || '[]').map(kod), n: 0, name: r.dataset.nama, i: $('input', r) })), all = rows.reduce((t, x) => t + x.need, 0), kata = $('[data-kata]', form), siap = $('[data-siap]', form), label = JSON.parse(form.dataset.label).map(kod);
     const cakap = (t, ok) => { kata.textContent = t; kata.className = 'imb-t ' + (ok ? 'ya' : 'tak'); say.textContent = t; kam.classList.toggle('silap', !ok); };
     const kira = () => { let t = 0; rows.forEach(x => { t += x.n; x.i.value = x.n; $('[data-kira]', x.r).textContent = x.n; x.r.classList.toggle('penuh', x.n === x.need); $('[data-pk="-1"]', x.r).disabled = !x.n; $$('[data-pk]:not([data-pk="-1"])', x.r).forEach(b => b.disabled = x.n === x.need); }); $('[data-jum-k]', form).textContent = t; $('[data-bar]', form).style.width = t / all * 100 + '%'; siap.disabled = t < all; return t === all; };
     terima = v => {
@@ -336,6 +373,15 @@ if (imb) {
       if (label.includes(c)) return;
       const hit = rows.filter(x => x.codes.includes(c)), x = hit.find(x => x.n < x.need);
       rows.forEach(y => y.r.classList.remove('baru'));
+      const sets = rows.filter(x => x.setKod.includes(c));
+      if (!hit.length && sets.length) {
+        // Satu imbasan bundle mengisi semua barang di dalamnya.
+        const g = Object.values(Object.groupBy ? Object.groupBy(sets, x => x.set) : sets.reduce((o, x) => ((o[x.set] ??= []).push(x), o), {})).find(g => g.every(x => x.n + x.tiap <= x.need)), nama = sets[0].r.dataset.setNama;
+        if (!g) return bip(false), cakap(T('Too many. :p is already in the parcel.', { p: nama }), false);
+        g.forEach(x => { x.n += x.tiap; x.r.classList.add('baru'); }); bip(true); cakap(nama, true);
+        if (kira()) { cakap(T('Saving'), true); form.requestSubmit(siap); }
+        return;
+      }
       if (!hit.length) return bip(false), cakap(T(':c is not in this order. Take it out.', { c: v.trim() }), false);
       if (!x) return bip(false), cakap(T('Too many. :p only needs :n.', { p: hit[0].name, n: hit.reduce((t, y) => t + y.need, 0) }), false);
       x.n++; bip(true); x.r.classList.add('baru'); x.r.scrollIntoView({ block: 'nearest' }); cakap(T(':p, :a of :b', { p: x.name, a: x.n, b: x.need }), true);

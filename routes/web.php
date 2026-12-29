@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CodController;
 use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\MessageController;
@@ -152,6 +154,17 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
     });
 
+    Route::middleware('can:sales')->group(function () {
+        Route::get('import', [ImportController::class, 'index'])->name('import');
+        Route::get('import/template/{kind}', [ImportController::class, 'template'])->whereIn('kind', ['products', 'orders'])->middleware('throttle:20,1')->name('import.template');
+        Route::post('import', [ImportController::class, 'store'])->middleware('throttle:20,1')->name('import.store');
+        Route::get('import/{import}', [ImportController::class, 'show'])->whereNumber('import')->name('import.show');
+        Route::put('import/{import}', [ImportController::class, 'update'])->whereNumber('import')->name('import.update');
+        Route::post('import/{import}/run', [ImportController::class, 'run'])->whereNumber('import')->name('import.run');
+        Route::get('import/{import}/problems', [ImportController::class, 'problems'])->whereNumber('import')->name('import.problems');
+        Route::delete('import/{import}', [ImportController::class, 'destroy'])->whereNumber('import')->name('import.destroy');
+    });
+
     Route::get('products', [ProductController::class, 'index'])->name('products');
     Route::get('stock', [ProductController::class, 'stock'])->name('stock');
     Route::get('stock/history', [ProductController::class, 'history'])->name('stock.history');
@@ -159,6 +172,10 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::middleware('can:admin')->group(function () {
         Route::post('products', [ProductController::class, 'store'])->name('products.store');
         Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+        Route::get('bundles/new', [BundleController::class, 'create'])->name('bundles.create');
+        Route::post('bundles', [BundleController::class, 'store'])->name('bundles.store');
+        Route::get('bundles/{product}/edit', [BundleController::class, 'edit'])->whereNumber('product')->name('bundles.edit');
+        Route::put('bundles/{product}', [BundleController::class, 'update'])->whereNumber('product')->name('bundles.update');
         Route::get('settings', [SettingController::class, 'index'])->name('settings');
         Route::put('settings', [SettingController::class, 'save']);
         Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');

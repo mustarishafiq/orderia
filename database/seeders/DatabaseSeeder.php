@@ -55,10 +55,15 @@ class DatabaseSeeder extends Seeder
         $p = [];
         foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 1500, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 1100, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 1500, 60],
             ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 900, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 900, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 1000, 50],
-            ['Set Hadiah Kampung', '5 item', 'SH-005', 8900, 5200, 'kotak', 85, 20]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
+            ['Kotak Hadiah', 'Besar', 'KH-001', 900, 350, 'kotak', 260, 40]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
             $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'grams' => (int) $v >= 100 ? (int) $v + 60 : 700, 'photo' => $img($f),
-                'barcode' => ['9550000010109', '9550000010208', '9550000010307', '9550000010406', '9550000010505', '9550000010604', '9550000010703'][count($p)], 'shelf' => ['A-01', 'A-02', 'A-10', 'B-01', 'B-02', 'C-04', null][count($p)]]);
+                'barcode' => ['9550000010109', '9550000010208', '9550000010307', '9550000010406', '9550000010505', '9550000010604', '9550000010703'][count($p)], 'shelf' => ['A-01', 'A-02', 'A-10', 'B-01', 'B-02', 'C-04', 'Gudang 2'][count($p)]]);
             OrderDesk::adjust($x, $ada, false, $u['hakim'], 'Stok awal');
+        }
+        // Bundle: tiada stok sendiri, ikut barang yang paling sikit.
+        foreach ([['Set Hadiah Kampung', 'Isi 5', 'SH-005', 9900, '9550000020108', 'kotak', [0 => 1, 1 => 1, 2 => 1, 3 => 1, 4 => 1, 6 => 1]], ['Combo Sambal', '3 balang', 'CB-003', 4900, null, 'sambal', [0 => 3]]] as [$n, $v, $sku, $rm, $kod, $f, $isi]) {
+            $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'bundle' => true, 'low_at' => 15, 'barcode' => $kod, 'photo' => $img($f)]);
+            $x->parts()->sync(collect($isi)->mapWithKeys(fn ($q, $i) => [$p[$i]->id => ['qty' => $q]])->all());
         }
         $names = ['Siti Hajar', 'Amir Hamzah', 'Tan Mei Yee', 'Kavitha Raman', 'Nurul Izzah', 'Farid Zainal', 'Lim Wei Jie', 'Zulaikha Omar', 'Harith Danial', 'Chong Kah Mun', 'Suresh Kumar', 'Puteri Balqis', 'Azman Idris', 'Rohana Salleh', 'Ng Siew Ling', 'Irfan Hakimi', 'Marlia Yusuf', 'Daniel Raj', 'Salmah Bakar', 'Yap Chee Keong', 'Hidayah Latif', 'Iskandar Musa', 'Anita Devi', 'Rashid Noor', 'Wong Pui San', 'Khairul Anuar', 'Fatin Najwa', 'Joseph Anak Ujang', 'Maisarah Halim', 'Teoh Boon Hock'];
         $place = [['43000', 'Kajang', 'Selangor'], ['80100', 'Johor Bahru', 'Johor'], ['11900', 'Bayan Lepas', 'Pulau Pinang'], ['31400', 'Ipoh', 'Perak'], ['15200', 'Kota Bharu', 'Kelantan'], ['20000', 'Kuala Terengganu', 'Terengganu'], ['88300', 'Kota Kinabalu', 'Sabah'], ['93050', 'Kuching', 'Sarawak'], ['75450', 'Ayer Keroh', 'Melaka'], ['50480', 'Mont Kiara', 'Kuala Lumpur']];
@@ -84,7 +89,7 @@ class DatabaseSeeder extends Seeder
                 [$pc, $city, $state] = $place[$c % 10];
                 $qty = [];
                 for ($k = mt_rand(1, 2); $k; $k--) {
-                    $qty[$p[$pick([28, 18, 20, 11, 11, 12, 3])]->id] = mt_rand(1, 3);
+                    $qty[$p[$pick([28, 18, 20, 11, 11, 12, 0, 5, 6])]->id] = mt_rand(1, 3);
                 }
                 $old = $d > 1;
                 $bad = ! $old && mt_rand(1, 14) === 1;
@@ -190,7 +195,7 @@ class DatabaseSeeder extends Seeder
         $p[3]->update(['supplier_id' => $sup[1]->id]);
         $p[4]->update(['supplier_id' => $sup[1]->id]);
         // Rak dikira semula dan rupanya nak habis, supaya cadangan beli ada isi.
-        foreach ([0 => 150, 1 => 95, 2 => 120, 6 => 30] as $i => $n) {
+        foreach ([0 => 150, 1 => 95, 2 => 120, 6 => 55] as $i => $n) {
             OrderDesk::adjust($p[$i], $n, true, $u['hakim'], 'Kira stok');
         }
         $beli = function (int $s, int $ago, array $l, int $ship, bool $go = true) use ($sup, $p, $u, $end) {

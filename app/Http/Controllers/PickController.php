@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\OrderPart;
 use App\Models\PickList;
 use App\Support\OrderPick;
 use App\Support\PickDesk;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /** Senarai ambil: barang untuk banyak order, disusun ikut rak. */
 class PickController extends Controller
@@ -62,8 +62,8 @@ class PickController extends Controller
     public function sheet(Request $r, PickList $pick)
     {
         // Pecahan order hanya ditulis untuk produk yang ada dalam beberapa order.
-        $by = DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->where('orders.pick_list_id', $pick->id)->whereNotIn('orders.status', Order::VOID)
-            ->orderBy('orders.number')->get(['order_items.product_id', 'orders.number', 'order_items.qty'])->groupBy('product_id');
+        $by = OrderPart::rows()->where('orders.pick_list_id', $pick->id)->whereNotIn('orders.status', Order::VOID)
+            ->orderBy('orders.number')->groupBy('order_parts.product_id', 'orders.number')->selectRaw('order_parts.product_id, orders.number, sum('.OrderPart::UNITS.') as qty')->get()->groupBy('product_id');
 
         return view('pack.sheet', ['l' => $pick->load('user'), 'lines' => PickDesk::lines($pick)->filter(fn ($x) => $x->need), 'by' => $by, 'team' => $r->user()->team, 'orders' => $pick->orders()->whereNotIn('status', Order::VOID)->count()]);
     }

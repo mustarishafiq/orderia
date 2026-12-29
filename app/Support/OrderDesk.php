@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Listing;
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\OrderPart;
 use App\Models\Product;
 use App\Models\StockMove;
 use App\Models\Team;
@@ -38,7 +39,7 @@ class OrderDesk
             if ($o = $old()) {
                 return $o;
             }
-            $products = Product::where('active', true)->whereIn('id', array_keys($qty))->orderBy('id')->get();
+            $products = Product::where('active', true)->whereIn('id', array_keys($qty))->with('parts')->orderBy('id')->get();
             if ($products->isEmpty() || $products->count() !== count($qty)) {
                 throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Choose again.')]);
             }
@@ -61,7 +62,7 @@ class OrderDesk
             $team->increment('next_order');
             $o->items()->createMany($products->map(fn ($p) => [
                 'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
-                'price' => $p->price, 'cost' => $p->cost, 'qty' => $qty[$p->id],
+                'price' => $p->price, 'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
             ]));
             self::log($o->id, $by, 'created');
             self::reserve($o);
@@ -84,7 +85,7 @@ class OrderDesk
             $sub = array_sum(array_map(fn ($l) => $l['price'] * $l['qty'], $lines));
             $o = Order::create($d + ['number' => $team->next_order, 'pay' => 'paid', 'subtotal' => $sub, 'shipping' => 0, 'discount' => 0, 'total' => $sub]);
             $team->increment('next_order');
-            $cost = Product::whereIn('id', array_filter(array_column($lines, 'product_id')))->pluck('cost', 'id');
+            $cost = Product::whereIn('id', array_filter(array_column($lines, 'product_id')))->with('parts')->get()->mapWithKeys(fn ($p) => [$p->id => $p->unitCost()]);
             $o->items()->createMany(array_map(fn ($l) => $l + ['cost' => $cost[$l['product_id']] ?? 0], $lines));
             self::log($o->id, null, 'created', $o->channelInfo()['name'].' '.$o->ext);
             self::reserve($o);
@@ -140,7 +141,7 @@ class OrderDesk
                 if (! $o || $o->status !== 'new' || $o->stock_held) {
                     return;
                 }
-                $o->items()->where('listing_id', $l->id)->whereNull('product_id')->update(['product_id' => $l->product_id, 'cost' => $l->product->cost]);
+                $o->items()->where('listing_id', $l->id)->whereNull('product_id')->update(['product_id' => $l->product_id, 'cost' => $l->product->unitCost()]);
                 self::log($id, null, 'linked', trim($l->product->name.' '.$l->product->variant));
                 self::reserve($o);
                 self::check($o);
@@ -192,7 +193,7 @@ class OrderDesk
     /** Barang keluar dari rak: on_hand dan reserved turun sama banyak. */
     private static function takeOut(Collection $orderIds, ?User $by): void
     {
-        $rows = DB::table('order_items')->whereIn('order_id', $orderIds)->orderBy('order_id')->get(['order_id', 'product_id', 'qty']);
+        $rows = OrderPart::rows()->whereIn('orders.id', $orderIds)->groupBy('orders.id', 'order_parts.product_id')->orderBy('orders.id')->orderBy('order_parts.product_id')->selectRaw('orders.id as order_id, order_parts.product_id, sum('.OrderPart::UNITS.') as qty')->get();
         $products = Product::whereIn('id', $rows->pluck('product_id')->unique())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $moves = [];
         foreach ($rows as $r) {
@@ -221,7 +222,7 @@ class OrderDesk
             BuyerDesk::tell([$o->id], 'cancelled');
         }, 3);
         // Stok yang lepas mungkin cukup untuk order lain yang sedang menunggu.
-        self::fill($o->items()->whereNotNull('product_id')->pluck('product_id')->all());
+        self::fill(OrderPart::rows()->where('orders.id', $o->id)->pluck('order_parts.product_id')->unique()->all());
     }
 
     public static function confirmPaid(Order $o, User $by): void
@@ -271,7 +272,7 @@ class OrderDesk
     public static function adjust(Product $p, int $n, bool $count, User $by, ?string $note = null): int
     {
         $move = DB::transaction(function () use ($p, $n, $count, $by, $note) {
-            $p = Product::lockForUpdate()->findOrFail($p->id);
+            $p = Product::physical()->lockForUpdate()->findOrFail($p->id);
             $to = $count ? $n : $p->on_hand + $n;
             if ($to < $p->reserved) {
                 throw ValidationException::withMessages(['qty' => __(':n units are already promised to orders, so stock cannot go below that. Cancel those orders first.', ['n' => $p->reserved])]);
@@ -296,7 +297,7 @@ class OrderDesk
     public static function fill(array $productIds): int
     {
         $n = 0;
-        $ids = Order::where('status', 'new')->where('stock_held', false)->whereHas('items', fn ($q) => $q->whereIn('product_id', $productIds))->orderBy('id')->limit(1000)->pluck('id');
+        $ids = Order::where('status', 'new')->where('stock_held', false)->whereHas('items.parts', fn ($q) => $q->whereIn('product_id', $productIds))->orderBy('id')->limit(1000)->pluck('id');
         foreach ($ids as $id) {
             $n += (int) DB::transaction(function () use ($id) {
                 $o = Order::lockForUpdate()->find($id);
@@ -316,6 +317,7 @@ class OrderDesk
     /** Tempah semua barang, atau tiada langsung kalau satu pun tak cukup. */
     private static function reserve(Order $o): bool
     {
+        self::unpack($o);
         if ($o->items()->whereNull('product_id')->exists()) {
             return false;
         }
@@ -332,6 +334,16 @@ class OrderDesk
         return true;
     }
 
+    /** Catat barang sebenar bagi setiap baris yang dah ada produk. Baris yang dah dicatat tak disentuh. */
+    private static function unpack(Order $o): void
+    {
+        $items = $o->items()->whereNotNull('product_id')->whereDoesntHave('parts')->pluck('product_id', 'id');
+        $in = DB::table('bundle_parts')->whereIn('bundle_id', $items->unique())->orderBy('id')->get()->groupBy('bundle_id');
+        OrderPart::insert($items->flatMap(fn ($p, $id) => isset($in[$p])
+            ? $in[$p]->map(fn ($b) => ['order_item_id' => $id, 'product_id' => $b->product_id, 'each' => $b->qty])->all()
+            : [['order_item_id' => $id, 'product_id' => $p, 'each' => 1]])->values()->all());
+    }
+
     private static function release(Order $o): void
     {
         foreach ($o->stock_held ? self::need($o) : [] as $id => $q) {
@@ -339,10 +351,10 @@ class OrderDesk
         }
     }
 
-    /** Dua iklan boleh menuju produk yang sama. @return array<int,int> */
+    /** Produk yang sama boleh ada dalam beberapa baris atau bundle. @return array<int,int> */
     private static function need(Order $o): array
     {
-        return $o->items()->toBase()->whereNotNull('product_id')->groupBy('product_id')->orderBy('product_id')->selectRaw('product_id, sum(qty) as n')->pluck('n', 'product_id')->map(fn ($n) => (int) $n)->all();
+        return OrderPart::rows()->where('orders.id', $o->id)->groupBy('order_parts.product_id')->orderBy('order_parts.product_id')->selectRaw('order_parts.product_id, sum('.OrderPart::UNITS.') as n')->pluck('n', 'product_id')->map(fn ($n) => (int) $n)->all();
     }
 
     private static function check(Order $o): void
