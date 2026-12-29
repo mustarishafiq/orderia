@@ -631,3 +631,4 @@ input[readonly]:not(.jemput input) { background: #eef3f2; color: var(--k) }
 @media (max-width: 560px) { .tindak.lg-b { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important } .lg-b > * { grid-column: auto !important; width: auto; min-width: 0 } .lg-b .bt { width: 100%; padding-inline: 8px } }
 .tel { white-space: nowrap }
 @media (max-width: 350px) { .dok > * { font-size: 12px; letter-spacing: -.01em } .lg-b .bt { gap: 5px; padding-inline: 4px } }
+.gd-o:has(.tel) { flex-wrap: wrap } .gd-o:has(.tel) > div { min-width: 118px }
