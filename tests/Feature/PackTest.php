@@ -6,8 +6,10 @@ use App\Models\Message;
 use App\Models\Order;
 use App\Models\PickList;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\OrderDesk;
 use App\Support\PickDesk;
+use App\Support\StockDesk;
 use Tests\TestCase;
 
 class PackTest extends TestCase
@@ -15,8 +17,10 @@ class PackTest extends TestCase
     /** Dua order yang sedang diproses, dengan dua produk. */
     private function two(object $s): array
     {
-        $s->p->update(['barcode' => '9550000001010', 'shelf' => 'B-1']);
-        $s->q = Product::create(['name' => 'Kerepek', 'sku' => 'KP-1', 'price' => 500, 'shelf' => 'A-10']);
+        $s->p->update(['barcode' => '9550000001010']);
+        StockDesk::shelf($s->p, Warehouse::main()->id, 'B-1');
+        $s->q = Product::create(['name' => 'Kerepek', 'sku' => 'KP-1', 'price' => 500]);
+        StockDesk::shelf($s->q, Warehouse::main()->id, 'A-10');
         OrderDesk::adjust($s->q, 50, false, $s->admin);
         $a = $this->order($s, 2);
         $b = OrderDesk::create(['shipping' => 0, 'discount' => 0, 'phone' => '60123456780'] + $this->form(), [$s->p->id => 1, $s->q->id => 3], $s->sales);
@@ -51,18 +55,19 @@ class PackTest extends TestCase
         $s = $this->shop();
         $this->two($s);
         foreach (['2', '10', 'A-2', 'A-10', null] as $i => $k) {
-            $p[$i] = Product::create(['name' => "P$i", 'sku' => "P-$i", 'price' => 100, 'shelf' => $k]);
+            $p[$i] = Product::create(['name' => "P$i", 'sku' => "P-$i", 'price' => 100]);
+            StockDesk::shelf($p[$i], Warehouse::main()->id, $k);
             OrderDesk::adjust($p[$i], 9, false, $s->admin);
         }
         $o = OrderDesk::create(['shipping' => 0, 'discount' => 0, 'phone' => '60123456781'] + $this->form(), collect($p)->reverse()->mapWithKeys(fn ($x) => [$x->id => 1])->all(), $s->sales);
-        $this->assertSame(['2', '10', 'A-2', 'A-10', null], PickDesk::lines(PickDesk::make([$o->id], $s->store))->pluck('product.shelf')->all());
+        $this->assertSame(['2', '10', 'A-2', 'A-10', null], PickDesk::lines(PickDesk::make([$o->id], $s->store)->sole())->pluck('shelf')->all());
     }
 
     public function test_tanda_ambil_dihadkan_dan_senarai_siap_sendiri(): void
     {
         $s = $this->shop();
         [$a, $b] = $this->two($s);
-        $l = PickDesk::make([$a->id, $b->id], $s->store);
+        $l = PickDesk::make([$a->id, $b->id], $s->store)->sole();
         $this->actingAs($s->store)->postJson("/picks/$l->id/tick", ['product' => $s->p->id, 'qty' => 99])->assertOk()->assertJson(['done' => false, 'lines' => [[$s->q->id, 3, 0], [$s->p->id, 3, 3]]]);
         $this->postJson("/picks/$l->id/tick", ['product' => $s->q->id, 'qty' => 2])->assertJson(['done' => false]);
         $this->assertSame([$l->id => ['need' => 6, 'got' => 5]], PickDesk::progress(PickList::all()));
@@ -76,7 +81,7 @@ class PackTest extends TestCase
     {
         $s = $this->shop();
         [$a, $b] = $this->two($s);
-        $l = PickDesk::make([$a->id, $b->id], $s->store);
+        $l = PickDesk::make([$a->id, $b->id], $s->store)->sole();
         PickDesk::tick($l, $s->q->id, 3, $s->store);
         PickDesk::tick($l, $s->p->id, 3, $s->store);
         $this->assertNotNull($l->fresh()->done_at);
@@ -90,7 +95,7 @@ class PackTest extends TestCase
     {
         $s = $this->shop();
         [$a, $b] = $this->two($s);
-        $l = PickDesk::make([$a->id, $b->id], $s->store);
+        $l = PickDesk::make([$a->id, $b->id], $s->store)->sole();
         $this->actingAs($s->store)->delete("/picks/$l->id")->assertRedirect('/pack');
         $this->assertSame(2, PickDesk::waiting()->count());
         $this->post('/picks', ['take' => 1])->assertSessionHasNoErrors();
@@ -103,7 +108,7 @@ class PackTest extends TestCase
     {
         $s = $this->shop();
         [$a, $b] = $this->two($s);
-        $l = PickDesk::make([$a->id], $s->store);
+        $l = PickDesk::make([$a->id], $s->store)->sole();
         $b->update(['tracking' => 'PL123456789MY']);
         $this->actingAs($s->store);
         foreach (["$a->number" => "/pack/$a->id", "#$a->number" => "/pack/$a->id", ' PL123456789MY ' => "/pack/$b->id", 'pl-1' => "/picks/$l->id"] as $k => $to) {
@@ -164,7 +169,7 @@ class PackTest extends TestCase
     {
         $s = $this->shop();
         [$a] = $this->two($s);
-        $l = PickDesk::make([$a->id], $s->store);
+        $l = PickDesk::make([$a->id], $s->store)->sole();
         $this->actingAs($s->sales)->get('/pack')->assertForbidden();
         $this->post("/pack/$a->id", ['n' => $this->counts($a)])->assertForbidden();
         $this->get("/orders/$a->id")->assertOk()->assertDontSee("/pack/$a->id");
@@ -182,7 +187,8 @@ class PackTest extends TestCase
         $s = $this->shop();
         $d = ['name' => 'Baru', 'sku' => 'BR-1', 'price' => '5.00'];
         $this->actingAs($s->admin)->post('/products', ['barcode' => ' abc 1 ', 'shelf' => ' A-3 '] + $d)->assertSessionHasNoErrors();
-        $this->assertSame(['ABC 1', 'A-3'], array_values(Product::where('sku', 'BR-1')->sole()->only('barcode', 'shelf')));
+        $x = Product::where('sku', 'BR-1')->sole();
+        $this->assertSame(['ABC 1', 'A-3'], [$x->barcode, $x->shelfAt(Warehouse::main()->id)]);
         $this->post('/products', ['barcode' => 'abc 1', 'sku' => 'BR-2'] + $d)->assertSessionHasErrors('barcode');
         $this->post('/products', ['barcode' => 'SG-240', 'sku' => 'BR-2'] + $d)->assertSessionHasErrors('barcode');
         $this->post('/products', ['sku' => 'abc 1'] + $d)->assertSessionHasErrors('sku');

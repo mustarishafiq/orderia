@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Supplier;
+use App\Models\Warehouse;
 use App\Support\PurchaseDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class PurchaseController extends Controller
 {
@@ -69,12 +71,12 @@ class PurchaseController extends Controller
 
     public function show(Purchase $purchase)
     {
-        return view('purchases.show', ['p' => $purchase->load(['supplier', 'user', 'items.product', 'receipts.user']), 'admin' => request()->user()->isAdmin()]);
+        return view('purchases.show', ['p' => $purchase->load(['supplier', 'user', 'items.product', 'receipts.user', 'receipts.warehouse', 'warehouse']), 'gudang' => Warehouse::choices(), 'admin' => request()->user()->isAdmin()]);
     }
 
     public function sheet(Purchase $purchase)
     {
-        return view('purchases.print', ['p' => $purchase->load(['supplier', 'items.product']), 'team' => request()->user()->team]);
+        return view('purchases.print', ['p' => $purchase->load(['supplier', 'items.product', 'warehouse']), 'team' => request()->user()->team]);
     }
 
     public function order(Purchase $purchase)
@@ -86,12 +88,12 @@ class PurchaseController extends Controller
 
     public function receive(Request $r, Purchase $purchase)
     {
-        $d = $r->validate(['token' => 'required|string|max:64', 'note' => 'nullable|string|max:200', 'good' => 'required|array', 'good.*' => 'nullable|integer|min:0|max:999999', 'damaged' => 'array', 'damaged.*' => 'nullable|integer|min:0|max:999999']);
+        $d = $r->validate(['token' => 'required|string|max:64', 'warehouse' => 'nullable|integer', 'note' => 'nullable|string|max:200', 'good' => 'required|array', 'good.*' => 'nullable|integer|min:0|max:999999', 'damaged' => 'array', 'damaged.*' => 'nullable|integer|min:0|max:999999']);
         $seen = [];
         foreach ($d['good'] as $id => $n) {
             $seen[(int) $id] = ['good' => (int) $n, 'damaged' => (int) ($d['damaged'][$id] ?? 0)];
         }
-        $freed = PurchaseDesk::receive($purchase, $seen, $d['token'], $d['note'] ?? null, $r->user());
+        $freed = PurchaseDesk::receive($purchase, $seen, $d['token'], $d['note'] ?? null, $r->user(), $r->integer('warehouse') ?: null);
         $say = $purchase->fresh()->status === 'done' ? __('Everything arrived. The stock is updated.') : __('Goods received. The stock is updated.');
 
         return redirect()->route('purchases.show', $purchase)->with('ok', $freed ? $say.' '.__(':n waiting orders now have enough stock.', ['n' => number_format($freed)]) : $say);
@@ -131,7 +133,7 @@ class PurchaseController extends Controller
         $last = PurchaseDesk::lastCosts();
         $products = Product::physical()->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $p->items->pluck('product_id')))->orderBy('name')->orderBy('variant')->limit(2000)->get();
 
-        return view('purchases.form', ['p' => $p, 'products' => $products->each(fn ($x) => $x->buy = $last[$x->id] ?? $x->cost), 'suppliers' => Supplier::where('active', true)->orWhere('id', $p->supplier_id)->orderBy('name')->get()]);
+        return view('purchases.form', ['p' => $p, 'products' => $products->each(fn ($x) => $x->buy = $last[$x->id] ?? $x->cost), 'suppliers' => Supplier::where('active', true)->orWhere('id', $p->supplier_id)->orderBy('name')->get(), 'gudang' => Warehouse::choices()]);
     }
 
     private function put(Request $r, ?Purchase $p)
@@ -139,13 +141,13 @@ class PurchaseController extends Controller
         $go = $r->input('then') === 'order' && $p?->status !== 'ordered';
         $d = $r->validate([
             'supplier_id' => [$go || $p?->status === 'ordered' ? 'required' : 'nullable', 'integer'], 'expect_on' => 'nullable|date_format:Y-m-d|after:2000-01-01|before:2100-01-01', 'shipping' => 'nullable|'.self::MONEY,
-            'note' => 'nullable|string|max:500', 'token' => 'required|string|max:64', 'items' => 'required|array|max:300', 'items.*.qty' => 'required|integer|min:1|max:999999', 'items.*.cost' => 'required|'.self::MONEY,
+            'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())], 'note' => 'nullable|string|max:500', 'token' => 'required|string|max:64', 'items' => 'required|array|max:300', 'items.*.qty' => 'required|integer|min:1|max:999999', 'items.*.cost' => 'required|'.self::MONEY,
         ], ['supplier_id.required' => __('Choose a supplier.'), 'items.required' => __('Choose at least one product.'), 'items.*.qty.min' => __('Enter at least 1 unit for every product.')]);
         $lines = [];
         foreach ($d['items'] as $id => $l) {
             $lines[(int) $id] = ['qty' => (int) $l['qty'], 'cost' => sen($l['cost'])];
         }
-        $p = PurchaseDesk::save($p, ['shipping' => sen($d['shipping'] ?? 0), 'recost' => $r->boolean('recost'), 'expect_on' => $d['expect_on'] ?? null] + ($p ? array_diff_key($d, ['token' => 1]) : $d), $lines, $r->user());
+        $p = PurchaseDesk::save($p, ['warehouse_id' => $d['warehouse'] ?? $p?->warehouse_id, 'shipping' => sen($d['shipping'] ?? 0), 'recost' => $r->boolean('recost'), 'expect_on' => $d['expect_on'] ?? null] + ($p ? array_diff_key($d, ['token' => 1]) : $d), $lines, $r->user());
         if ($go && $p->status === 'draft') {
             return $this->order($p);
         }

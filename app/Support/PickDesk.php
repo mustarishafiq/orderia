@@ -19,26 +19,33 @@ class PickDesk
     /** Order paling banyak dalam satu senarai. */
     public const MAX = 500;
 
-    /** Satu order hanya boleh ada dalam satu senarai, jadi barang tak diambil dua kali. */
-    public static function make(Collection|array $ids, User $by): PickList
+    /**
+     * Satu order hanya boleh ada dalam satu senarai, jadi barang tak diambil dua kali. Setiap gudang dapat senarai sendiri.
+     *
+     * @return Collection<int,PickList>
+     */
+    public static function make(Collection|array $ids, User $by): Collection
     {
         $ids = collect($ids)->take(self::MAX);
 
         return DB::transaction(function () use ($ids, $by) {
             $team = Team::lockForUpdate()->findOrFail($by->team_id);
             OrderDesk::advance($ids, 'new', $by);
-            $ok = self::waiting()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id');
+            $ok = self::waiting()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id', 'warehouse_id']);
             if ($ok->isEmpty()) {
                 throw ValidationException::withMessages(['ids' => __('These orders are already in a pick list, or they need attention.')]);
             }
-            $l = PickList::create(['number' => $team->next_pick, 'user_id' => $by->id]);
-            $team->increment('next_pick');
-            foreach ($ok->chunk(200) as $c) {
-                Order::whereIn('id', $c)->update(['pick_list_id' => $l->id]);
-                OrderEvent::insert($c->map(fn ($id) => ['order_id' => $id, 'user_id' => $by->id, 'kind' => 'listed', 'note' => $l->code(), 'created_at' => now()])->all());
-            }
 
-            return $l;
+            return $ok->groupBy('warehouse_id')->map(function ($part, $w) use ($team, $by) {
+                $l = PickList::create(['number' => $team->next_pick, 'user_id' => $by->id, 'warehouse_id' => $w ?: null]);
+                $team->increment('next_pick');
+                foreach ($part->pluck('id')->chunk(200) as $c) {
+                    Order::whereIn('id', $c)->update(['pick_list_id' => $l->id]);
+                    OrderEvent::insert($c->map(fn ($id) => ['order_id' => $id, 'user_id' => $by->id, 'kind' => 'listed', 'note' => $l->code(), 'created_at' => now()])->all());
+                }
+
+                return $l;
+            })->values();
         }, 3);
     }
 
@@ -51,17 +58,17 @@ class PickDesk
     /**
      * Setiap produk dalam senarai, ikut susunan rak. Order yang dibatalkan tak dikira lagi.
      *
-     * @return Collection<int,object{product:Product,need:int,got:int,orders:int}>
+     * @return Collection<int,object{product:Product,shelf:?string,need:int,got:int,orders:int}>
      */
     public static function lines(PickList $l): Collection
     {
         $need = self::need($l);
         $got = DB::table('pick_ticks')->where('pick_list_id', $l->id)->where('qty', '>', 0)->pluck('qty', 'product_id');
-        $products = Product::whereIn('id', $need->keys()->merge($got->keys()))->get();
+        $products = Product::whereIn('id', $need->keys()->merge($got->keys()))->with(['stocks' => fn ($q) => $q->where('warehouse_id', $l->warehouse_id)])->get();
 
-        return $products->map(fn ($p) => (object) ['product' => $p, 'need' => (int) ($need[$p->id]->need ?? 0), 'orders' => (int) ($need[$p->id]->orders ?? 0), 'got' => (int) ($got[$p->id] ?? 0)])
+        return $products->map(fn ($p) => (object) ['product' => $p, 'shelf' => $p->shelfAt($l->warehouse_id), 'need' => (int) ($need[$p->id]->need ?? 0), 'orders' => (int) ($need[$p->id]->orders ?? 0), 'got' => (int) ($got[$p->id] ?? 0)])
             // Yang ada rak dulu, kemudian ikut nombor rak (A2 sebelum A10), kemudian nama.
-            ->sortBy(fn ($x) => ($x->product->shelf === null ? 'z' : 'a').$x->product->shelf.' '.$x->product->name.' '.$x->product->variant, SORT_NATURAL | SORT_FLAG_CASE)
+            ->sortBy(fn ($x) => ($x->shelf === null ? 'z' : 'a').$x->shelf.' '.$x->product->name.' '.$x->product->variant, SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
     }
 

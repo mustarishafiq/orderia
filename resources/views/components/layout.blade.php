@@ -7,6 +7,8 @@
     $lepas = Gate::check('admin') ? \App\Http\Controllers\MarketController::loose() : 0;
     $xhantar = Gate::check('sales') ? \App\Models\Message::where('status', 'failed')->where('created_at', '>=', now()->subDays(2))->count() : 0;
     $lewat = Gate::check('stock') ? \App\Models\Purchase::late()->count() : 0;
+    $gudang = Gate::check('stock') && \App\Models\Warehouse::open()->count() > 1;
+    $jalan = $gudang ? \App\Models\Transfer::where('status', 'sent')->count() : 0;
     $tab ??= request('tab', 'new');
     $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
 @endphp
@@ -36,6 +38,7 @@
     <p>{{ __('Goods') }}</p>
     <a href="{{ route('products') }}" @if ($at === 'products') aria-current="page" @endif><x-ico n="kotak" /><span>{{ __('Products') }}</span></a>
     <a href="{{ route('stock') }}" @if ($at === 'stock') aria-current="page" @endif><x-ico n="stok" /><span>{{ __('Stock') }}</span></a>
+    @if ($gudang)<a href="{{ route('warehouses') }}" @if ($at === 'warehouses') aria-current="page" @endif><x-ico n="gudang" /><span>{{ __('Warehouses') }}</span>@if ($jalan)<em class="kb" title="{{ __('On the way') }}">{{ number_format($jalan) }}</em>@endif</a>@endif
     @can('stock')<a href="{{ route('purchases') }}" @if ($at === 'purchases') aria-current="page" @endif><x-ico n="troli" /><span>{{ __('Purchases') }}</span>@if ($lewat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lewat) }}</em>@endif</a>@endcan
     @can('admin')
     <a href="{{ route('market') }}" @if ($at === 'market') aria-current="page" @endif><x-ico n="kedai" /><span>{{ __('Marketplace') }}</span>@if ($lepas)<em class="kb">{{ number_format($lepas) }}</em>@endif</a>

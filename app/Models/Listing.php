@@ -34,7 +34,9 @@ class Listing extends Model
     /** Bilangan yang patut ditawarkan di marketplace. */
     public function target(): int
     {
-        return max(0, $this->product->free());
+        $w = $this->shop->warehouse_id;
+
+        return max(0, $w ? $this->product->freeAt($w) : $this->product->free());
     }
 
     /** Iklan yang masih dijual di kedai yang masih disambung. */
@@ -46,9 +48,13 @@ class Listing extends Model
     /** Stok Orderia berbeza dengan stok terakhir di marketplace. */
     public function scopeStale(Builder $q): void
     {
-        $q->where('live', true)->whereHas('product', fn ($p) => $p->where(fn ($w) => $w
-            ->where(fn ($a) => $a->where('bundle', false)->whereRaw('(case when on_hand > reserved then on_hand - reserved else 0 end) != listings.stock'))
-            // Stok bundle betul kalau isinya cukup untuk sebanyak tu, tapi tak cukup untuk satu lagi.
-            ->orWhere(fn ($b) => $b->where('bundle', true)->where(fn ($x) => $x->where(fn ($y) => $y->where('listings.stock', '>', 0)->whereExists(Product::short('listings.stock')))->orWhereNotExists(Product::short('(listings.stock + 1)'))))));
+        $free = '(case when on_hand > reserved then on_hand - reserved else 0 end)';
+        // Bundle bergantung pada isi di setiap gudang, jadi ia dikira satu-satu.
+        $sets = self::where('live', true)->whereHas('product', fn ($p) => $p->where('bundle', true))->with(['shop', 'product.parts.stocks'])->get()->filter(fn ($l) => $l->target() !== $l->stock)->modelKeys();
+        $q->where('live', true)->where(fn ($w) => $w->whereIn('listings.id', $sets)
+            ->orWhere(fn ($a) => $a->whereHas('shop', fn ($s) => $s->whereNull('warehouse_id'))->whereHas('product', fn ($p) => $p->where('bundle', false)->whereRaw("$free != listings.stock")))
+            // Kedai yang guna satu gudang sahaja hanya menawarkan stok gudang tu.
+            ->orWhere(fn ($a) => $a->whereHas('shop', fn ($s) => $s->whereNotNull('warehouse_id'))->whereHas('product', fn ($p) => $p->where('bundle', false))
+                ->whereRaw("coalesce((select $free from stocks where stocks.product_id = listings.product_id and stocks.warehouse_id = (select warehouse_id from market_shops where market_shops.id = listings.market_shop_id)), 0) != listings.stock")));
     }
 }

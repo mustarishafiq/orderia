@@ -20,6 +20,8 @@ use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TransferController;
+use App\Http\Controllers\WarehouseController;
 use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +48,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::match(['get', 'post'], 'orders/labels', [OrderController::class, 'labels'])->name('orders.labels');
     Route::post('orders/move', [OrderController::class, 'move'])->name('orders.move');
     Route::get('orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
+    Route::post('orders/{order}/warehouse', [OrderController::class, 'rehome'])->whereNumber('order')->name('orders.warehouse');
     Route::put('orders/{order}/tracking', [OrderController::class, 'tracking'])->name('orders.tracking');
     Route::middleware('can:sales')->group(function () {
         Route::get('orders/new', [OrderController::class, 'create'])->name('orders.create');
@@ -133,6 +136,22 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     });
 
     Route::middleware('can:stock')->group(function () {
+        Route::get('warehouses', [WarehouseController::class, 'index'])->name('warehouses');
+        Route::get('transfers/new', [TransferController::class, 'create'])->name('transfers.create');
+        Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
+        Route::get('transfers/{transfer}', [TransferController::class, 'show'])->whereNumber('transfer')->name('transfers.show');
+        Route::post('transfers/{transfer}/receive', [TransferController::class, 'receive'])->whereNumber('transfer')->name('transfers.receive');
+        Route::post('transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->whereNumber('transfer')->name('transfers.cancel');
+    });
+    Route::middleware('can:admin')->group(function () {
+        Route::post('warehouses', [WarehouseController::class, 'store'])->name('warehouses.store');
+        Route::put('warehouses/{warehouse}', [WarehouseController::class, 'update'])->whereNumber('warehouse')->name('warehouses.update');
+        Route::post('warehouses/{warehouse}/raise', [WarehouseController::class, 'raise'])->whereNumber('warehouse')->name('warehouses.raise');
+        Route::post('warehouses/{warehouse}/toggle', [WarehouseController::class, 'toggle'])->whereNumber('warehouse')->name('warehouses.toggle');
+        Route::put('market/{shop}/warehouse', [MarketController::class, 'warehouse'])->name('market.warehouse');
+    });
+
+    Route::middleware('can:stock')->group(function () {
         Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases');
         Route::get('purchases/{purchase}', [PurchaseController::class, 'show'])->whereNumber('purchase')->name('purchases.show');
         Route::post('purchases/{purchase}/receive', [PurchaseController::class, 'receive'])->whereNumber('purchase')->name('purchases.receive');
@@ -168,6 +187,8 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::get('products', [ProductController::class, 'index'])->name('products');
     Route::get('stock', [ProductController::class, 'stock'])->name('stock');
     Route::get('stock/history', [ProductController::class, 'history'])->name('stock.history');
+    Route::get('stock/{product}', [ProductController::class, 'place'])->whereNumber('product')->name('stock.show');
+    Route::put('stock/{product}/shelf', [ProductController::class, 'shelf'])->whereNumber('product')->middleware('can:stock')->name('stock.shelf');
     Route::post('stock/{product}', [ProductController::class, 'adjust'])->middleware('can:stock')->name('stock.adjust');
     Route::middleware('can:admin')->group(function () {
         Route::post('products', [ProductController::class, 'store'])->name('products.store');

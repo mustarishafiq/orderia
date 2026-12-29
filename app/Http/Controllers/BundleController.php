@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\Photos;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class BundleController extends Controller
     public function store(Request $r)
     {
         $d = ProductController::fields($r);
+        unset($d['shelf']);
         $parts = $this->parts($r);
         $d['photo'] = Photos::store($r->file('photo'), 640);
         $p = DB::transaction(function () use ($d, $parts) {
@@ -38,7 +40,7 @@ class BundleController extends Controller
     {
         abort_unless($product->bundle, 404);
 
-        return $this->form($product->load('parts'));
+        return $this->form($product->load('parts.stocks'));
     }
 
     public function update(Request $r, Product $product)
@@ -46,7 +48,7 @@ class BundleController extends Controller
         abort_unless($product->bundle, 404);
         $d = ProductController::fields($r, $product) + ['active' => $r->boolean('active')];
         $parts = $this->parts($r);
-        unset($d['photo'], $d['cost']);
+        unset($d['photo'], $d['cost'], $d['shelf']);
         $old = $product->photo;
         if ($new = Photos::store($r->file('photo'), 640)) {
             $d['photo'] = $new;
@@ -62,7 +64,7 @@ class BundleController extends Controller
 
     private function form(Product $p)
     {
-        return view('products.bundle', ['p' => $p, 'products' => Product::physical()->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $p->exists ? $p->parts->modelKeys() : []))->orderBy('name')->orderBy('variant')->limit(2000)->get()]);
+        return view('products.bundle', ['p' => $p, 'products' => Product::physical()->where(fn ($q) => $q->where('active', true)->orWhereIn('id', $p->exists ? $p->parts->modelKeys() : []))->with('stocks')->orderBy('name')->orderBy('variant')->limit(2000)->get(), 'gudang' => Warehouse::open()->pluck('id')]);
     }
 
     /** @return array<int,array{qty:int}> */

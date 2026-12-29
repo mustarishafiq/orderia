@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -39,20 +40,42 @@ class Product extends Model
         return $this->belongsToMany(Product::class, 'bundle_parts', 'bundle_id', 'product_id')->withPivot('qty')->orderBy('bundle_parts.id');
     }
 
-    /** "Rak A-03", tapi tempat yang ditulis penuh macam "Gudang 2 rak bawah" dibiarkan. */
-    public function shelfName(): string
+    /** Stok di setiap gudang. on_hand dan reserved pada produk ialah jumlah semuanya. */
+    public function stocks(): HasMany
     {
-        return mb_strlen((string) $this->shelf) > 7 ? $this->shelf : __('Shelf :s', ['s' => $this->shelf]);
+        return $this->hasMany(Stock::class);
     }
 
-    /** Boleh dijual: yang ada di rak tolak yang dah ditempah order. Bundle ikut barang yang paling sikit. */
+    public function shelfAt(?int $warehouse): ?string
+    {
+        return $this->loadMissing('stocks')->stocks->firstWhere('warehouse_id', $warehouse)?->shelf;
+    }
+
+    /** "Rak A-03", tapi tempat yang ditulis penuh macam "Bilik sejuk bawah" dibiarkan. */
+    public static function shelfName(string $shelf): string
+    {
+        return mb_strlen($shelf) > 7 ? $shelf : __('Shelf :s', ['s' => $shelf]);
+    }
+
+    /** Boleh dijual: yang ada di rak tolak yang dah ditempah order. */
     public function free(): int
     {
-        if ($this->bundle) {
-            return (int) $this->loadMissing('parts')->parts->map(fn ($p) => intdiv(max(0, $p->on_hand - $p->reserved), max(1, $p->pivot->qty)))->min();
+        if (! $this->bundle) {
+            return $this->on_hand - $this->reserved;
         }
 
-        return $this->on_hand - $this->reserved;
+        // Isi satu bundle mesti keluar dari gudang yang sama.
+        return $this->loadMissing('parts.stocks')->parts->flatMap(fn ($p) => $p->stocks->pluck('warehouse_id'))->unique()->sum(fn ($w) => $this->freeAt($w));
+    }
+
+    /** Boleh dijual dari satu gudang. Bundle ikut barang yang paling sikit. */
+    public function freeAt(int $warehouse): int
+    {
+        if ($this->bundle) {
+            return (int) $this->loadMissing('parts.stocks')->parts->map(fn ($p) => intdiv(max(0, $p->freeAt($warehouse)), max(1, $p->pivot->qty)))->min();
+        }
+
+        return $this->loadMissing('stocks')->stocks->firstWhere('warehouse_id', $warehouse)?->free() ?? 0;
     }
 
     /** Kos seunit sekarang. Kos bundle ialah jumlah kos isinya. */
@@ -80,17 +103,26 @@ class Product extends Model
     public function scopeLevel(Builder $q, ?string $l): void
     {
         match ($l) {
-            'out' => $q->where(fn ($w) => $w->where(fn ($a) => $a->where('bundle', false)->whereColumn('on_hand', '<=', 'reserved'))->orWhere(fn ($b) => $b->where('bundle', true)->whereExists(self::short('1')))),
+            'out' => $q->where(fn ($w) => $w->where(fn ($a) => $a->where('bundle', false)->whereColumn('on_hand', '<=', 'reserved'))->orWhereIn('id', self::bundles(fn ($n) => $n <= 0))),
             'low' => $q->where(fn ($w) => $w->where(fn ($a) => $a->where('bundle', false)->whereColumn('on_hand', '>', 'reserved')->whereRaw('on_hand <= reserved + low_at'))
-                ->orWhere(fn ($b) => $b->where('bundle', true)->whereNotExists(self::short('1'))->whereExists(self::short('(products.low_at + 1)')))),
+                ->orWhereIn('id', self::bundles(fn ($n, $p) => $n > 0 && $n <= $p->low_at))),
             default => null,
         };
     }
 
-    /** Ada isi yang tak cukup untuk membuat sebanyak $n bundle. $n ialah SQL daripada kod, bukan input. */
-    public static function short(string $n): \Closure
+    /** Bundle yang bilangannya memenuhi syarat. Dikira di sini, sebab ia bergantung pada isi di setiap gudang. */
+    private static function bundles(callable $ok): array
     {
-        return fn ($q) => $q->select(DB::raw(1))->from('bundle_parts as bp')->join('products as bc', 'bc.id', '=', 'bp.product_id')->whereColumn('bp.bundle_id', 'products.id')->whereRaw("bc.on_hand < bc.reserved + bp.qty * $n");
+        return self::where('bundle', true)->with('parts.stocks')->get()->filter(fn ($p) => $ok($p->free(), $p))->modelKeys();
+    }
+
+    /** Senarai produk dengan bilangan di satu gudang sahaja. Untuk dibaca, bukan untuk disimpan. */
+    public static function at(int $warehouse): Builder
+    {
+        $col = ['id', 'team_id', 'name', 'variant', 'sku', 'barcode', 'photo', 'active', 'bundle', 'price', 'cost', 'low_at', 'grams', 'supplier_id', 'created_at', 'updated_at'];
+
+        return self::fromSub(DB::table('products as x')->leftJoin('stocks as s', fn ($j) => $j->on('s.product_id', '=', 'x.id')->where('s.warehouse_id', $warehouse))
+            ->where('x.team_id', app(Tenant::class)->id)->select([...array_map(fn ($c) => "x.$c", $col), DB::raw('coalesce(s.on_hand, 0) as on_hand'), DB::raw('coalesce(s.reserved, 0) as reserved'), 's.shelf']), 'products');
     }
 
     /** Barang yang betul-betul ada di rak. */
@@ -102,6 +134,6 @@ class Product extends Model
     public function scopeSearch(Builder $q, ?string $s): void
     {
         $s = trim((string) $s);
-        $s === '' || $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")->orWhereLike('variant', "%$s%")->orWhereLike('shelf', "$s%")->orWhere('barcode', $s));
+        $s === '' || $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")->orWhereLike('variant', "%$s%")->orWhereHas('stocks', fn ($x) => $x->whereLike('shelf', "$s%"))->orWhere('barcode', $s));
     }
 }

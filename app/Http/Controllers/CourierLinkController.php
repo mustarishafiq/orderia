@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CourierLink;
+use App\Models\Warehouse;
 use App\Support\Courier\CourierError;
 use App\Support\Courier\EasyParcel;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class CourierLinkController extends Controller
             }
         }
 
-        return view('settings.courier', ['link' => $link?->refresh(), 'balance' => $balance, 'why' => $why, 'team' => $r->user()->team, 'p' => $r->user()->team->pickup()]);
+        return view('settings.courier', ['link' => $link?->refresh(), 'balance' => $balance, 'why' => $why, 'team' => $r->user()->team, 'w' => Warehouse::main(), 'gudang' => Warehouse::choices()->isNotEmpty(), 'p' => $r->user()->team->settings['pickup'] ?? []]);
     }
 
     public function connect(Request $r)
@@ -63,7 +64,8 @@ class CourierLinkController extends Controller
         $d = $r->validate(['name' => 'required|string|max:80', 'phone' => ['required', 'regex:/^60\d{8,10}$/'], 'address' => 'required|string|max:200', 'postcode' => ['required', 'regex:/^\d{5}$/'], 'city' => 'required|string|max:60', 'state' => ['required', Rule::in(config('orderia.states'))],
             'grams' => 'required|integer|min:10|max:30000', 'length' => 'required|integer|min:1|max:150', 'width' => 'required|integer|min:1|max:150', 'height' => 'required|integer|min:1|max:150']);
         $t = $r->user()->team;
-        $t->update(['settings' => ['pickup' => ['grams' => (int) $d['grams'], 'length' => (int) $d['length'], 'width' => (int) $d['width'], 'height' => (int) $d['height']] + $d] + ($t->settings ?? [])]);
+        Warehouse::main()->update(['contact' => $d['name']] + array_intersect_key($d, array_flip(['phone', 'address', 'postcode', 'city', 'state'])));
+        $t->update(['settings' => ['pickup' => array_map('intval', array_intersect_key($d, array_flip(['grams', 'length', 'width', 'height'])))] + ($t->settings ?? [])]);
 
         return back()->with('ok', __('Saved.'));
     }

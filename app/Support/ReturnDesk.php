@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ReturnItem;
 use App\Models\StockMove;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -78,11 +79,12 @@ class ReturnDesk
      * Parcel dah sampai dan disemak.
      *
      * @param  array<int,array{good:int,damaged:int}>  $seen  id baris pulangan => bilangan
+     * @param  ?int  $warehouse  gudang yang menerima, atau gudang asal order
      * @return int order menunggu yang kini cukup stok
      */
-    public static function receive(OrderReturn $r, array $seen, User $by): int
+    public static function receive(OrderReturn $r, array $seen, User $by, ?int $warehouse = null): int
     {
-        $back = DB::transaction(function () use ($r, $seen, $by) {
+        $back = DB::transaction(function () use ($r, $seen, $by, $warehouse) {
             [$o, $r] = self::lock($r);
             if ($r->status !== 'waiting') {
                 self::no('status', __('This parcel was already checked in.'));
@@ -103,11 +105,12 @@ class ReturnDesk
                 self::no('seen', __('Enter the units that arrived. If nothing arrived, leave this return waiting.'));
             }
             $good = array_filter($good);
+            $w = Warehouse::pick($warehouse ?? $o->warehouse_id);
             foreach (Product::whereIn('id', array_keys($good))->orderBy('id')->lockForUpdate()->get() as $p) {
-                $p->increment('on_hand', $good[$p->id]);
-                StockMove::create(['product_id' => $p->id, 'user_id' => $by->id, 'order_id' => $o->id, 'kind' => 'return', 'qty' => $good[$p->id], 'balance' => $p->on_hand]);
+                $s = StockDesk::put($p, $w->id, $good[$p->id]);
+                StockMove::create(['product_id' => $p->id, 'warehouse_id' => $w->id, 'user_id' => $by->id, 'order_id' => $o->id, 'kind' => 'return', 'qty' => $good[$p->id], 'balance' => $s->on_hand]);
             }
-            $r->update(['received_at' => now(), 'status' => $r->refund ? 'refund' : 'done']);
+            $r->update(['warehouse_id' => $w->id, 'received_at' => now(), 'status' => $r->refund ? 'refund' : 'done']);
             OrderDesk::log($o->id, $by, 'received');
             self::settle($o);
 

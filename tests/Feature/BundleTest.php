@@ -8,9 +8,11 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\PickList;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\OrderDesk;
 use App\Support\PickDesk;
 use App\Support\PurchaseDesk;
+use App\Support\StockDesk;
 use Tests\TestCase;
 
 class BundleTest extends TestCase
@@ -19,7 +21,8 @@ class BundleTest extends TestCase
     private function set(): object
     {
         $s = $this->shop();
-        $s->k = Product::create(['name' => 'Kerepek', 'sku' => 'KP-1', 'price' => 1000, 'cost' => 400, 'low_at' => 0, 'grams' => 200, 'shelf' => 'B-02']);
+        $s->k = Product::create(['name' => 'Kerepek', 'sku' => 'KP-1', 'price' => 1000, 'cost' => 400, 'low_at' => 0, 'grams' => 200]);
+        StockDesk::shelf($s->k, Warehouse::main()->id, 'B-02');
         OrderDesk::adjust($s->k, 4, false, $s->admin);
         $this->actingAs($s->admin)->post('/bundles', $this->isi($s))->assertRedirect('/products?tab=bundle')->assertSessionHasNoErrors();
         $s->b = Product::firstWhere('sku', 'SET-1');
@@ -94,7 +97,7 @@ class BundleTest extends TestCase
         $s = $this->set();
         $o = $this->buy($s, [$s->b->id => 2, $s->p->id => 1]);
         OrderDesk::advance([$o->id], 'new', $s->admin);
-        $l = PickDesk::make([$o->id], $s->store);
+        $l = PickDesk::make([$o->id], $s->store)->sole();
         $this->actingAs($s->store)->get(route('picks.show', $l))->assertOk()->assertSeeInOrder(['B-02', 'Kerepek'])->assertDontSee('Set Hadiah');
         $this->get(route('picks.print', $l))->assertOk()->assertSee('x5');
         $this->get(route('pack.show', $o))->assertOk()->assertSee('data-set-kod', false)->assertSee('955111')->assertSee('Kerepek');

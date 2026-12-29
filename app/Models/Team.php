@@ -13,10 +13,19 @@ class Team extends Model
         return ['settings' => 'array'];
     }
 
-    /** Alamat ambil parcel, berat dan saiz biasa. Kosong selagi belum lengkap. */
-    public function pickup(): ?array
+    protected static function booted(): void
     {
-        return $this->settings['pickup'] ?? null;
+        // Stok mesti ada tempat, jadi setiap kedai bermula dengan satu gudang.
+        static::created(fn (self $t) => Warehouse::create(['team_id' => $t->id, 'name' => __('Main warehouse')]));
+    }
+
+    /** Tempat courier ambil parcel, berat dan saiz biasa. Kosong selagi belum lengkap. */
+    public function pickup(?Warehouse $w = null): ?array
+    {
+        $box = $this->settings['pickup'] ?? null;
+        $w ??= Warehouse::main();
+
+        return $box && $w->ready() ? ['name' => $w->contact] + $w->only(['phone', 'address', 'postcode', 'city', 'state']) + array_intersect_key($box, array_flip(['grams', 'length', 'width', 'height'])) : null;
     }
 
     /** Courier yang kedai ni guna, dengan caj sendiri. Selagi belum ditetapkan, semua dipakai. */

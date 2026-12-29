@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\SetLocale;
 use App\Models\CourierLink;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
 use App\Support\BuyerDesk;
 use App\Support\Photos;
@@ -17,7 +18,7 @@ class SettingController extends Controller
 {
     public function index(Request $r)
     {
-        return view('settings', ['team' => $r->user()->team, 'staff' => User::ours()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
+        return view('settings', ['team' => $r->user()->team, 'staff' => User::ours()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
     }
 
     public function save(Request $r)

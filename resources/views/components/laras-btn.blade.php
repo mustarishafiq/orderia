@@ -1,0 +1,2 @@
+@props(['p', 'ada', 'w' => null])
+@foreach (['out' => ['x', 'tolak', __('Take out :p', ['p' => $p->name])], 'in' => ['l', 'tambah', __('Add :p', ['p' => $p->name])]] as $k => [$c, $i, $n])<button type="button" class="bt {{ $c }}" data-laras="{{ $k }}" data-id="{{ $p->id }}" data-nama="{{ trim($p->name.' '.$p->variant) }}" data-ada="{{ $ada }}" @if ($w) data-w="{{ $w->id }}" data-g="{{ $w->name }}" @endif aria-label="{{ $n }}{{ $w ? ', '.$w->name : '' }}"><x-ico :n="$i" /></button>@endforeach

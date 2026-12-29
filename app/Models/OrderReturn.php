@@ -27,6 +27,11 @@ class OrderReturn extends Model
         return $this->belongsTo(Order::class);
     }
 
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

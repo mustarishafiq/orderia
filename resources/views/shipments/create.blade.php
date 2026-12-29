@@ -2,13 +2,13 @@
     use App\Support\ShipDesk;
     $all = config('orderia.couriers');
     $cost = fn ($s) => $s['price'] + $s['fee'];
-    $rows = $orders->map(function ($o) use ($quotes, $pickup, $cost) {
+    $rows = $orders->map(function ($o) use ($quotes, $places, $cost) {
         // Satu harga bagi setiap courier, servisnya yang paling murah, disusun dari harga terendah.
         $q = collect($quotes[$o->id] ?? [])->sortBy($cost)->unique('courier')->keyBy('courier');
         $pick = old("service.$o->id");
         $now = $q->firstWhere('id', $pick) ?? $q[$o->courier] ?? $q->first();
 
-        return (object) ['o' => $o, 'q' => $q, 'now' => $now, 'on' => $q->isNotEmpty() && (! old('service') || $pick), 'grams' => $pickup ? ShipDesk::grams($o, $pickup) : 0];
+        return (object) ['o' => $o, 'q' => $q, 'now' => $now, 'on' => $q->isNotEmpty() && (! old('service') || $pick), 'grams' => $places ? ShipDesk::grams($o, $places[$o->warehouse_id]) : 0];
     });
     $can = $rows->filter(fn ($r) => $r->q->isNotEmpty());
     $offer = collect(array_keys($all))->filter(fn ($k) => $can->contains(fn ($r) => isset($r->q[$k])))->values();
@@ -37,7 +37,7 @@
     <div @class(['tb tb-k', 'tak' => ! $r->on]) data-baris="{{ $r->o->number }}" data-asal="{{ $r->o->courier }}" data-nama="{{ $r->o->name }}, {{ $r->o->place() }}" data-harga="{{ $r->q->map(fn ($s, $k) => [$s['id'], $k, $cost($s), $s['name']])->values()->toJson() }}">
         <input type="checkbox" data-hantar-ni aria-label="{{ __('Book order #:n', ['n' => $r->o->number]) }}" @checked($r->on) @disabled($r->q->isEmpty())>
         <div class="hi"><x-pic :p="$r->o->items[0]?->product" :name="$r->o->items[0]?->name" s="46" /><div><strong>{{ $r->o->name }}</strong><span class="kelabu"><a class="ln" href="{{ route('orders.show', $r->o) }}">#{{ $r->o->number }}</a>@if ($c = ShipDesk::cod($r->o)) <span class="st b-cod">COD {{ rm($c) }}</span>@endif</span></div></div>
-        <div class="ke"><strong>{{ $r->o->place() }}</strong><span class="kelabu">{{ number_format($r->grams / 1000, 2) }} kg</span></div>
+        <div class="ke"><strong>{{ $r->o->place() }}</strong><span class="kelabu">{{ number_format($r->grams / 1000, 2) }} kg{{ $gudang && $r->o->warehouse ? ', '.__('from :w', ['w' => $r->o->warehouse->name]) : '' }}</span></div>
         @if ($r->q->isNotEmpty())
         <input type="hidden" name="service[{{ $r->o->id }}]" value="{{ $r->now['id'] }}" @disabled(! $r->on)>
         <button type="button" class="pk" data-tukar aria-haspopup="dialog"><x-tanda :c="$all[$r->now['courier']]" s="32" /><span><strong data-pk-n>{{ __($all[$r->now['courier']]['name']) }}</strong></span><b data-pk-rm>{{ rm($cost($r->now)) }}</b><x-ico n="bawah" s="18" /></button>

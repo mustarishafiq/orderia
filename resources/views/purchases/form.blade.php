@@ -10,6 +10,7 @@
         <section class="kd medan2">
             <label class="md">{{ __('Supplier') }}<select name="supplier_id"><option value="">{{ __('Choose a supplier') }}</option>@foreach ($suppliers as $s)<option value="{{ $s->id }}" data-hari="{{ $s->lead_days }}" @selected((int) old('supplier_id', $p->supplier_id) === $s->id)>{{ $s->name }}</option>@endforeach</select></label>
             <label class="md">{{ __('Expected to arrive') }}<input type="date" name="expect_on" value="{{ old('expect_on', $p->expect_on?->toDateString()) }}"></label>
+            <x-gudang class="pj" :all="$gudang" :now="$p->warehouse_id" :label="__('Deliver to')" />
             @if ($suppliers->isEmpty())<p class="nota-kos pj"><x-ico n="orang" s="18" /><span>{{ __('You have no suppliers yet.') }} <a class="ln" href="{{ route('suppliers') }}#p-baru">{{ __('Add supplier') }}</a></span></p>@endif
         </section>
         <section class="kd jadual-kd">

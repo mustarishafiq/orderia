@@ -63,7 +63,7 @@
         <a href="{{ route('market.listings', ['shop' => $s->id]) }}"><i class="f2"><x-ico n="kotak" /></i><span>{{ __('Match products') }}<small @class(['turun' => $s->loose])>{{ $s->loose ? trans_choice(':n not matched yet|:n not matched yet', $s->loose, ['n' => number_format($s->loose)]) : ($s->live ? __('All matched') : __('No listings yet')) }}</small></span></a>
         <button type="button" data-buka="p-stok{{ $s->id }}"><i class="f3"><x-ico n="stok" /></i><span>{{ __('Send stock') }}<small>{{ $s->push_stock ? __('On, follows Orderia') : __('Off') }}</small></span></button>
         <button type="button" class="buang" data-buka="p-putus{{ $s->id }}"><i><x-ico n="silang" /></i><span>{{ __('Disconnect') }}<small>{{ __('Orders already here stay') }}</small></span></button>
-    </div></x-panel>
+    </div>@if ($gudang->isNotEmpty())<form method="post" action="{{ route('market.warehouse', $s) }}" class="urus-g">@csrf @method('put')<x-gudang :all="$gudang" :now="$s->warehouse_id" :any="__('Any warehouse with stock')" :label="__('Orders are sent from')" data-hantar /><p class="kelabu">{{ __('Stock sent to this shop follows the same choice.') }}</p></form>@endif</x-panel>
 @endforeach
 @foreach ($shops as $s)
 <x-panel :id="'p-stok'.$s->id" :title="$s->push_stock ? __('Stop sending stock?') : __('Send stock to :n?', ['n' => $s->name])"><form method="post" action="{{ route('market.stock', $s) }}">@csrf @method('put')

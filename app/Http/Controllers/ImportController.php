@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Import;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\ImportDesk;
 use App\Support\Sheet;
 use Illuminate\Http\Request;
@@ -54,7 +55,8 @@ class ImportController extends Controller
         $title = Import::kinds()[$kind];
         if ($kind === 'products' && $r->boolean('full')) {
             $rm = fn (int $sen) => $sen / 100;
-            $rows = Product::where('active', true)->orderBy('name')->orderBy('variant')->lazy(500)->map(fn ($p) => [$p->sku, $p->name, (string) $p->variant, $rm($p->price), $p->bundle ? '' : $rm($p->cost), $p->bundle ? '' : $p->on_hand, $p->low_at, $p->grams ?: '', (string) $p->barcode, (string) $p->shelf]);
+            $w = Warehouse::here($r)->id ?? Warehouse::main()->id;
+            $rows = Product::where('active', true)->with('stocks')->orderBy('name')->orderBy('variant')->lazy(500)->map(fn ($p) => [$p->sku, $p->name, (string) $p->variant, $rm($p->price), $p->bundle ? '' : $rm($p->cost), $p->bundle ? '' : ($p->stocks->firstWhere('warehouse_id', $w)->on_hand ?? 0), $p->low_at, $p->grams ?: '', (string) $p->barcode, (string) $p->shelfAt($w)]);
 
             return Sheet::send('orderia-'.Str::slug($title).'-'.today()->toDateString().'.xlsx', [$title => [$head, $rows, $wide]]);
         }
@@ -98,7 +100,7 @@ class ImportController extends Controller
         $page = min(max(1, $r->integer('page', 1)), max(1, (int) ceil($rows->count() / 25)));
 
         return view('import.show', ['i' => $import, 'sheet' => $sheet, 'fields' => ImportDesk::fields($import->kind), 'miss' => $miss, 'n' => $n, 'see' => $see, 'over' => ImportDesk::MAX[$import->kind] < $n['new'] + $n['change'] ? ImportDesk::MAX[$import->kind] : 0,
-            'rm' => $all->where('state', 'new')->sum('rm'), 'couriers' => $r->user()->team->couriers(), 'channels' => array_filter(config('orderia.channels'), fn ($c) => $c['manual']),
+            'rm' => $all->where('state', 'new')->sum('rm'), 'couriers' => $r->user()->team->couriers(), 'channels' => array_filter(config('orderia.channels'), fn ($c) => $c['manual']), 'gudang' => $import->kind === 'products' ? Warehouse::choices() : collect(),
             'rows' => new LengthAwarePaginator($rows->forPage($page, 25), $rows->count(), 25, $page, ['path' => $r->url(), 'query' => ['see' => $see]])]);
     }
 
@@ -165,7 +167,7 @@ class ImportController extends Controller
     private static function opts(Request $r, string $kind): array
     {
         if ($kind === 'products') {
-            return ['stock' => $r->boolean('opts.stock')];
+            return ['stock' => $r->boolean('opts.stock'), 'warehouse' => Warehouse::choices()[$r->integer('opts.warehouse') ?: $r->user()->warehouse_id]->id ?? null];
         }
         $couriers = $r->user()->team->couriers();
         $pick = fn (string $k, array $ok) => in_array($r->input("opts.$k"), $ok, true) ? $r->input("opts.$k") : $ok[0];

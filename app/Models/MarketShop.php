@@ -26,6 +26,11 @@ class MarketShop extends Model
             + array_fill_keys(['expires_at', 'relogin_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
     }
 
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

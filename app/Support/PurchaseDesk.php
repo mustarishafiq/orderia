@@ -12,6 +12,7 @@ use App\Models\StockMove;
 use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -54,7 +55,7 @@ class PurchaseDesk
                 self::no('items', $lines ? __('One of the products is no longer sold. Choose again.') : __('Choose at least one product.'));
             }
             $sub = array_sum(array_map(fn ($l) => $l['qty'] * $l['cost'], $lines));
-            $p->fill(array_intersect_key($d, array_flip(['shipping', 'expect_on', 'note', 'recost', 'token'])) + ['supplier_id' => $supplier?->id, 'subtotal' => $sub, 'total' => $sub + ($d['shipping'] ?? 0)])->save();
+            $p->fill(array_intersect_key($d, array_flip(['shipping', 'expect_on', 'note', 'recost', 'token', 'warehouse_id'])) + ['supplier_id' => $supplier?->id, 'subtotal' => $sub, 'total' => $sub + ($d['shipping'] ?? 0)])->save();
             $p->items()->whereNotIn('product_id', array_keys($lines))->delete();
             foreach ($lines as $id => $l) {
                 $p->items()->updateOrCreate(['product_id' => $id], ['qty' => $l['qty'], 'cost' => $l['cost']]);
@@ -81,16 +82,18 @@ class PurchaseDesk
      * Barang sampai. Yang elok masuk rak, yang rosak direkod sahaja dan masih ditunggu gantinya.
      *
      * @param  array<int,array{good:int,damaged:int}>  $seen  id baris belian => bilangan
+     * @param  ?int  $warehouse  gudang yang menerima, atau ikut belian
      * @return int order menunggu yang kini cukup stok
      */
-    public static function receive(Purchase $p, array $seen, string $token, ?string $note, User $by): int
+    public static function receive(Purchase $p, array $seen, string $token, ?string $note, User $by, ?int $warehouse = null): int
     {
-        $in = DB::transaction(function () use ($p, $seen, $token, $note, $by) {
+        $in = DB::transaction(function () use ($p, $seen, $token, $note, $by, $warehouse) {
             $p = Purchase::lockForUpdate()->findOrFail($p->id);
             if (PurchaseReceipt::where('purchase_id', $p->id)->where('token', $token)->exists()) {
                 return [];
             }
             $p->isComing() || self::no('status', __('Nothing is on the way for this purchase.'));
+            $w = Warehouse::pick($warehouse ?? $p->warehouse_id);
             $good = $bad = 0;
             $lines = $p->items()->with('product')->get()->keyBy('product_id');
             foreach ($lines as $i) {
@@ -111,11 +114,12 @@ class PurchaseDesk
                 if (! $g) {
                     continue;
                 }
-                $x->update(['on_hand' => $x->on_hand + $g] + ($p->recost ? ['cost' => self::average($x, $g, self::landed($p, $i->cost))] : []));
-                StockMove::create(['product_id' => $x->id, 'user_id' => $by->id, 'purchase_id' => $p->id, 'kind' => 'buy', 'qty' => $g, 'balance' => $x->on_hand, 'note' => $note]);
+                $p->recost && $x->fill(['cost' => self::average($x, $g, self::landed($p, $i->cost))]);
+                $s = StockDesk::put($x, $w->id, $g);
+                StockMove::create(['product_id' => $x->id, 'warehouse_id' => $w->id, 'user_id' => $by->id, 'purchase_id' => $p->id, 'kind' => 'buy', 'qty' => $g, 'balance' => $s->on_hand, 'note' => $note]);
                 $in[] = $x->id;
             }
-            PurchaseReceipt::create(['purchase_id' => $p->id, 'user_id' => $by->id, 'token' => $token, 'good' => $good, 'damaged' => $bad, 'note' => $note]);
+            PurchaseReceipt::create(['purchase_id' => $p->id, 'warehouse_id' => $w->id, 'user_id' => $by->id, 'token' => $token, 'good' => $good, 'damaged' => $bad, 'note' => $note]);
             $all = $lines->every(fn ($i) => $i->left() === 0);
             $p->update($all ? ['status' => 'done', 'closed_at' => now()] : ['status' => 'partial']);
 

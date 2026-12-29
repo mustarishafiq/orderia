@@ -8,9 +8,11 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderPart;
 use App\Models\Product;
+use App\Models\Stock;
 use App\Models\StockMove;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +23,7 @@ use Illuminate\Validation\ValidationException;
  * Stok ditempah (reserved) sebaik order dibuat, dan hanya keluar dari rak (on_hand)
  * bila parcel diserah kepada courier. Kunci diambil ikut susunan sama setiap kali,
  * order dulu kemudian produk ikut id, supaya dua orang yang kerja serentak tak tersangkut.
+ * Satu order keluar dari satu gudang sahaja, jadi satu parcel satu tempat ambil.
  */
 class OrderDesk
 {
@@ -52,6 +55,7 @@ class OrderDesk
             $c->fill(['name' => $d['name']] + array_filter(['email' => $d['email'] ?? null]) + (array_filter($address) ? $address : []))->save();
 
             $o = Order::create($address + [
+                'warehouse_id' => $d['warehouse_id'] ?? null,
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
                 'customer_id' => $c->id, 'user_id' => $by->id, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
@@ -193,16 +197,21 @@ class OrderDesk
     /** Barang keluar dari rak: on_hand dan reserved turun sama banyak. */
     private static function takeOut(Collection $orderIds, ?User $by): void
     {
-        $rows = OrderPart::rows()->whereIn('orders.id', $orderIds)->groupBy('orders.id', 'order_parts.product_id')->orderBy('orders.id')->orderBy('order_parts.product_id')->selectRaw('orders.id as order_id, order_parts.product_id, sum('.OrderPart::UNITS.') as qty')->get();
+        $rows = OrderPart::rows()->whereIn('orders.id', $orderIds)->groupBy('orders.id', 'order_parts.product_id', 'orders.warehouse_id')->orderBy('orders.id')->orderBy('order_parts.product_id')->selectRaw('orders.id as order_id, orders.warehouse_id, order_parts.product_id, sum('.OrderPart::UNITS.') as qty')->get();
         $products = Product::whereIn('id', $rows->pluck('product_id')->unique())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $stocks = Stock::whereIn('product_id', $products->keys())->lockForUpdate()->get()->keyBy(fn ($s) => "$s->product_id-$s->warehouse_id");
         $moves = [];
         foreach ($rows as $r) {
             $p = $products[$r->product_id];
-            $p->on_hand -= $r->qty;
-            $p->reserved -= $r->qty;
-            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'user_id' => $by?->id, 'order_id' => $r->order_id, 'kind' => 'ship', 'qty' => -$r->qty, 'balance' => $p->on_hand, 'created_at' => now()];
+            $s = $stocks["$r->product_id-$r->warehouse_id"];
+            foreach ([$p, $s] as $x) {
+                $x->on_hand -= $r->qty;
+                $x->reserved -= $r->qty;
+            }
+            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'warehouse_id' => $r->warehouse_id, 'user_id' => $by?->id, 'order_id' => $r->order_id, 'kind' => 'ship', 'qty' => -$r->qty, 'balance' => $s->on_hand, 'created_at' => now()];
         }
         $products->each->save();
+        $stocks->each->save();
         StockMove::insert($moves);
     }
 
@@ -268,24 +277,54 @@ class OrderDesk
         }, 3);
     }
 
-    /** Ubah stok di rak. $count bermaksud nombor sebenar hasil kiraan, bukan tambah atau tolak. */
-    public static function adjust(Product $p, int $n, bool $count, User $by, ?string $note = null): int
+    /**
+     * Tukar gudang yang menghantar order. Kosong bermaksud biar Orderia pilih, untuk order yang masih menunggu stok.
+     */
+    public static function rehome(Order $o, ?int $warehouse, User $by): void
     {
-        $move = DB::transaction(function () use ($p, $n, $count, $by, $note) {
+        $free = DB::transaction(function () use ($o, $warehouse, $by) {
+            $o = self::lock($o);
+            $w = $warehouse ? Warehouse::open()->findOrFail($warehouse) : null;
+            if (! $o->canRehome() || (! $w && $o->stock_held)) {
+                throw ValidationException::withMessages(['warehouse' => __('The warehouse can no longer be changed for this order.')]);
+            }
+            if ($o->warehouse_id === $w?->id) {
+                return [];
+            }
+            $held = $o->stock_held;
+            self::release($o);
+            $o->update(['stock_held' => false, 'warehouse_id' => $w?->id]);
+            if (! self::reserve($o) && $held) {
+                throw ValidationException::withMessages(['warehouse' => __(':w does not have enough stock for this order.', ['w' => $w->name])]);
+            }
+            self::log($o->id, $by, 'rehomed', $o->warehouse()->value('name'));
+            self::check($o);
+
+            return $held ? array_keys(self::need($o)) : [];
+        }, 3);
+        $free && self::fill($free);
+    }
+
+    /** Ubah stok di rak satu gudang. $count bermaksud nombor sebenar hasil kiraan, bukan tambah atau tolak. */
+    public static function adjust(Product $p, int $n, bool $count, User $by, ?string $note = null, ?int $warehouse = null): int
+    {
+        $move = DB::transaction(function () use ($p, $n, $count, $by, $note, $warehouse) {
+            $w = $warehouse ? Warehouse::open()->findOrFail($warehouse) : Warehouse::main();
             $p = Product::physical()->lockForUpdate()->findOrFail($p->id);
-            $to = $count ? $n : $p->on_hand + $n;
-            if ($to < $p->reserved) {
-                throw ValidationException::withMessages(['qty' => __(':n units are already promised to orders, so stock cannot go below that. Cancel those orders first.', ['n' => $p->reserved])]);
+            $s = Stock::lockForUpdate()->firstOrNew(['product_id' => $p->id, 'warehouse_id' => $w->id]);
+            $to = $count ? $n : $s->on_hand + $n;
+            if ($to < $s->reserved) {
+                throw ValidationException::withMessages(['qty' => __(':n units are already promised to orders, so stock cannot go below that. Cancel those orders first.', ['n' => $s->reserved])]);
             }
             if ($to > 9999999) {
                 throw ValidationException::withMessages(['qty' => __('That number is too large.')]);
             }
-            $diff = $to - $p->on_hand;
+            $diff = $to - $s->on_hand;
             if ($diff === 0 && ! $count) {
                 return 0;
             }
-            $p->update(['on_hand' => $to]);
-            StockMove::create(['product_id' => $p->id, 'user_id' => $by->id, 'kind' => $count ? 'count' : ($diff > 0 ? 'in' : 'out'), 'qty' => $diff, 'balance' => $to, 'note' => $note]);
+            StockDesk::put($p, $w->id, $diff);
+            StockMove::create(['product_id' => $p->id, 'warehouse_id' => $w->id, 'user_id' => $by->id, 'kind' => $count ? 'count' : ($diff > 0 ? 'in' : 'out'), 'qty' => $diff, 'balance' => $to, 'note' => $note]);
 
             return $diff;
         }, 3);
@@ -314,7 +353,7 @@ class OrderDesk
         return $n;
     }
 
-    /** Tempah semua barang, atau tiada langsung kalau satu pun tak cukup. */
+    /** Tempah semua barang di satu gudang, atau tiada langsung kalau satu pun tak cukup. */
     private static function reserve(Order $o): bool
     {
         self::unpack($o);
@@ -323,15 +362,31 @@ class OrderDesk
         }
         $need = self::need($o);
         $products = Product::whereIn('id', array_keys($need))->orderBy('id')->lockForUpdate()->get();
-        if ($products->contains(fn ($p) => $p->free() < $need[$p->id])) {
+        if (! $w = self::source($o, $need)) {
             return false;
         }
         foreach ($products as $p) {
-            $p->increment('reserved', $need[$p->id]);
+            StockDesk::put($p, $w, 0, $need[$p->id]);
         }
-        $o->update(['stock_held' => true]);
+        $o->update(['stock_held' => true, 'warehouse_id' => $w]);
 
         return true;
+    }
+
+    /**
+     * Gudang yang ada semua barang. Gudang di negeri pembeli didahulukan, kemudian ikut susunan kedai.
+     * Order marketplace dan ambil sendiri ikut susunan sahaja, sebab tempat ambilnya tak bergantung pada pembeli.
+     *
+     * @param  array<int,int>  $need  produk yang dah dikunci => unit
+     */
+    private static function source(Order $o, array $need): ?int
+    {
+        $all = Warehouse::open()->when($o->warehouse_id, fn ($q, $id) => $q->whereKey($id))->get();
+        $near = $o->fromMarket() || $o->courier === 'self' ? null : $o->state;
+        $free = Stock::whereIn('product_id', array_keys($need))->whereIn('warehouse_id', $all->modelKeys())->lockForUpdate()->get()->groupBy('warehouse_id');
+
+        return $all->sortBy(fn ($w) => $near && $w->state === $near ? 0 : 1)
+            ->first(fn ($w) => collect($need)->every(fn ($n, $id) => $n <= (($free[$w->id] ?? collect())->firstWhere('product_id', $id)?->free() ?? 0)))?->id;
     }
 
     /** Catat barang sebenar bagi setiap baris yang dah ada produk. Baris yang dah dicatat tak disentuh. */
@@ -347,7 +402,7 @@ class OrderDesk
     private static function release(Order $o): void
     {
         foreach ($o->stock_held ? self::need($o) : [] as $id => $q) {
-            Product::whereKey($id)->lockForUpdate()->first()->decrement('reserved', $q);
+            StockDesk::put(Product::whereKey($id)->lockForUpdate()->first(), $o->warehouse_id, 0, -$q);
         }
     }
 

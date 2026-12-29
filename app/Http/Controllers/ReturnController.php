@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\OrderReturn;
+use App\Models\Warehouse;
 use App\Support\Dashboard;
 use App\Support\ReturnDesk;
 use Illuminate\Http\Request;
@@ -69,19 +70,19 @@ class ReturnController extends Controller
 
     public function show(OrderReturn $ret)
     {
-        return view('returns.show', ['r' => $ret->load(['order', 'items.item.product', 'user']), 'max' => ReturnDesk::refundable($ret->order, $ret)]);
+        return view('returns.show', ['r' => $ret->load(['order', 'items.item.product', 'user', 'warehouse']), 'gudang' => Warehouse::choices(), 'max' => ReturnDesk::refundable($ret->order, $ret)]);
     }
 
     public function receive(Request $r, OrderReturn $ret)
     {
-        $d = $r->validate(['good' => 'array', 'good.*' => 'nullable|integer|min:0|max:9999', 'damaged' => 'array', 'damaged.*' => 'nullable|integer|min:0|max:9999']);
+        $d = $r->validate(['warehouse' => 'nullable|integer', 'good' => 'array', 'good.*' => 'nullable|integer|min:0|max:9999', 'damaged' => 'array', 'damaged.*' => 'nullable|integer|min:0|max:9999']);
         $seen = [];
         foreach (['good', 'damaged'] as $k) {
             foreach ($d[$k] ?? [] as $id => $n) {
                 $seen[$id][$k] = (int) $n;
             }
         }
-        $freed = ReturnDesk::receive($ret, $seen, $r->user());
+        $freed = ReturnDesk::receive($ret, $seen, $r->user(), $r->integer('warehouse') ?: null);
         $say = __('Parcel checked in. Good units are back in stock.');
 
         return back()->with('ok', $freed ? $say.' '.__(':n waiting orders now have enough stock.', ['n' => number_format($freed)]) : $say);

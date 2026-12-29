@@ -6,6 +6,7 @@ use App\Models\Import;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\ImportDesk;
 use App\Support\OrderDesk;
 use App\Support\Sheet;
@@ -68,7 +69,7 @@ class ImportTest extends TestCase
         $i = $this->jalan($i);
         $this->assertSame(['done', 2, 1, 0, 3], [$i->status, $i->added, $i->changed, $i->skipped, $i->bad]);
         $p = $s->p->fresh();
-        $this->assertSame([2150, 'Sambal A', 900, 10, '9556001234567', 'A-01'], [$p->price, $p->name, $p->cost, $p->on_hand, $p->barcode, $p->shelf]);
+        $this->assertSame([2150, 'Sambal A', 900, 10, '9556001234567', 'A-01'], [$p->price, $p->name, $p->cost, $p->on_hand, $p->barcode, $p->shelfAt(Warehouse::main()->id)]);
         $k = Product::firstWhere('sku', 'KP-1');
         $this->assertSame(['=SUM(1)', 125000, 410, 7, '9556009999999'], [$k->name, $k->price, $k->cost, $k->on_hand, $k->barcode]);
         $this->assertSame('Excel: fail.xlsx', $k->moves()->sole()->note);

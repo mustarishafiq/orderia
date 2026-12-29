@@ -6,6 +6,7 @@ use App\Models\Listing;
 use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\Market\Client;
 use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
@@ -27,9 +28,9 @@ class MarketController extends Controller
             ->sortBy(fn ($s) => $s->broken_at ? 0 : ($s->error || $s->ending() ? 1 : 2))->values();
         // Apa yang akan berubah kalau stok mula dihantar.
         $push = $shops->where('push_stock', false)->mapWithKeys(function ($s) {
-            $rows = $s->listings()->stale()->with('product.parts')->get();
+            $rows = $s->listings()->stale()->with(['shop', 'product.stocks', 'product.parts.stocks'])->get();
 
-            return [$s->id => ['n' => $rows->count(), 'zero' => $rows->filter(fn ($l) => $l->product->free() <= 0)->count()]];
+            return [$s->id => ['n' => $rows->count(), 'zero' => $rows->filter(fn ($l) => $l->target() === 0)->count()]];
         });
 
         // Jualan 7 hari setiap kedai, hari ini paling hujung.
@@ -39,7 +40,7 @@ class MarketController extends Controller
             ->map(fn ($rows) => ['n' => (int) $rows->sum('n'), 'rm' => (int) $rows->sum('rm'), 'days' => $days->merge($rows->pluck('n', 'day'))->map(fn ($n) => (int) $n)->all()]);
         $arrange = Order::toArrange()->toBase()->selectRaw('market_shop_id as shop, count(*) as n')->groupBy('shop')->pluck('n', 'shop');
 
-        return view('market.shops', ['shops' => $shops, 'push' => $push, 'loose' => self::loose(), 'sales' => $sales, 'arrange' => $arrange, 'none' => ['n' => 0, 'rm' => 0, 'days' => $days->all()]]);
+        return view('market.shops', ['shops' => $shops, 'push' => $push, 'loose' => self::loose(), 'sales' => $sales, 'arrange' => $arrange, 'gudang' => Warehouse::choices(), 'none' => ['n' => 0, 'rm' => 0, 'days' => $days->all()]]);
     }
 
     public function connect(Request $r)
@@ -103,6 +104,14 @@ class MarketController extends Controller
         return $r->boolean('on') ? $this->pull($shop, __('Orderia now keeps the stock at :n up to date.', ['n' => $shop->name])) : back()->with('ok', __('Orderia no longer changes the stock at :n.', ['n' => $shop->name]));
     }
 
+    /** Gudang yang menghantar order kedai ni. Stok yang ditawarkan pun ikut gudang tu. */
+    public function warehouse(Request $r, MarketShop $shop)
+    {
+        $shop->update(['warehouse_id' => Warehouse::choices()[$r->integer('warehouse')]->id ?? null]);
+
+        return back()->with('ok', __('Saved. New orders from :n follow this choice.', ['n' => $shop->name]));
+    }
+
     public function disconnect(MarketShop $shop)
     {
         MarketDesk::off($shop);
@@ -115,13 +124,13 @@ class MarketController extends Controller
         $show = in_array($r->input('show'), ['loose', 'linked', 'error'], true) ? $r->input('show') : 'all';
         $q = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
         $shop = $r->integer('shop') ?: null;
-        $rows = Listing::shown()->with(['product.parts', 'shop'])->when($shop, fn ($x) => $x->where('market_shop_id', $shop))
+        $rows = Listing::shown()->with(['product.stocks', 'product.parts.stocks', 'shop'])->when($shop, fn ($x) => $x->where('market_shop_id', $shop))
             ->when($show === 'loose', fn ($x) => $x->whereNull('product_id'))->when($show === 'linked', fn ($x) => $x->whereNotNull('product_id'))->when($show === 'error', fn ($x) => $x->whereNotNull('error'))
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->whereLike('name', "%$q%")->orWhereLike('sku', "%$q%")->orWhereLike('variant', "%$q%")))
             ->orderByRaw('product_id is not null')->orderBy('name')->orderBy('model_id')->paginate(30)->withQueryString();
 
         return view('market.listings', ['rows' => $rows, 'show' => $show, 'search' => $q, 'shop' => $shop, 'shops' => MarketShop::on()->orderBy('id')->get(), 'loose' => self::loose(),
-            'products' => Product::where('active', true)->with('parts')->orderBy('name')->orderBy('variant')->limit(1000)->get()]);
+            'products' => Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get()]);
     }
 
     public function link(Request $r, Listing $listing)
@@ -145,7 +154,7 @@ class MarketController extends Controller
                 $p = Product::create(['name' => Str::limit($l->name, 117), 'variant' => $l->variant ? Str::limit($l->variant, 57) : null, 'sku' => $sku, 'price' => $l->price, 'cost' => 0, 'low_at' => 0, 'grams' => min(30000, $l->grams)]);
                 // Marketplace dah tolak unit untuk order yang masih menunggu, jadi tambah balik supaya baki di sini sama.
                 $wait = (int) DB::table('order_items')->join('orders', 'orders.id', '=', 'order_items.order_id')->where('listing_id', $l->id)->whereNull('product_id')->where('orders.status', 'new')->sum('qty');
-                $l->stock + $wait && OrderDesk::adjust($p, $l->stock + $wait, false, $r->user(), __('Opening stock from :n', ['n' => $l->shop->name]));
+                $l->stock + $wait && OrderDesk::adjust($p, $l->stock + $wait, false, $r->user(), __('Opening stock from :n', ['n' => $l->shop->name]), $l->shop->warehouse_id);
 
                 return $p;
             });

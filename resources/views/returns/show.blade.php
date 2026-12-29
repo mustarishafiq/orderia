@@ -22,6 +22,7 @@
                 <div class="kira k-{{ $k }}"><span>{{ $n }}</span><div class="bil"><button type="button" class="bt" data-langkah="-1" aria-label="{{ __('Less :p', ['p' => $n]) }}"><x-ico n="tolak" /></button><input type="number" name="{{ $k }}[{{ $i->id }}]" min="0" max="{{ $i->qty }}" inputmode="numeric" value="{{ old($k)[$i->id] ?? $v }}" aria-label="{{ $n }}, {{ $i->item->name }}"><button type="button" class="bt" data-langkah="1" aria-label="{{ __('More :p', ['p' => $n]) }}"><x-ico n="tambah" /></button></div></div>
                 @endforeach</div>
             @endforeach</div>
+            <x-gudang class="jarak-a" :all="$gudang" :now="$o->warehouse_id" :label="__('Put the goods in')" />
             <button class="bt h besar"><x-ico n="ok" />{{ __('Check in parcel') }}</button>
         </form>
         @else
@@ -47,7 +48,7 @@
             @if ($r->status === 'waiting' && $r->refund)<p class="kelabu">{{ __('Refund after the parcel is checked in.') }}</p>@endif
             @endif
         </section>
-        <section class="kd"><h2>{{ __('Details') }}</h2><dl class="butir"><dt>{{ __('Reason') }}</dt><dd class="nk"><i class="ikon-r r-{{ $r->reason }}"><x-ico :n="$r::REASONS[$r->reason]" s="17" /></i>{{ $r->reasonName() }}</dd><dt>{{ __('Customer') }}</dt><dd>{{ $o->name }}<br><a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a></dd>@if ($r->tracking)<dt>{{ __('Tracking') }}</dt><dd>{{ $r->tracking }}</dd>@endif<dt>{{ __('Opened by') }}</dt><dd>{{ $r->user?->name ?? '-' }}</dd>@if ($r->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $r->note }}</dd>@endif</dl></section>
+        <section class="kd"><h2>{{ __('Details') }}</h2><dl class="butir"><dt>{{ __('Reason') }}</dt><dd class="nk"><i class="ikon-r r-{{ $r->reason }}"><x-ico :n="$r::REASONS[$r->reason]" s="17" /></i>{{ $r->reasonName() }}</dd><dt>{{ __('Customer') }}</dt><dd>{{ $o->name }}<br><a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a></dd>@if ($r->tracking)<dt>{{ __('Tracking') }}</dt><dd>{{ $r->tracking }}</dd>@endif @if ($gudang->isNotEmpty() && $r->warehouse)<dt>{{ __('Warehouse') }}</dt><dd>{{ $r->warehouse->name }}</dd>@endif<dt>{{ __('Opened by') }}</dt><dd>{{ $r->user?->name ?? '-' }}</dd>@if ($r->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $r->note }}</dd>@endif</dl></section>
     </div>
 </div>
 @if ($r->canCancel())<x-panel id="p-batal" :title="__('Cancel this return?')"><form method="post" action="{{ route('returns.cancel', $r) }}">@csrf<p>{{ __('Use this if the parcel is not coming back after all. The order stays as it was.') }}</p><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep return') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Cancel return') }}</button></div></form></x-panel>@endif

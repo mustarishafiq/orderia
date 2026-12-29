@@ -16,6 +16,7 @@
 - **Scan to pack** with a USB or Bluetooth scanner or the phone's camera. Scan the label, then each product: a wrong or extra item is stopped with a sound, and the order is marked as packed once everything is in. Each order records who packed it and how many units were counted by hand.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
+- **Several warehouses.** Each one has its own stock, shelves, pick lists and courier pickup address. Orderia picks the warehouse for each order, and stock can be moved between them with what arrived checked in at the other end. A shop with one warehouse sees none of this.
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
@@ -37,6 +38,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Checking an Excel file before the orders are saved](docs/import.png)
 
 ![Putting products together in a bundle](docs/bundle.png)
+
+![Warehouses and the stock moving between them](docs/warehouses.png)
 
 ![Scanning products into a parcel](docs/pack.png)
 
@@ -69,6 +72,14 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 Units are reserved when an order is created and leave the shelf when the parcel is handed to the courier. If there is not enough stock, the order waits. When stock is added or a supplier's goods are received, waiting orders are filled from the oldest. Cancelling an order frees its units. Returned units go back on the shelf only after the parcel is checked, and an order that comes back in full no longer counts as a sale.
 
 Goods on the way from a supplier are not counted until they are received. Damaged units stay on the way until the supplier replaces them or the purchase is closed.
+
+## Several warehouses
+
+Add a warehouse in Settings, Warehouses. An order leaves from one warehouse only: the one in the buyer's state if it has every item, otherwise the highest warehouse in the list that does. If no single warehouse has everything, the order waits, and the order page shows where the goods are. Move the stock together and the order is released by itself. The warehouse can also be chosen by hand until the order is on a pick list or booked with a courier.
+
+Stock being moved leaves the first warehouse at once and cannot be sold until it is checked in at the second. Units that do not arrive are taken off the stock.
+
+A marketplace shop can be tied to one warehouse. Its orders are sent from there, and Send stock counts only what is there.
 
 ## Run it locally
 
@@ -112,7 +123,7 @@ For real bookings:
 
 1. Create an app in the [EasyParcel developer hub](https://developer.easyparcel.com). Set its redirect URL to `APP_URL/settings/courier/callback`.
 2. Put the app's client ID and secret in `.env` as `EASYPARCEL_CLIENT_ID` and `EASYPARCEL_CLIENT_SECRET`, and set `EASYPARCEL_DEMO=false`. One app serves every shop.
-3. Each shop's admin opens Settings, Courier booking, connects their own EasyParcel account and fills in the pickup address. Bookings are paid from that account's wallet.
+3. Each shop's admin opens Settings, Courier booking, connects their own EasyParcel account and fills in the pickup address. Each extra warehouse has its own address in Warehouses. Bookings are paid from that account's wallet.
 4. On a public server, add the webhook `APP_URL/webhooks/easyparcel` in the developer hub for status, AWB and tracking updates. Run `php artisan schedule:run` every minute so that `courier:sync` can catch anything the webhook missed. Without either, use the update buttons on the order and booking pages.
 
 If EasyParcel does not answer during a booking, the same request can be sent again safely for 22 hours: it carries an idempotency key, so it is not charged twice.

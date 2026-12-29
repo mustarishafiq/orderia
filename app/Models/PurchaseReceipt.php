@@ -17,6 +17,11 @@ class PurchaseReceipt extends Model
         return ['created_at' => 'datetime'];
     }
 
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

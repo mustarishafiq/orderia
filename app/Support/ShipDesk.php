@@ -9,6 +9,7 @@ use App\Models\OrderReturn;
 use App\Models\Shipment;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Support\Courier\CourierError;
 use App\Support\Courier\EasyParcel;
 use Illuminate\Support\Arr;
@@ -54,10 +55,11 @@ class ShipDesk
      */
     public static function quotes(Collection $orders, Team $team): array
     {
-        $from = $team->pickup() ?? throw new CourierError(__('Fill in the pickup address in Settings first.'));
+        $places = self::places($orders, $team);
         $api = EasyParcel::mine();
         $ask = $of = [];
         foreach ($orders as $o) {
+            $from = $places[$o->warehouse_id];
             if (! self::local($o->phone)) {
                 continue;
             }
@@ -78,6 +80,15 @@ class ShipDesk
         }
 
         return $orders->mapWithKeys(fn ($o) => [$o->id => isset($of[$o->id]) ? self::fits(Cache::get($of[$o->id], []), self::cod($o)) : []])->all();
+    }
+
+    /** Tempat ambil bagi setiap gudang yang terlibat. @return array<int|string,array> id gudang => alamat dan saiz parcel */
+    public static function places(Collection $orders, Team $team): array
+    {
+        $all = Warehouse::whereIn('id', $orders->pluck('warehouse_id')->filter())->get()->keyBy('id');
+
+        return $orders->pluck('warehouse_id')->unique()->mapWithKeys(fn ($id) => [$id => $team->pickup($all[$id] ?? null)
+            ?? throw new CourierError(empty($team->settings['pickup']) || Warehouse::count() < 2 ? __('Fill in the pickup address in Settings first.') : __('Fill in the pickup address of :w first.', ['w' => ($all[$id] ?? Warehouse::main())->name]))])->all();
     }
 
     /** Hanya courier yang Orderia kenal, yang datang ambil dan hantar sampai pintu. */
@@ -136,8 +147,8 @@ class ShipDesk
         if (collect($use)->sum(fn ($s) => $s['price'] + $s['fee']) > $seen) {
             self::no(__('Prices went up since you opened this page. Check the new total.'));
         }
-        $from = $team->pickup();
-        $batch = DB::transaction(function () use ($orders, $use, $from, $on, $token, $by) {
+        $places = self::places($orders, $team);
+        $batch = DB::transaction(function () use ($orders, $use, $places, $on, $token, $by) {
             // Kunci semula: orang lain mungkin tempah atau ubah order yang sama tadi.
             $now = self::ready($orders->pluck('id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             foreach ($orders as $o) {
@@ -145,10 +156,10 @@ class ShipDesk
                     self::no(__('Some of these orders have changed since you opened this page. Check them again.'));
                 }
             }
-            $b = CourierBatch::create(['user_id' => $by->id, 'token' => $token, 'key' => (string) Str::uuid(), 'pickup_on' => $on, 'body' => ['auto_apply_coupon' => true, 'shipment' => $orders->map(fn ($o) => self::parcel($o, $use[$o->id]['id'], $from, $on))->all()]]);
+            $b = CourierBatch::create(['user_id' => $by->id, 'token' => $token, 'key' => (string) Str::uuid(), 'pickup_on' => $on, 'body' => ['auto_apply_coupon' => true, 'shipment' => $orders->map(fn ($o) => self::parcel($o, $use[$o->id]['id'], $places[$o->warehouse_id], $on))->all()]]);
             foreach ($orders as $o) {
                 $s = $use[$o->id];
-                Shipment::create(['order_id' => $o->id, 'courier_batch_id' => $b->id, 'courier' => $s['courier'], 'service_id' => $s['id'], 'service' => Str::limit($s['name'], 117), 'grams' => self::grams($o, $from), 'price' => $s['price'] + $s['fee'], 'cod' => self::cod($o)]);
+                Shipment::create(['order_id' => $o->id, 'courier_batch_id' => $b->id, 'courier' => $s['courier'], 'service_id' => $s['id'], 'service' => Str::limit($s['name'], 117), 'grams' => self::grams($o, $places[$o->warehouse_id]), 'price' => $s['price'] + $s['fee'], 'cod' => self::cod($o)]);
             }
 
             return $b;

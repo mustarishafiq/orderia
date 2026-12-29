@@ -3,7 +3,7 @@
     $bil = \App\Support\Dashboard::counts();
     $q = array_filter(['tab' => $tab, 'hold' => $hold] + $f);
     $to = fn (array $x) => route('orders', array_filter([...$q, ...$x]));
-    $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay'], $f['ship']]));
+    $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay'], $f['ship'], $f['warehouse']]));
     $tempah = $linked && Gate::check('stock') && in_array($tab, ['new', 'processing', 'ready']);
     $atur = $market && Gate::check('stock') && in_array($tab, ['new', 'processing', 'ready']);
     $gerak = ['new' => ['main', __('Process'), __('Process orders')], 'processing' => ['kotak', __('Packed'), __('Mark as packed')], 'ready' => ['lori', __('Hand over'), __('Hand to courier')], 'shipped' => ['ok', __('Delivered'), __('Mark as delivered')]][$tab] ?? null;
@@ -19,8 +19,9 @@
     @foreach (['tab' => $tab, 'hold' => $hold] as $k => $v)@if ($v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif @endforeach
     <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search orders') }}</span><input type="search" name="search" value="{{ $f['search'] }}" placeholder="{{ __('Order number, name, phone or product') }}"></label>
     <button type="button" class="bt btn-tapis" data-buka-tapis aria-expanded="false" aria-controls="tapisan"><x-ico n="tapis" /><span>{{ __('Filter') }}</span>@if ($aktif)<em>{{ $aktif }}</em>@endif</button>
+    @can('sales')<span class="ek-d"><a class="bt" href="{{ route('import') }}"><x-ico n="naik" />{{ __('Import') }}</a><a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" />{{ __('Export') }}</a></span>@endcan
     <div class="tapisan" id="tapisan">
-        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || $f['channel'] === $k || in_array($k, $market, true), ARRAY_FILTER_USE_BOTH))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $market || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : [])] as [$n, $any, $k, $opt])
+        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || $f['channel'] === $k || in_array($k, $market, true), ARRAY_FILTER_USE_BOTH))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $market || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : []), ...($gudang->isNotEmpty() ? [[__('Warehouse'), __('All warehouses'), 'warehouse', $gudang->map->name->all()]] : [])] as [$n, $any, $k, $opt])
         <select name="{{ $k }}" aria-label="{{ $n }}" data-hantar @class(['pilih' => $f[$k]])><option value="">{{ $any }}</option>@foreach ($opt as $v => $t)<option value="{{ $v }}" @selected($f[$k] === $v)>{{ $t }}</option>@endforeach</select>
         @endforeach
         @if ($aktif || $f['search'])<a class="bt" href="{{ route('orders', array_filter(['tab' => $tab, 'hold' => $hold])) }}"><x-ico n="semula" />{{ __('Reset') }}</a>@endif
@@ -42,14 +43,14 @@
             @if ($tempah)<button class="bt" data-perlu disabled formaction="{{ route('shipments.pick') }}"><x-ico n="lori" /><span>{{ __('Book courier') }}</span></button>@endif
             @if ($atur)<button class="bt" data-perlu disabled formaction="{{ route('market.pick') }}"><x-ico n="kedai" /><span>{{ __('Arrange shipment') }}</span></button>@endif
             @if (! in_array($tab, ['cancelled', 'returned', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif
-            @can('sales')<a class="bt" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import') }}</span></a><a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
+            @can('sales')<a class="bt ek-m" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import') }}</span></a><a class="bt ek-m" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
         </div>
     </div>
     <div class="kepala" aria-hidden="true"><span>{{ __('Products') }}</span><span>{{ __('Value and payment') }}</span><span>{{ __('Receiver') }}</span><span>{{ __('Courier and tracking') }}</span><span>{{ __('Status') }}</span><span></span></div>
     @endif
     @forelse ($orders as $o)
     <article class="od">
-        <div class="oh"><input type="checkbox" name="ids[]" value="{{ $o->id }}" aria-label="{{ __('Tick order #:n', ['n' => $o->number]) }}"><a class="ln" href="{{ route('orders.show', $o) }}">#{{ $o->number }}</a><x-tanda :c="$o->channelInfo()" /><span>{{ $o->channelInfo()['name'] }}</span>@if ($o->ext)<span class="kelabu ext">{{ $o->ext }}</span>@endif<time class="kelabu" datetime="{{ $o->created_at->toIso8601String() }}">{{ bila($o->created_at) }}</time></div>
+        <div class="oh"><input type="checkbox" name="ids[]" value="{{ $o->id }}" aria-label="{{ __('Tick order #:n', ['n' => $o->number]) }}"><a class="ln" href="{{ route('orders.show', $o) }}">#{{ $o->number }}</a><x-tanda :c="$o->channelInfo()" /><span>{{ $o->channelInfo()['name'] }}</span>@if ($o->ext)<span class="kelabu ext">{{ $o->ext }}</span>@endif @if ($gudang->isNotEmpty() && $o->warehouse)<span class="kelabu oh-g"><x-ico n="gudang" s="16" />{{ $o->warehouse->name }}</span>@endif<time class="kelabu" datetime="{{ $o->created_at->toIso8601String() }}">{{ bila($o->created_at) }}</time></div>
         <div class="ob">
             <div class="c0">
                 @foreach ($o->items->take(3) as $i)<div class="it"><x-pic :p="$i->product" :name="$i->name" /><div><strong>{{ $i->name }}</strong><span class="kelabu">{{ $i->variant ?: $i->sku }}</span></div><b>x {{ $i->qty }}</b></div>@endforeach

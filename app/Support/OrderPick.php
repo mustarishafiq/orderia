@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -37,6 +38,8 @@ class OrderPick
         foreach (['channel' => config('orderia.channels'), 'courier' => config('orderia.couriers'), 'pay' => Order::payNames(), 'ship' => Order::shipNames()] as $k => $ok) {
             $f[$k] = is_string($r->input($k)) && isset($ok[$r->input($k)]) ? $r->input($k) : null;
         }
+
+        $f['warehouse'] = isset(Warehouse::choices()[$r->integer('warehouse')]) ? $r->integer('warehouse') : null;
 
         return [$tab, $hold, $f];
     }

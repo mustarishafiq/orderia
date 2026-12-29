@@ -7,6 +7,7 @@ use App\Models\CourierLink;
 use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\Shipment;
+use App\Models\Warehouse;
 use App\Support\Courier\EasyParcel;
 use App\Support\Courier\EasyParcelDemo;
 use App\Support\Courier\LabelPdf;
@@ -34,7 +35,8 @@ class ShipmentTest extends TestCase
     private function linked(string $n = 'A', array $link = []): object
     {
         $s = $this->shop($n);
-        $s->team->update(['settings' => ['pickup' => ['name' => 'Kedai', 'phone' => '60311112222', 'address' => '1, Jalan Contoh', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor', 'grams' => 300, 'length' => 20, 'width' => 15, 'height' => 10]]]);
+        $s->team->update(['settings' => ['pickup' => ['grams' => 300, 'length' => 20, 'width' => 15, 'height' => 10]]]);
+        Warehouse::main()->update(['contact' => 'Kedai', 'phone' => '60311112222', 'address' => '1, Jalan Contoh', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor']);
         CourierLink::create($link + ['access_token' => 'tok', 'refresh_token' => 'ref', 'expires_at' => now()->addHours(5)]);
 
         return $s;

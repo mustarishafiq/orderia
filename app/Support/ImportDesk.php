@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Models\Import;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Stock;
 use App\Models\User;
+use App\Models\Warehouse;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -169,7 +171,11 @@ class ImportDesk
 
     private static function products(array $rows, array $opts): array
     {
-        $have = Product::get(['id', 'name', 'variant', 'sku', 'barcode', 'shelf', 'price', 'cost', 'low_at', 'grams', 'on_hand', 'reserved', 'bundle', 'active', 'photo']);
+        $have = Product::get(['id', 'name', 'variant', 'sku', 'barcode', 'price', 'cost', 'low_at', 'grams', 'on_hand', 'reserved', 'bundle', 'active', 'photo']);
+        // Lajur stok dan rak ialah untuk satu gudang.
+        $w = Warehouse::pick($opts['warehouse'] ?? null)->id;
+        $at = Stock::where('warehouse_id', $w)->get()->keyBy('product_id');
+        $have->each(fn ($p) => $p->forceFill(['on_hand' => $at[$p->id]->on_hand ?? 0, 'reserved' => $at[$p->id]->reserved ?? 0, 'shelf' => $at[$p->id]->shelf ?? null]));
         $bySku = $have->keyBy('sku');
         // Setiap kod, SKU atau barcode, hanya boleh milik satu produk.
         $owner = [];
@@ -477,9 +483,13 @@ class ImportDesk
     private static function product(array $d, Import $i, User $by): void
     {
         DB::transaction(function () use ($d, $i, $by) {
+            $w = Warehouse::pick($i->opts['warehouse'] ?? null)->id;
+            $shelf = $d['set']['shelf'] ?? null;
+            unset($d['set']['shelf']);
             $p = $d['id'] ? Product::findOrFail($d['id']) : Product::create(['sku' => $d['sku']] + $d['set'] + ['low_at' => 0, 'grams' => 0]);
             $d['id'] && $d['set'] && $p->update($d['set']);
-            $d['stock'] !== null && ($d['id'] || $d['stock']) && OrderDesk::adjust($p, $d['stock'], (bool) $d['id'], $by, Str::limit(__('Excel: :f', ['f' => $i->name]), 190));
+            $shelf !== null && StockDesk::shelf($p, $w, $shelf);
+            $d['stock'] !== null && ($d['id'] || $d['stock']) && OrderDesk::adjust($p, $d['stock'], (bool) $d['id'], $by, Str::limit(__('Excel: :f', ['f' => $i->name]), 190), $w);
         });
     }
 

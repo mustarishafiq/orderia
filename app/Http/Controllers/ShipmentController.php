@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CourierBatch;
 use App\Models\Order;
 use App\Models\Shipment;
+use App\Models\Warehouse;
 use App\Support\Courier\CourierError;
 use App\Support\Courier\EasyParcel;
 use App\Support\Courier\LabelPdf;
@@ -36,20 +37,21 @@ class ShipmentController extends Controller
         if (! $p = $r->session()->get(self::PICK)) {
             return redirect()->route('orders', ['tab' => 'processing']);
         }
-        $orders = ShipDesk::ready($p['ids'])->with('items.product')->orderBy('id')->get();
+        $orders = ShipDesk::ready($p['ids'])->with(['items.product', 'warehouse'])->orderBy('id')->get();
         if ($orders->isEmpty()) {
             return redirect()->route('orders', ['tab' => 'processing']);
         }
-        $quotes = [];
+        $quotes = $places = [];
         $balance = $why = null;
         try {
             $quotes = ShipDesk::quotes($orders, $r->user()->team);
+            $places = ShipDesk::places($orders, $r->user()->team);
             $balance = EasyParcel::mine()->balance();
         } catch (CourierError $e) {
             $why = $quotes ? null : $e->getMessage();
         }
 
-        return view('shipments.create', ['p' => $p, 'orders' => $orders, 'quotes' => $quotes, 'balance' => $balance, 'why' => $why, 'pickup' => $r->user()->team->pickup(), 'day' => self::nextPickup()]);
+        return view('shipments.create', ['p' => $p, 'orders' => $orders, 'quotes' => $quotes, 'balance' => $balance, 'why' => $why, 'places' => $places, 'gudang' => Warehouse::choices()->isNotEmpty(), 'day' => self::nextPickup()]);
     }
 
     public function store(Request $r)

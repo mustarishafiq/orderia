@@ -27,6 +27,7 @@
             <h2>{{ __('Courier') }}</h2>
             <div class="kurier">@foreach ($couriers as $k => $x)<label><input type="radio" name="courier" value="{{ $k }}" data-caj="{{ $x['fee'] }}" @checked($k1 === $k)><strong>{{ __($x['name']) }}</strong><x-tanda :c="$x" /><b>{{ rm($x['fee']) }}</b></label>@endforeach</div>
         </section>
+        @if ($gudang->isNotEmpty())<section class="kd"><x-gudang :all="$gudang" :any="__('Choose for me')" :label="__('Send from')" /></section>@endif
         <section class="kd"><label class="md">{{ __('Note for the packer') }}<textarea name="note" rows="2" maxlength="500">{{ old('note') }}</textarea></label></section>
     </div>
     <section class="kd ringkas">

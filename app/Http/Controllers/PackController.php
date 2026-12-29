@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\PickList;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Support\PickDesk;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -12,14 +13,16 @@ use Illuminate\Validation\ValidationException;
 /** Pack: imbas label, imbas setiap barang, siap. */
 class PackController extends Controller
 {
-    public function index()
+    public function index(Request $r)
     {
-        $open = PickList::open()->with('user')->withCount(['orders as todo' => fn ($q) => $q->where('status', 'processing')])->orderBy('id')->limit(30)->get();
-        $by = Order::where('packed_at', '>=', today())->join('order_events', fn ($j) => $j->on('order_events.order_id', '=', 'orders.id')->where('order_events.kind', 'ready'))
+        $here = Warehouse::here($r);
+        $at = fn ($q) => $q->when($here, fn ($x) => $x->where('orders.warehouse_id', $here->id));
+        $open = PickList::open()->when($here, fn ($q) => $q->where('warehouse_id', $here->id))->with(['user', 'warehouse'])->withCount(['orders as todo' => fn ($q) => $q->where('status', 'processing')])->orderBy('id')->limit(30)->get();
+        $by = $at(Order::where('packed_at', '>=', today()))->join('order_events', fn ($j) => $j->on('order_events.order_id', '=', 'orders.id')->where('order_events.kind', 'ready'))
             ->toBase()->selectRaw('order_events.user_id, count(*) as n')->groupBy('order_events.user_id')->orderByDesc('n')->pluck('n', 'user_id');
 
         return view('pack.index', [
-            'lists' => $open, 'sum' => PickDesk::progress($open), 'waiting' => PickDesk::waiting()->count(), 'todo' => Order::where('status', 'processing')->count(),
+            'lists' => $open, 'sum' => PickDesk::progress($open), 'waiting' => $at(PickDesk::waiting())->count(), 'todo' => $at(Order::where('status', 'processing'))->count(), 'gudang' => Warehouse::choices(), 'here' => $here,
             'by' => $by, 'people' => User::whereIn('id', $by->keys())->get()->keyBy('id'), 'last' => session('packed') ? Order::find(session('packed')) : null,
         ]);
     }
@@ -44,7 +47,7 @@ class PackController extends Controller
             return redirect()->route('pack')->withErrors(['order' => $why])->with($order->status === 'ready' ? [] : ['stop' => $order->id]);
         }
 
-        return view('pack.show', ['o' => $order->load(['items.product', 'items.parts.product', 'shipment'])]);
+        return view('pack.show', ['o' => $order->load(['items.product', 'items.parts.product.stocks', 'shipment', 'warehouse'])]);
     }
 
     public function store(Request $r, Order $order)

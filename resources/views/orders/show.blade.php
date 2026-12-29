@@ -21,13 +21,14 @@
 @elseif ($o->hold)
 <section class="kd perlu">
     <i><x-ico :n="['address' => 'pin', 'stock' => 'stok', 'unpaid' => 'bank', 'link' => 'sambung'][$o->hold]" s="22" /></i>
-    <div><strong>{{ Order::holdNames()[$o->hold] }}</strong><p>{{ ['address' => __('Add the address, postcode and city before this order can be processed.'), 'stock' => __('This order will be ready by itself once stock is added.'), 'unpaid' => $mp ? __('It moves on by itself once the buyer pays at :m.', ['m' => $o->channelInfo()['name']]) : __('Check that the money is in your bank account, then confirm it.'), 'link' => __('Match the marketplace listing with a product so its stock can be set aside.')][$o->hold] }}</p></div>
+    <div><strong>{{ Order::holdNames()[$o->hold] }}</strong><p>{{ ['address' => __('Add the address, postcode and city before this order can be processed.'), 'stock' => $split ? __('There is enough stock in total, but no single warehouse has all of it. Move stock first.') : __('This order will be ready by itself once stock is added.'), 'unpaid' => $mp ? __('It moves on by itself once the buyer pays at :m.', ['m' => $o->channelInfo()['name']]) : __('Check that the money is in your bank account, then confirm it.'), 'link' => __('Match the marketplace listing with a product so its stock can be set aside.')][$o->hold] }}</p></div>
     @can('sales')
     @if ($o->hold === 'address')<button class="bt h" data-buka="p-ubah"><x-ico n="pin" />{{ __('Complete address') }}</button>
     @elseif ($o->hold === 'unpaid' && ! $mp)<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt h"><x-ico n="ok" />{{ __('Confirm payment') }}</button></form>@endif
     @endcan
     @if ($o->hold === 'link' && Gate::check('admin'))<a class="bt h" href="{{ route('market.listings', ['show' => 'loose', 'shop' => $o->market_shop_id]) }}"><x-ico n="sambung" />{{ __('Match product') }}</a>@endif
-    @if ($o->hold === 'stock')<a class="bt h" href="{{ route('stock', ['search' => $o->items->count() === 1 && ! $o->items[0]->product?->bundle ? $o->items[0]->sku : null]) }}"><x-ico n="stok" />{{ __('View stock') }}</a>@endif
+    @if ($o->hold === 'stock' && $split && Gate::check('stock'))<a class="bt h" href="{{ route('transfers.create') }}"><x-ico n="pindah" />{{ __('Move stock') }}</a>
+    @elseif ($o->hold === 'stock')<a class="bt h" href="{{ route('stock', ['search' => $o->items->count() === 1 && ! $o->items[0]->product?->bundle ? $o->items[0]->sku : null]) }}"><x-ico n="stok" />{{ __('View stock') }}</a>@endif
 </section>
 @endif
 <section class="kd">
@@ -82,6 +83,10 @@
             @if ($mp && $o->paid_at && $o->market_fee === null)<p class="kelabu">{{ __(':m keeps the money until the order is completed.', ['m' => $o->channelInfo()['name']]) }}</p>@endif
             @if ($o->paid_at)@if ($o->pay !== 'paid')<p class="kelabu">{{ bila($o->paid_at) }}</p>@endif @if ($o->payout && Gate::check('sales'))<a class="ln" href="{{ route('cod.show', $o->payout) }}">{{ __('View courier payment') }}</a>@endif @elseif ($o->pay === 'cod' && in_array($o->status, ['shipped', 'done']) && Gate::check('sales'))<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt"><x-ico n="duit" />{{ __('COD money received') }}</button></form>@endif
         </section>
+        @if ($gudang->isNotEmpty() && $o->isOpen())
+        <section class="kd"><h2>{{ __('Warehouse') }}</h2>
+            <div class="nk gd-o"><i class="ikon-g"><x-ico n="gudang" s="21" /></i><div><strong>{{ $o->warehouse?->name ?? __('Not chosen yet') }}</strong><span class="kelabu">{{ $o->warehouse ? ($o->stock_held ? $o->warehouse->place() : __('Waiting for stock here')) : __('Chosen once there is enough stock') }}</span></div>@if ($o->canRehome())<button type="button" class="bt" data-buka="p-gudang"><x-ico n="pindah" />{{ __('Switch') }}</button>@endif</div></section>
+        @endif
         <section class="kd"><h2>{{ __('Courier') }}</h2>
             <div class="du"><span class="nk"><x-tanda :c="$o->courierInfo()" s="34" /><strong>{{ __($o->courierInfo()['name']) }}</strong></span></div>
             @if ($mp)
@@ -113,6 +118,12 @@
     </div>
 </div>
 @if ($o->messages->contains(fn ($m) => $m->error))<x-sebab />@endif
+@if ($gudang->isNotEmpty() && $o->canRehome())
+<x-panel id="p-gudang" :title="__('Send from')"><form method="post" action="{{ route('orders.warehouse', $o) }}">@csrf
+    <div class="pilihan pil-g">@unless ($o->stock_held)<label><input type="radio" name="warehouse" value="" @checked(! $o->warehouse_id)><span><strong>{{ __('Choose for me') }}</strong><small>{{ __('The first warehouse with enough stock') }}</small></span></label>@endunless
+        @foreach ($gudang as $w)@php($ini = $o->warehouse_id === $w->id)<label @class(['tak' => $o->stock_held && ! $ini && ! $cukup[$w->id]])><input type="radio" name="warehouse" value="{{ $w->id }}" @checked($ini) @disabled($o->stock_held && ! $ini && ! $cukup[$w->id])><span><strong>{{ $w->name }}</strong><small>{{ $w->place() }}</small></span>@if ($ini)<span class="st o-new">{{ __('Now') }}</span>@else<span class="st {{ $cukup[$w->id] ? 's-ok' : 's-out' }}">{{ $cukup[$w->id] ? __('Enough stock') : __('Not enough stock') }}</span>@endif</label>@endforeach</div>
+    <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
+@endif
 @can('sales')@if ($o->isOpen())
 <x-panel id="p-ubah" :title="__('Edit order')" wide><form method="post" action="{{ route('orders.update', $o) }}">@csrf @method('put')
     @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('A courier is booked. Only the packer note can change unless you cancel the booking.') }}</span></p>@endif

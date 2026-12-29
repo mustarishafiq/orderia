@@ -31,6 +31,7 @@
                 <div class="kira k-{{ $k }}"><span>{{ $n }}</span><div class="bil"><button type="button" class="bt" data-langkah="-1" aria-label="{{ __('Less :p', ['p' => $n]) }}"><x-ico n="tolak" /></button><input type="number" name="{{ $k }}[{{ $i->id }}]" min="0" max="{{ $i->left() }}" inputmode="numeric" value="{{ old($k)[$i->id] ?? $v }}" aria-label="{{ $n }}, {{ $i->product->name }}"><button type="button" class="bt" data-langkah="1" aria-label="{{ __('More :p', ['p' => $n]) }}"><x-ico n="tambah" /></button></div></div>
                 @endforeach</div>
             @endforeach</div>
+            <x-gudang class="jarak-a" :all="$gudang" :now="$p->warehouse_id" :label="__('Put the goods in')" />
             <label class="md jarak-a"><span>{{ __('Note') }} <small>{{ __('(optional)') }}</small></span><input name="note" maxlength="200" placeholder="{{ __('Example: delivery order number') }}" value="{{ old('note') }}"></label>
             <button class="bt h besar"><x-ico n="ok" />{{ __('Save and add to stock') }}</button>
         </form>
@@ -45,7 +46,7 @@
     <div class="gl">
         <section class="kd"><div class="kh"><h2>{{ __('Supplier') }}</h2><span class="st {{ $warna }}">{{ $nama }}</span></div>
             @if ($s)<div class="nm"><x-muka :u="$s" s="44" /><div><strong>{{ $s->name }}</strong>@if ($s->contact)<span class="kelabu">{{ $s->contact }}</span>@endif</div></div>@else<p class="kelabu">{{ __('No supplier yet') }}</p>@endif
-            <dl class="butir jarak-a l100">@if ($s?->phone)<dt>{{ __('Phone') }}</dt><dd><a class="ln" href="tel:+{{ $s->phone }}">{{ nomborTelefon($s->phone) }}</a></dd>@endif<dt>{{ __('Expected') }}</dt><dd @class(['turun' => $p->isLate()])>{{ $p->expect_on ? tarikh($p->expect_on) : '-' }}</dd><dt>{{ __('By') }}</dt><dd>{{ $p->user?->name ?? '-' }}</dd>@if ($p->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $p->note }}</dd>@endif</dl></section>
+            <dl class="butir jarak-a l100">@if ($s?->phone)<dt>{{ __('Phone') }}</dt><dd><a class="ln" href="tel:+{{ $s->phone }}">{{ nomborTelefon($s->phone) }}</a></dd>@endif<dt>{{ __('Expected') }}</dt><dd @class(['turun' => $p->isLate()])>{{ $p->expect_on ? tarikh($p->expect_on) : '-' }}</dd>@if ($gudang->isNotEmpty() && $p->warehouse)<dt>{{ __('Deliver to') }}</dt><dd>{{ $p->warehouse->name }}</dd>@endif<dt>{{ __('By') }}</dt><dd>{{ $p->user?->name ?? '-' }}</dd>@if ($p->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $p->note }}</dd>@endif</dl></section>
         @if ($admin && ! in_array($p->status, ['draft', 'cancelled']))
         <section class="kd"><h2>{{ __('Payment') }}</h2>
             <div class="du besar-rm"><strong>{{ rm($p->paid ?? $p->total) }}</strong><span class="st b-{{ $p->paid_at ? 'ok' : 'low' }}">{{ $p->paid_at ? __('Paid') : __('Not paid') }}</span></div>
@@ -54,7 +55,7 @@
             @else<button class="bt l besar jarak-a" data-buka="p-bayar"><x-ico n="duit" />{{ __('Record payment') }}</button>@endif</section>
         @endif
         @if ($p->receipts->isNotEmpty())
-        <section class="kd"><h2>{{ __('Deliveries') }}</h2><ol class="sejarah">@foreach ($p->receipts as $x)<li><i></i><div><strong>{{ __(':n units', ['n' => number_format($x->good)]) }}@if ($x->damaged), {{ __(':n damaged', ['n' => number_format($x->damaged)]) }}@endif</strong>@if ($x->note)<p>{{ $x->note }}</p>@endif<span class="kelabu">{{ $x->user?->name ?? '-' }}, {{ bila($x->created_at) }}</span></div></li>@endforeach</ol></section>
+        <section class="kd"><h2>{{ __('Deliveries') }}</h2><ol class="sejarah">@foreach ($p->receipts as $x)<li><i></i><div><strong>{{ __(':n units', ['n' => number_format($x->good)]) }}@if ($x->damaged), {{ __(':n damaged', ['n' => number_format($x->damaged)]) }}@endif</strong>@if ($x->note)<p>{{ $x->note }}</p>@endif<span class="kelabu">{{ $gudang->isNotEmpty() && $x->warehouse ? $x->warehouse->name.', ' : '' }}{{ $x->user?->name ?? '-' }}, {{ bila($x->created_at) }}</span></div></li>@endforeach</ol></section>
         @endif
     </div>
 </div>

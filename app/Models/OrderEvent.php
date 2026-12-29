@@ -26,7 +26,7 @@ class OrderEvent extends Model
         return [
             'created' => __('Order created'), 'processing' => __('Moved to processing'), 'ready' => __('Packed, waiting for pickup'),
             'shipped' => __('Handed to the courier'), 'done' => __('Delivered'), 'cancelled' => __('Order cancelled'),
-            'paid' => __('Payment confirmed'), 'edited' => __('Details changed'), 'stocked' => __('Stock is enough now'),
+            'paid' => __('Payment confirmed'), 'edited' => __('Details changed'), 'rehomed' => __('Warehouse changed'), 'stocked' => __('Stock is enough now'),
             'returning' => __('Return started'), 'received' => __('Returned parcel checked in'), 'refunded' => __('Money refunded'), 'norefund' => __('Closed without a refund'), 'unreturned' => __('Return cancelled'),
             'listed' => __('Added to a pick list'), 'unlisted' => __('Taken off the pick list'),
             'booked' => __('Courier booked'), 'unbooked' => __('Courier booking cancelled'),

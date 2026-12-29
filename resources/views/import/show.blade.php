@@ -42,6 +42,7 @@
             <label class="suis"><input type="checkbox" name="opts[notify]" value="1" data-hantar @checked($i->opts['notify'])><span>{{ __('Message the buyers') }}</span></label>
             @if ($n['same'] || $i->opts['again'])<label class="suis"><input type="checkbox" name="opts[again]" value="1" data-hantar @checked($i->opts['again'])><span>{{ __('Import the skipped orders again') }}</span></label>@endif
             @else
+            @if (isset($i->map['stock']) || isset($i->map['shelf']))<x-gudang :all="$gudang" :now="$i->opts['warehouse'] ?? $gudang->first()?->id" name="opts[warehouse]" :label="__('Stock and shelf are for')" data-hantar />@endif
             @if (isset($i->map['stock']))<label class="suis"><input type="checkbox" name="opts[stock]" value="1" data-hantar @checked($i->opts['stock'])><span>{{ __('Also correct the stock of products I already have') }}</span></label>@endif
             <p class="kelabu">{{ __('Empty cells are left as they are.') }}</p>
             @endif

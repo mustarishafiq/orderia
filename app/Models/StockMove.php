@@ -24,6 +24,16 @@ class StockMove extends Model
         return $this->belongsTo(Product::class);
     }
 
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function transfer(): BelongsTo
+    {
+        return $this->belongsTo(Transfer::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -41,6 +51,6 @@ class StockMove extends Model
 
     public function kindName(): string
     {
-        return ['in' => __('Stock added'), 'out' => __('Stock removed'), 'count' => __('Counted'), 'ship' => __('Shipped'), 'return' => __('Returned'), 'buy' => __('From supplier')][$this->kind] ?? $this->kind;
+        return ['in' => __('Stock added'), 'out' => __('Stock removed'), 'count' => __('Counted'), 'ship' => __('Shipped'), 'return' => __('Returned'), 'buy' => __('From supplier'), 'move' => $this->qty < 0 ? __('Moved out') : __('Moved in')][$this->kind] ?? $this->kind;
     }
 }

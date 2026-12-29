@@ -101,7 +101,7 @@ class BuyerText
         $track = (string) $o->tracking;
         $url = $o->shipment?->awb === $o->tracking ? $o->shipment?->track_url : null;
 
-        return ['name' => $o->name, 'shop' => $t->name, 'no' => "#$o->number", 'items' => $list, 'total' => rm($o->total), 'address' => (string) $t->address,
+        return ['name' => $o->name, 'shop' => $t->name, 'no' => "#$o->number", 'items' => $list, 'total' => rm($o->total), 'address' => $o->sender($t),
             'courier' => __($o->courierInfo()['name'], [], $lang), 'tracking' => $track.($url && str_starts_with($url, 'https://') ? " ($url)" : ''),
             'pay' => match (true) {
                 $o->paid_at !== null => __('Paid', [], $lang),

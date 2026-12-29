@@ -1,5 +1,6 @@
 @php($jum = $by->sum())
 <x-layout :title="__('Pick and pack')" at="pack">
+@if ($gudang->isNotEmpty())<form class="pg-b"><x-gudang :all="$gudang" :now="$here?->id" :any="__('All warehouses')" data-hantar /></form>@endif
 <div class="g2">
     <div class="gl">
         <form class="kd imb-k" action="{{ route('pack.find') }}" role="search">
@@ -20,7 +21,7 @@
             @endif
             @forelse ($lists as $l)
             @php($s = $sum[$l->id])
-            <a class="sl-b" href="{{ route('picks.show', $l) }}"><strong class="sl-k">{{ $l->code() }}</strong><div class="sl-m"><div class="du"><span>{{ __(':a of :b units picked', ['a' => number_format($s['got']), 'b' => number_format($s['need'])]) }}</span><span class="kelabu">{{ $s['need'] ? floor($s['got'] / $s['need'] * 100) : 0 }}%</span></div><div class="bar"><i class="b-ok" style="width: {{ $s['need'] ? $s['got'] / $s['need'] * 100 : 0 }}%"></i></div><span class="kelabu">{{ trans_choice(':n order to pack|:n orders to pack', $l->todo, ['n' => number_format($l->todo)]) }}, {{ $l->user?->name ?? '-' }}</span></div><x-ico n="kanan" /></a>
+            <a class="sl-b" href="{{ route('picks.show', $l) }}"><strong class="sl-k">{{ $l->code() }}</strong><div class="sl-m"><div class="du"><span>{{ __(':a of :b units picked', ['a' => number_format($s['got']), 'b' => number_format($s['need'])]) }}</span><span class="kelabu">{{ $s['need'] ? floor($s['got'] / $s['need'] * 100) : 0 }}%</span></div><div class="bar"><i class="b-ok" style="width: {{ $s['need'] ? $s['got'] / $s['need'] * 100 : 0 }}%"></i></div><span class="kelabu">{{ trans_choice(':n order to pack|:n orders to pack', $l->todo, ['n' => number_format($l->todo)]) }}, {{ $l->user?->name ?? '-' }}{{ $gudang->isNotEmpty() && ! $here && $l->warehouse ? ', '.$l->warehouse->name : '' }}</span></div><x-ico n="kanan" /></a>
             @empty
             <div class="kosong"><x-ico n="senarai" s="34" /><strong>{{ __('No pick list is open') }}</strong><p>{{ $waiting ? __('Make one to collect the goods for many orders in one trip.') : __('Process some new orders first. Their goods can then be collected in one trip.') }}</p>@unless ($waiting)<a class="bt" href="{{ route('orders') }}"><x-ico n="order" />{{ __('View new orders') }}</a>@endunless</div>
             @endforelse

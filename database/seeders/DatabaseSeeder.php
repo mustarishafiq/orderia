@@ -11,6 +11,7 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
 use App\Support\BuyerDesk;
 use App\Support\CodDesk;
@@ -21,6 +22,7 @@ use App\Support\PickDesk;
 use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
+use App\Support\StockDesk;
 use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -52,13 +54,22 @@ class DatabaseSeeder extends Seeder
         }
         $end = now();
         Carbon::setTestNow($end->copy()->subDays(21)->setTime(7, 30));
+        // Dua gudang: yang di Johor simpan sebahagian barang sahaja.
+        $kajang = Warehouse::main();
+        $kajang->update(['name' => 'Gudang Kajang', 'contact' => 'Hakim', 'phone' => '60100000000', 'address' => '1, Jalan Contoh 1', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor']);
+        $johor = StockDesk::add(['name' => 'Gudang Johor', 'contact' => 'Rosli', 'phone' => '60100000009', 'address' => '8, Jalan Contoh 20', 'postcode' => '81100', 'city' => 'Johor Bahru', 'state' => 'Johor']);
         $p = [];
         foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 1500, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 1100, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 1500, 60],
             ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 900, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 900, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 1000, 50],
             ['Kotak Hadiah', 'Besar', 'KH-001', 900, 350, 'kotak', 260, 40]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
             $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'grams' => (int) $v >= 100 ? (int) $v + 60 : 700, 'photo' => $img($f),
-                'barcode' => ['9550000010109', '9550000010208', '9550000010307', '9550000010406', '9550000010505', '9550000010604', '9550000010703'][count($p)], 'shelf' => ['A-01', 'A-02', 'A-10', 'B-01', 'B-02', 'C-04', 'Gudang 2'][count($p)]]);
+                'barcode' => ['9550000010109', '9550000010208', '9550000010307', '9550000010406', '9550000010505', '9550000010604', '9550000010703'][count($p)]]);
+            StockDesk::shelf($x, $kajang->id, ['A-01', 'A-02', 'A-10', 'B-01', 'B-02', 'C-04', 'Atas almari'][count($p) - 1]);
             OrderDesk::adjust($x, $ada, false, $u['hakim'], 'Stok awal');
+            if ($n !== 'Kotak Hadiah') {
+                StockDesk::shelf($x, $johor->id, 'R'.count($p));
+                OrderDesk::adjust($x, intdiv($ada, 4), false, $u['rosli'], 'Stok awal', $johor->id);
+            }
         }
         // Bundle: tiada stok sendiri, ikut barang yang paling sikit.
         foreach ([['Set Hadiah Kampung', 'Isi 5', 'SH-005', 9900, '9550000020108', 'kotak', [0 => 1, 1 => 1, 2 => 1, 3 => 1, 4 => 1, 6 => 1]], ['Combo Sambal', '3 balang', 'CB-003', 4900, null, 'sambal', [0 => 3]]] as [$n, $v, $sku, $rm, $kod, $f, $isi]) {
@@ -148,7 +159,7 @@ class DatabaseSeeder extends Seeder
         }
         Carbon::setTestNow($end);
         // Mod cuba courier: sebahagian order hari ini dah ditempah.
-        $team->update(['settings' => ['pickup' => ['name' => $team->name, 'phone' => '60100000000', 'address' => '1, Jalan Contoh 1', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor', 'grams' => 300, 'length' => 25, 'width' => 18, 'height' => 10]] + ($team->settings ?? [])]);
+        $team->update(['settings' => ['pickup' => ['grams' => 300, 'length' => 25, 'width' => 18, 'height' => 10]] + ($team->settings ?? [])]);
         CourierLink::create(['user_id' => $u['nadia']->id, 'access_token' => 'demo', 'demo' => true]);
         $some = ShipDesk::ready(Order::whereIn('status', ['processing', 'ready'])->pluck('id'))->orderBy('id')->limit(16)->get()->load('items.product');
         $team->refresh();
@@ -197,6 +208,7 @@ class DatabaseSeeder extends Seeder
         // Rak dikira semula dan rupanya nak habis, supaya cadangan beli ada isi.
         foreach ([0 => 150, 1 => 95, 2 => 120, 6 => 55] as $i => $n) {
             OrderDesk::adjust($p[$i], $n, true, $u['hakim'], 'Kira stok');
+            $i < 6 && OrderDesk::adjust($p[$i], $p[$i]->stocks()->where('warehouse_id', $johor->id)->value('reserved') + 6 + $i * 3, true, $u['rosli'], 'Kira stok', $johor->id);
         }
         $beli = function (int $s, int $ago, array $l, int $ship, bool $go = true) use ($sup, $p, $u, $end) {
             Carbon::setTestNow($end->copy()->subDays($ago)->setTime(10, 15));
@@ -219,12 +231,20 @@ class DatabaseSeeder extends Seeder
         $beli(2, 0, [6 => 60], 0, false);
         Carbon::setTestNow($end);
 
+        // Pemindahan: satu dah sampai tapi kurang dua unit, satu masih di jalan.
+        Carbon::setTestNow($end->copy()->subDays(3)->setTime(11, 5));
+        $t = StockDesk::send($kajang->id, $johor->id, [$p[3]->id => 60, $p[4]->id => 40], ['note' => 'Van syarikat'], $u['hakim']);
+        Carbon::setTestNow($end->copy()->subDays(2)->setTime(9, 30));
+        StockDesk::arrive($t, $t->items->mapWithKeys(fn ($i) => [$i->id => $i->qty - ($i->product_id === $p[3]->id ? 2 : 0)])->all(), $u['rosli']);
+        Carbon::setTestNow($end);
+        StockDesk::send($kajang->id, $johor->id, [$p[5]->id => 40, $p[3]->id => 24], [], $u['hakim']);
+
         // Dua senarai ambil: satu separuh jalan, satu baru dibuat.
-        $l = PickDesk::make(PickDesk::waiting()->orderBy('id')->limit(6)->pluck('id'), $u['hakim']);
+        $l = PickDesk::make(PickDesk::waiting()->where('warehouse_id', $kajang->id)->orderBy('id')->limit(6)->pluck('id'), $u['hakim'])->sole();
         foreach (PickDesk::lines($l)->take(3) as $i => $x) {
             PickDesk::tick($l, $x->product->id, $i === 2 ? max(1, $x->need - 1) : $x->need, $u['hakim']);
         }
-        PickDesk::make(PickDesk::waiting()->orderBy('id')->limit(4)->pluck('id'), $u['rosli']);
+        PickDesk::make(PickDesk::waiting()->where('warehouse_id', $johor->id)->orderBy('id')->limit(4)->pluck('id'), $u['rosli']);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Warehouse;
 use App\Support\BuyerDesk;
 use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
@@ -26,17 +27,24 @@ class OrderController extends Controller
     public function index(Request $r)
     {
         [$tab, $hold, $f] = OrderPick::where($r);
-        $orders = OrderPick::find($tab, $hold, $f)->with(['items.product', 'shipment'])->paginate(25)->withQueryString();
+        $orders = OrderPick::find($tab, $hold, $f)->with(['items.product', 'shipment', 'warehouse'])->paginate(25)->withQueryString();
         if ($orders->isEmpty() && $orders->currentPage() > 1) {
             return redirect($orders->url($orders->lastPage()));
         }
 
-        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'market' => MarketShop::on()->distinct()->pluck('market')->all()]);
+        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'market' => MarketShop::on()->distinct()->pluck('market')->all(), 'gudang' => Warehouse::choices()]);
     }
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'items.parts.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages']), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
+        $order->load(['items.product', 'items.parts.product.stocks', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages', 'warehouse']);
+
+        // Untuk order yang menunggu, kira gudang mana yang ada semua barangnya.
+        $gudang = Warehouse::choices();
+        $parts = $order->items->flatMap(fn ($i) => $i->parts->map(fn ($p) => ['p' => $p->product, 'n' => $i->qty * $p->each]))->groupBy('p.id');
+        $cukup = $gudang->map(fn ($w) => $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->freeAt($w->id)));
+
+        return view('orders.show', ['o' => $order, 'gudang' => $gudang, 'cukup' => $cukup, 'split' => $gudang->isNotEmpty() && ! $order->warehouse_id && ! $cukup->contains(true) && $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->free()), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
     }
 
     public function create(Request $r)
@@ -44,8 +52,8 @@ class OrderController extends Controller
         $c = $r->integer('customer') ? Customer::find($r->integer('customer')) : null;
 
         return view('orders.create', [
-            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->with('parts')->orderBy('name')->orderBy('variant')->limit(1000)->get(),
-            'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(),
+            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get(),
+            'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(), 'gudang' => Warehouse::choices(),
         ]);
     }
 
@@ -55,10 +63,11 @@ class OrderController extends Controller
         $couriers = $r->user()->team->couriers();
         $d = $r->validate($this->contact($couriers) + [
             'channel' => ['required', Rule::in(array_keys(array_filter(config('orderia.channels'), fn ($x) => $x['manual'])))],
-            'pay' => ['required', Rule::in(Order::PAY)], 'token' => 'required|string|max:64',
+            'pay' => ['required', Rule::in(Order::PAY)], 'token' => 'required|string|max:64', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
             'shipping' => $this->money(), 'discount' => $this->money(), 'note' => 'nullable|string|max:500',
             'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',
         ], ['qty.required' => __('Choose at least one product.')]);
+        $d['warehouse_id'] = isset($d['warehouse']) ? (int) $d['warehouse'] : null;
         $d['notify'] = $r->boolean('notify', true);
         $d['shipping'] = isset($d['shipping']) ? sen($d['shipping']) : $couriers[$d['courier']]['fee'];
         $d['discount'] = sen($d['discount'] ?? 0);
@@ -88,6 +97,14 @@ class OrderController extends Controller
         OrderDesk::edit($order, $r->validate(['tracking' => 'nullable|string|max:60']), $r->user());
 
         return back()->with('ok', __('Saved.'));
+    }
+
+    public function rehome(Request $r, Order $order)
+    {
+        OrderDesk::rehome($order, $r->integer('warehouse') ?: null, $r->user());
+        $o = $order->fresh('warehouse');
+
+        return back()->with('ok', $o->warehouse ? __('Order #:n is sent from :w.', ['n' => $o->number, 'w' => $o->warehouse->name]) : __('Orderia chooses the warehouse once there is enough stock.'));
     }
 
     public function paid(Request $r, Order $order)
@@ -132,7 +149,7 @@ class OrderController extends Controller
     public function labels(Request $r)
     {
         $ids = OrderPick::ids($r, self::LABELS);
-        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with(['items.product', 'items.parts.product', 'shipment'])->orderBy('id')->get();
+        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with(['items.product', 'items.parts.product', 'shipment', 'warehouse'])->orderBy('id')->get();
         abort_if($orders->isEmpty(), 404);
         // Parcel yang dah ditempah mesti guna label rasmi courier.
         [$courier, $orders] = $orders->partition(fn ($o) => $o->hasLabel());
@@ -147,7 +164,7 @@ class OrderController extends Controller
     public function csv(Request $r)
     {
         [$tab, $hold, $f] = OrderPick::where($r);
-        $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Total (RM)'), __('Refunded (RM)')];
+        $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Total (RM)'), __('Refunded (RM)'), __('Warehouse')];
 
         return response()->streamDownload(function () use ($tab, $hold, $f, $head) {
             $out = fopen('php://output', 'w');
@@ -156,10 +173,10 @@ class OrderController extends Controller
             $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
             fputcsv($out, $head, ',', '"', '');
             $m = fn ($sen) => number_format($sen / 100, 2, '.', '');
-            OrderPick::find($tab, $hold, $f)->with('items')->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
+            OrderPick::find($tab, $hold, $f)->with(['items', 'warehouse'])->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
                 $o->number, $o->created_at->format('Y-m-d H:i'), $o->channelInfo()['name'], $o->statusName(), $o->name, nomborTelefon($o->phone), (string) $o->address, (string) $o->postcode, (string) $o->city, (string) $o->state,
                 $o->items->map(fn ($i) => "$i->qty x $i->name".($i->variant ? " $i->variant" : ''))->implode('; '), __($o->courierInfo()['name']), (string) $o->tracking, Order::payNames()[$o->pay],
-                $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total), $m((int) $o->refunded),
+                $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total), $m((int) $o->refunded), (string) $o->warehouse?->name,
             ]), ',', '"', ''));
         }, 'orderia-'.today()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

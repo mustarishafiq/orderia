@@ -76,7 +76,7 @@ class BuyerDesk
         $n = 0;
         foreach (collect($ids)->chunk(200) as $part) {
             $rows = [];
-            $q = Order::whereIn('id', $part)->whereNull('ext')->where('notify', true)->with(['items', 'customer', 'shipment'])
+            $q = Order::whereIn('id', $part)->whereNull('ext')->where('notify', true)->with(['items', 'customer', 'shipment', 'warehouse'])
                 ->when($kind === 'pickup', fn ($q) => $q->where('courier', 'self'))
                 ->when(in_array($kind, ['shipped', 'delivered'], true), fn ($q) => $q->where('courier', '!=', 'self'))
                 // Order lama yang baru dikemas tak perlu mengejutkan pembeli.
@@ -109,7 +109,7 @@ class BuyerDesk
     /** Hantar semula yang gagal, dengan nombor, email dan maklumat order yang terkini. */
     public static function again(Message $m): bool
     {
-        $o = $m->order?->load(['items', 'customer', 'shipment']);
+        $o = $m->order?->load(['items', 'customer', 'shipment', 'warehouse']);
         $to = $o ? self::reach($o, $m->channel) : null;
         if (! $to) {
             return false;

@@ -58,6 +58,12 @@ class Order extends Model
         return $this->belongsTo(PickList::class);
     }
 
+    /** Gudang yang menghantar order ni. Kosong selagi stoknya belum ditempah, kecuali kalau dah dipilih. */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
     /** Kedai marketplace asal order ni. */
     public function shop(): BelongsTo
     {
@@ -156,6 +162,18 @@ class Order extends Model
         return in_array($this->status, ['new', 'processing', 'ready'], true);
     }
 
+    /** Alamat pengirim. Gudang utama guna alamat kedai, yang lain guna alamat sendiri. */
+    public function sender(Team $t): string
+    {
+        return $this->warehouse?->rank && $this->warehouse->address ? $this->warehouse->fullAddress() : (string) $t->address;
+    }
+
+    /** Gudang boleh ditukar selagi barangnya belum diambil dan courier belum dipanggil. */
+    public function canRehome(): bool
+    {
+        return in_array($this->status, ['new', 'processing'], true) && ! $this->pick_list_id && ! $this->arranged_at && ! $this->shipment;
+    }
+
     public function canReturn(): bool
     {
         return in_array($this->status, ['shipped', 'done'], true);
@@ -210,6 +228,7 @@ class Order extends Model
         foreach (['channel', 'courier', 'pay'] as $k) {
             empty($f[$k]) || $q->where($k, $f[$k]);
         }
+        empty($f['warehouse']) || $q->where('warehouse_id', $f['warehouse']);
         match ($f['ship'] ?? null) {
             'none' => $q->whereDoesntHave('shipment')->whereNull('arranged_at'),
             'booked' => $q->where(fn ($w) => $w->whereHas('shipment', fn ($s) => $s->whereNotNull('awb'))->orWhere(fn ($x) => $x->whereNotNull('arranged_at')->whereNotNull('tracking'))),

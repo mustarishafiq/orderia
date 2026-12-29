@@ -36,7 +36,7 @@ document.addEventListener('click', async e => {
 });
 addEventListener('keydown', e => e.key === 'Escape' && document.body.classList.contains('buka') && menu(false));
 function stock(kind, d) {
-  const p = $('#p-laras'), f = $('form', p); f.action = f.dataset.url.replace('__', d.id); f.dataset.id = d.id; f.dataset.nama = d.nama; f.dataset.ada = d.ada;
+  const p = $('#p-laras'), f = $('form', p); f.action = f.dataset.url.replace('__', d.id); f.dataset.id = d.id; f.dataset.nama = d.nama; f.dataset.ada = d.ada; f.dataset.w = d.w || ''; f.dataset.g = d.g || ''; f.warehouse.value = f.dataset.w; $('[data-gudang]', p).textContent = d.g ? `${d.g}, ` : '';
   $('p [data-nama]', p).textContent = d.nama; $('p [data-ada]', p).textContent = d.ada; $(`[value=${kind}]`, f).checked = true; f.qty.value = d.qty || ''; open('p-laras'); f.qty.focus();
 }
 
@@ -139,8 +139,8 @@ if (ret) {
 if (chk) {
   // Elok dan rosak berkongsi bilangan yang sama: tambah satu, kurangkan yang satu lagi bila terlebih.
   const line = (r, from) => {
-    const [g, d] = $$('.bil input', r), max = +r.dataset.jangka, n = i => parseInt(i.value) || 0;
-    if (n(g) + n(d) > max) { const other = from === g ? d : g; put(other, max - n(from || d)); }
+    const [g, d] = $$('.bil input', r), max = +r.dataset.jangka, n = i => parseInt(i?.value) || 0;
+    if (!d) put(g, n(g)); else if (n(g) + n(d) > max) { const other = from === g ? d : g; put(other, max - n(from || d)); }
     const miss = max - n(g) - n(d), t = $('[data-kurang-n]', r); t.hidden = miss <= 0; t.textContent = t.dataset.kurangN.replace(':n', miss);
   };
   $$('.semak', chk).forEach(r => { r.addEventListener('input', e => line(r, e.target)); line(r); });
@@ -290,7 +290,9 @@ if (set) {
     put('asing', rm(asing)); put('harga-b', rm(harga)); put('kos-b', rm(kos)); u.textContent = ada ? rm(laba) : '-'; u.className = ada ? (laba < 0 ? 'rugi' : 'untung') : '';
     const lb = $('span', j); lb.dataset.asal ??= lb.textContent; lb.textContent = ada && gap < 0 ? lb.dataset.lebih : lb.dataset.asal; $('strong', j).textContent = ada ? rm(Math.abs(gap)) + (asing && gap > 0 ? ` (${Math.round(gap / asing * 100)}%)` : '') : '-';
     const lu = u.previousElementSibling; lu.dataset.asal ??= lu.textContent; lu.textContent = ada && laba < 0 ? lu.dataset.rugi : lu.dataset.asal;
-    put('boleh-b', (all.length ? Math.min(...all.map(([d, n]) => n ? Math.floor(d.ada / n) : 0)) : 0).toLocaleString('en'));
+    // Isi satu bundle mesti datang dari gudang yang sama, jadi kira setiap gudang dulu.
+    const ada2 = all.map(([d, n]) => JSON.parse(d.ada).map(x => n ? Math.floor(x / n) : 0));
+    put('boleh-b', (all.length ? ada2[0].reduce((t, _, g) => t + Math.min(...ada2.map(x => x[g])), 0) : 0).toLocaleString('en'));
     $('[data-kosong-b]', set).hidden = all.length > 0; opts.forEach(o => o.setAttribute('aria-pressed', !!has(o.dataset.id))); $('[data-simpan]', set).disabled = all.reduce((t, [, n]) => t + n, 0) < 2;
   };
   const add = (id, n) => {
@@ -418,5 +420,35 @@ if (pick) {
     e.preventDefault(); e.stopImmediatePropagation(); f.closest('dialog')?.close(); simpan(f, f.matches('[data-am]') ? e.submitter?.value ?? f.dataset.need : f.qty.value);
   }, true);
   document.addEventListener('click', e => { const b = e.target.closest('[data-ada-ini]'); if (!b) return; const f = b.closest('[data-am]'), p = $('[data-ada-f]'); p.product.value = f.dataset.am; $('[data-ada-nama]', p).textContent = $('.am-n strong', f).textContent; $('[data-ada-need]', p).textContent = f.dataset.need; p.qty.max = f.dataset.need; p.qty.value = f.dataset.got > 0 ? f.dataset.got : ''; p.qty.focus(); });
+}
+
+/* ---------- pindah stok antara gudang ---------- */
+const pdh = $('[data-pindah]');
+if (pdh) {
+  const box = $('[data-baris-b]', pdh), tpl = $('template', pdh), pan = $('#p-produk'), find = $('[data-tapis-b]', pan), opts = $$('[data-id]', pan), from = pdh.elements.from, to = pdh.elements.to, has = id => $(`[data-b="${id}"]`, box), num = n => n.toLocaleString('en');
+  const stok = o => JSON.parse(o.dataset.stok)[from.value] || 0, val = r => parseInt($('.bil input', r).value) || 0;
+  const list = () => { const w = find.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; opts.forEach(o => { const a = stok(o); $('[data-ada-p]', o).textContent = num(a); o.hidden = !(a || has(o.dataset.id)) || !w.every(x => o.dataset.kata.includes(x)); n += !o.hidden; o.setAttribute('aria-pressed', !!has(o.dataset.id)); }); $('[data-tiada-b]', pan).hidden = n > 0; };
+  const sum = () => {
+    let u = 0, bad = false; const all = $$('[data-b]', box);
+    all.forEach(r => { const a = stok(opts.find(o => o.dataset.id === r.dataset.b)), n = val(r), s = $('[data-semua-u]', r), x = n > a; u += n; bad ||= x || n < 1; s.textContent = s.dataset.n.replace(':n', num(a)); s.hidden = !a; $('[data-lebih-u]', r).hidden = !x; r.classList.toggle('lebih', x); });
+    $('[data-jenis]', pdh).textContent = num(all.length); $('[data-unit]', pdh).textContent = num(u); $('[data-kosong-b]', pdh).hidden = all.length > 0; $('[data-simpan]', pdh).disabled = !all.length || bad || from.value === to.value; list();
+  };
+  const add = (id, n) => {
+    const o = opts.find(o => o.dataset.id === String(id)); if (!o || has(id)) return;
+    const r = tpl.content.firstElementChild.cloneNode(true), d = o.dataset, q = $('.bil input', r), x = $('[data-buang-b]', r); r.dataset.b = id;
+    $('.pic', r).replaceWith($('.pic', o).cloneNode(true)); $('strong', r).textContent = d.nama; $('.kelabu', r).textContent = d.sku; q.name = `items[${id}]`; q.value = n; q.setAttribute('aria-label', `${q.dataset.n}, ${d.nama}`); x.setAttribute('aria-label', `${x.dataset.n} ${d.nama}`); box.append(r);
+  };
+  JSON.parse(pdh.dataset.pindah).forEach(x => add(...x));
+  pdh.addEventListener('click', e => {
+    const b = e.target.closest('[data-langkah],[data-buang-b],[data-semua-u]'); if (!b) return; const r = b.closest('[data-b]'), i = $('.bil input', r);
+    if ('langkah' in b.dataset) i.value = Math.max(1, (parseInt(i.value) || 0) + +b.dataset.langkah); else if ('semuaU' in b.dataset) i.value = stok(opts.find(o => o.dataset.id === r.dataset.b)); else r.remove(); sum();
+  });
+  pan.addEventListener('click', e => { const o = e.target.closest('[data-id]'); if (!o) return; const r = has(o.dataset.id); r ? r.remove() : add(o.dataset.id, 1); sum(); });
+  find.addEventListener('input', list); find.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault());
+  // Dua pilihan tak boleh sama: yang satu lagi bertukar tempat.
+  let was = [from.value, to.value];
+  [from, to].forEach((s, k) => s.addEventListener('change', () => { if (from.value === to.value) (k ? from : to).value = was[k]; was = [from.value, to.value]; sum(); }));
+  pdh.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select()); pdh.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('input') && e.preventDefault());
+  pdh.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
 }
 })();

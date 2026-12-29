@@ -131,7 +131,7 @@ class MarketDesk
             if (! $items || $status === 'CANCELLED' || (! in_array($status, self::OPEN, true) && $made->lt($s->since ?? $s->created_at))) {
                 return null;
             }
-            $o = OrderDesk::take(self::fields($s, $d, $status) + ['market_shop_id' => $s->id, 'ext' => $sn, 'channel' => $s->market, 'created_at' => $made], array_values($items), $s->team_id);
+            $o = OrderDesk::take(self::fields($s, $d, $status) + ['market_shop_id' => $s->id, 'warehouse_id' => $s->warehouse_id, 'ext' => $sn, 'channel' => $s->market, 'created_at' => $made], array_values($items), $s->team_id);
         } else {
             $old = $o->ext_status;
             OrderDesk::refresh($o, self::fields($s, $d, $status, $o));
@@ -299,7 +299,7 @@ class MarketDesk
     private static function stock(MarketShop $s): int
     {
         $n = 0;
-        $rows = $s->listings()->stale()->with('product.parts')->orderBy('id')->limit(2000)->get();
+        $rows = $s->listings()->stale()->with(['shop', 'product.stocks', 'product.parts.stocks'])->orderBy('id')->limit(2000)->get();
         // Satu iklan satu permintaan, paling banyak 50 variasi.
         $sets = $rows->groupBy('item_id')->flatMap(fn ($g) => $g->chunk(50))->values();
         $got = $s->api()->stock($sets->all());
