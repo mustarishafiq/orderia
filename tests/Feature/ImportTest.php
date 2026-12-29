@@ -7,7 +7,9 @@ use App\Models\Import;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Seller;
 use App\Models\Warehouse;
+use App\Support\Commission;
 use App\Support\ImportDesk;
 use App\Support\OrderDesk;
 use App\Support\Sheet;
@@ -111,7 +113,7 @@ class ImportTest extends TestCase
         $this->actingAs($s->admin);
         foreach (['ms', 'en'] as $l) {
             $s->admin->update(['locale' => $l]);
-            foreach (['products' => 10, 'orders' => 16] as $k => $n) {
+            foreach (['products' => 10, 'orders' => 17] as $k => $n) {
                 $f = $this->get(route('import.template', $k))->assertOk()->baseResponse->getFile()->getPathname();
                 $z = new ZipArchive;
                 $z->open($f);
@@ -259,5 +261,22 @@ class ImportTest extends TestCase
         Storage::disk('local')->assertMissing($p->path());
         $this->actingAs($s->admin)->get(route('import.show', $p))->assertOk()->assertSee('dipadam selepas seminggu');
         $this->get('/import')->assertOk()->assertSee('fail.csv');
+    }
+
+    public function test_penjual_dari_fail_atau_pilihan(): void
+    {
+        $s = $this->shop('A', 50);
+        Commission::saveUsual($s->team, ['com_kind' => 'percent', 'com_value' => 1000]);
+        [$a, $b] = [Seller::create(['name' => 'Nurain Salleh']), Seller::create(['name' => 'Faiz'])];
+        $baris = fn (string $n, string $e) => "$n,Pembeli $n,012345678$n,No $n Jalan Contoh,43000,Kajang,Selangor,{$s->p->sku},1,$e";
+        $csv = "Order,Nama,Telefon,Alamat,Poskod,Bandar,Negeri,SKU,Kuantiti,Ejen\n".$baris('1', 'nurain  salleh')."\n".$baris('2', '')."\n".$baris('3', 'Entah')."\n";
+        $this->actingAs($s->admin)->post('/import', ['kind' => 'orders', 'file' => UploadedFile::fake()->createWithContent('x.csv', $csv)])->assertSessionHasNoErrors();
+        $i = Import::sole();
+        $this->put(route('import.update', $i), ['opts' => ['channel' => 'whatsapp', 'courier' => 'jnt', 'pay' => 'paid', 'seller' => $b->id]])->assertSessionHasNoErrors();
+        $this->get(route('import.show', $i))->assertOk()->assertSee('Nurain Salleh');
+        $this->post(route('import.run', $i));
+        $dapat = Order::orderBy('id')->pluck('seller_id', 'name');
+        $this->assertSame([$a->id, $b->id], [$dapat['Pembeli 1'], $dapat['Pembeli 2']]);
+        $this->assertSame((int) round($s->p->price * .1), Order::where('name', 'Pembeli 1')->value('commission'));
     }
 }

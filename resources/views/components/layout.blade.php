@@ -9,6 +9,7 @@
     $lewat = Gate::check('stock') ? \App\Models\Purchase::late()->count() : 0;
     $gudang = Gate::check('stock') && \App\Models\Warehouse::open()->count() > 1;
     $jalan = $gudang ? \App\Models\Transfer::where('status', 'sent')->count() : 0;
+    $komisen = Gate::check('admin') || (Gate::check('sales') && \App\Models\Seller::mine($me));
     $tab ??= request('tab', 'new');
     $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
 @endphp
@@ -31,6 +32,7 @@
     <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
     <a href="{{ route('cod') }}" @if ($at === 'cod') aria-current="page" @endif><x-ico n="duit" /><span>{{ __('COD money') }}</span>@if ($lambat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lambat) }}</em>@endif</a>
+    @if ($komisen)<a href="{{ route('commission') }}" @if ($at === 'commission') aria-current="page" @endif><x-ico n="komisen" /><span>{{ __('Commission') }}</span></a>@endif
     <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>
     <a href="{{ route('messages') }}" @if ($at === 'messages') aria-current="page" @endif><x-ico n="hantar" /><span>{{ __('Messages') }}</span>@if ($xhantar)<em class="ke" title="{{ __('Not sent') }}">{{ number_format($xhantar) }}</em>@endif</a>
     <a href="{{ route('reports') }}" @if ($at === 'reports') aria-current="page" @endif><x-ico n="laporan" /><span>{{ __('Reports') }}</span></a>

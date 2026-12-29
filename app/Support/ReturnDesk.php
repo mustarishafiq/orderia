@@ -113,6 +113,7 @@ class ReturnDesk
             $r->update(['warehouse_id' => $w->id, 'received_at' => now(), 'status' => $r->refund ? 'refund' : 'done']);
             OrderDesk::log($o->id, $by, 'received');
             self::settle($o);
+            Commission::settle($o);
 
             return array_keys($good);
         }, 3);
@@ -133,6 +134,7 @@ class ReturnDesk
                 self::no('refund', __('The refund cannot be more than :rm.', ['rm' => rm($max)]));
             }
             $r->update(['refund' => $sen, 'refund_ref' => $ref, 'refunded_at' => $sen ? now() : null, 'status' => 'done']);
+            Commission::settle($o);
             OrderDesk::log($o->id, $by, $sen ? 'refunded' : 'norefund', $sen ? rm($sen).($ref ? ", $ref" : '') : $ref);
         }, 3);
     }

@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Seller;
 use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\User;
@@ -17,6 +18,7 @@ use App\Models\WhatsAppLink;
 use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\CodDesk;
+use App\Support\Commission;
 use App\Support\MarketDesk;
 use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
@@ -89,6 +91,14 @@ class DatabaseSeeder extends Seeder
             }
         })();
         $hours = [8 => 3, 9 => 6, 10 => 8, 11 => 9, 12 => 7, 13 => 6, 14 => 7, 15 => 6, 16 => 7, 17 => 6, 18 => 4, 19 => 5, 20 => 8, 21 => 9, 22 => 5];
+        // Ejen dan staf jualan. Order diberi ikut giliran supaya data lain tak berubah.
+        Commission::saveUsual($team, ['com_kind' => 'percent', 'com_value' => 800]);
+        $jual = [Seller::create(['user_id' => $u['aisyah']->id, 'name' => 'Aisyah Karim', 'com_kind' => 'percent', 'com_value' => 300])];
+        foreach ([['Nurain Salleh', '60170000001', 'Bank Contoh', '164000001234'], ['Faiz Hakimi', '60170000002', 'Bank Contoh', '7600001122'], ['Priya Nair', '60170000003', null, null], ['Kak Yah Frozen Food', '60170000004', 'Bank Contoh', '8001234567']] as [$n, $f, $b, $a]) {
+            $jual[] = Seller::create(['name' => $n, 'phone' => $f, 'bank' => $b, 'account' => $a] + ($n === 'Faiz Hakimi' ? ['com_kind' => 'percent', 'com_value' => 1000] : []));
+        }
+        $p[7]->update(['com_kind' => 'unit', 'com_value' => 600]);
+        $giliran = 0;
         for ($d = 20; $d >= 0; $d--) {
             $times = [];
             for ($n = 0; $n < ($d === 0 ? 62 : 38 + mt_rand(0, 14)); $n++) {
@@ -110,6 +120,7 @@ class DatabaseSeeder extends Seeder
                 $co = $pick(['jt' => 42, 'poslaju' => 24, 'ninja' => 16, 'spx' => 14, 'self' => 4]);
                 OrderDesk::create(['channel' => $pick(['whatsapp' => 44, 'facebook' => 20, 'instagram' => 14, 'website' => 16, 'walkin' => 6]), 'token' => null, 'pay' => $pay,
                     'name' => $names[$c], 'phone' => '6011000'.sprintf('%05d', 1000 + $c), 'address' => $bad ? null : ($c + 3).', Jalan Contoh '.($c % 7 + 1), 'postcode' => $bad ? null : $pc, 'city' => $bad ? null : $city, 'state' => $bad ? null : $state,
+                    'seller_id' => [$jual[0], $jual[1], null, $jual[2], $jual[0], $jual[1], null, $jual[3], null, $jual[4]][$giliran++ % 10]?->id,
                     'courier' => $co, 'shipping' => config("orderia.couriers.$co.fee"), 'discount' => mt_rand(1, 9) === 1 ? 500 : 0, 'note' => mt_rand(1, 16) === 1 ? 'Tolong balut elok-elok, hadiah.' : null], $qty, $u['aisyah']);
             }
             // Petang: pack dan serah. Hari ini sebahagian sahaja siap.
@@ -142,6 +153,15 @@ class DatabaseSeeder extends Seeder
         }
         Carbon::setTestNow($end);
         CodDesk::owed('due')->where('courier', 'ninja')->orderBy('id')->limit(9)->update(['done_at' => $end->copy()->subDays(9)]);
+        // Bayaran komisen seminggu lepas. Pulangan di bawah buat sebahagiannya perlu ditolak balik.
+        foreach ([[1, 0, null], [2, 5000, 'Bonus capai sasaran'], [0, 0, null]] as [$i, $extra, $why]) {
+            Carbon::setTestNow($end->copy()->subDays(5)->setTime(16, 10 + $i));
+            $to = $end->copy()->subDays(6)->startOfDay();
+            if ($sum = Commission::pick($jual[$i], $to)->get()->sum(fn ($o) => $o->commissionDue())) {
+                Commission::pay($jual[$i], $to, ['token' => null, 'expected' => $sum, 'extra' => $extra, 'extra_note' => $why, 'paid_on' => today(), 'ref' => 'DEMO-K'.($i + 1)], $u['nadia']);
+            }
+        }
+        Carbon::setTestNow($end);
         // Pulangan contoh, sengaja di hujung supaya data lain tak berubah.
         $why = ['damaged', 'wrong', 'changed', 'damaged', 'other'];
         $some = Order::with('items')->where('status', 'done')->whereNotNull('paid_at')->latest('id')->limit(50)->get()->nth(4)

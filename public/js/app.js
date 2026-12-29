@@ -248,6 +248,15 @@ if (cod) {
   cod.addEventListener('input', show); show();
 }
 
+/* ---------- komisen ---------- */
+const kom = $('[data-komisen]');
+if (kom && kom.extra) {
+  const show = () => { const v = Math.round((parseFloat(kom.extra.value) || 0) * 100), t = +kom.dataset.komisen + v, o = $('[data-bayar-k]', kom); o.textContent = rm(t); o.classList.toggle('turun', t < 0); $('[data-sebab-k]', kom).hidden = !v; };
+  kom.addEventListener('input', show); show();
+}
+/* Staf yang dipilih dah ada nama sendiri. */
+$$('[data-penjual]').forEach(f => { const u = $('[name=user]', f), n = $('[data-nama]', f), show = () => { n.hidden = !!(u && u.value); $('input', n).required = !n.hidden; }; u && u.addEventListener('change', show); show(); });
+
 /* ---------- cadangan beli: jumlah setiap supplier ---------- */
 $$('[data-cadang]').forEach(f => {
   const rows = $$('[data-c]', f), sum = () => {

@@ -36,6 +36,7 @@ class OrderEvent extends Model
             'listed' => __('Added to a pick list'), 'unlisted' => __('Taken off the pick list'),
             'courier' => __('Courier chosen'), 'booked' => __('Courier booked'), 'unbooked' => __('Courier booking cancelled'),
             'arranged' => __('Shipment arranged'), 'linked' => __('Product matched'), 'resized' => __('Marketplace changed the quantity'), 'refused' => __('Cancellation request refused'), 'asked' => __('Buyer asked to cancel'), 'askback' => __('Buyer asked for a return'),
+            'seller' => __('Seller changed'),
             'codpaid' => __('COD money received'), 'codundone' => __('COD payment undone'),
         ][$this->kind] ?? $this->kind;
     }

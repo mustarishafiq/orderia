@@ -61,7 +61,7 @@ class OrderDesk
             $o = Order::create($address + [
                 'warehouse_id' => $d['warehouse_id'] ?? null,
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
-                'customer_id' => $c->id, 'user_id' => $by->id, 'name' => $d['name'], 'phone' => $d['phone'],
+                'customer_id' => $c->id, 'user_id' => $by->id, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
                 'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
                 'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $d['discount'],
@@ -72,6 +72,7 @@ class OrderDesk
                 'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
                 'price' => $p->price, 'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
             ]));
+            $o->seller_id && Commission::stamp($o);
             self::log($o->id, $by, 'created');
             $auto && self::chosen($o, $auto);
             self::reserve($o);
@@ -134,6 +135,7 @@ class OrderDesk
             }
             $sub = (int) $o->items()->sum(DB::raw('price * qty'));
             $o->update(['stock_held' => false, 'subtotal' => $sub, 'total' => $sub]);
+            Commission::settle($o);
             self::log($o->id, null, 'resized');
             self::reserve($o);
             self::check($o);
@@ -151,6 +153,7 @@ class OrderDesk
                     return;
                 }
                 $o->items()->where('listing_id', $l->id)->whereNull('product_id')->update(['product_id' => $l->product_id, 'cost' => $l->product->unitCost()]);
+                $o->seller_id && Commission::stamp($o);
                 self::log($id, null, 'linked', trim($l->product->name.' '.$l->product->variant));
                 self::reserve($o);
                 self::check($o);

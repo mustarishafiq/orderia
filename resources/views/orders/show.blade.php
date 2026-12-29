@@ -83,6 +83,13 @@
             @if ($mp && $o->paid_at && $o->market_fee === null)<p class="kelabu">{{ __(':m keeps the money until the order is completed.', ['m' => $o->channelInfo()['name']]) }}</p>@endif
             @if ($o->paid_at)@if ($o->pay !== 'paid')<p class="kelabu">{{ bila($o->paid_at) }}</p>@endif @if ($o->payout && Gate::check('sales'))<a class="ln" href="{{ route('cod.show', $o->payout) }}">{{ __('View courier payment') }}</a>@endif @elseif ($o->pay === 'cod' && in_array($o->status, ['shipped', 'done']) && Gate::check('sales'))<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt"><x-ico n="duit" />{{ __('COD money received') }}</button></form>@endif
         </section>
+        @if (Gate::check('sales') && ($o->seller || $sellers->isNotEmpty()))
+        @php($nampak = Gate::check('admin') || ($o->seller?->user_id && $o->seller->user_id === auth()->id()))
+        <section class="kd"><h2>{{ __('Seller') }}</h2>
+            <div class="nk gd-o">@if ($o->seller)<x-muka :u="$o->seller->face()" s="38" />@else<i class="ikon-g"><x-ico n="orang" s="21" /></i>@endif<div><strong>{{ $o->seller?->name ?? __('No seller') }}</strong><span class="kelabu">{{ $o->seller?->kindName() ?? __('Nobody gets commission') }}</span></div>@if (Gate::check('admin') && ! $o->commission_paid && ! in_array($o->status, Order::VOID))<button type="button" class="bt" data-buka="p-penjual"><x-ico :n="$o->seller ? 'ubah' : 'tambah'" />{{ $o->seller ? __('Edit') : __('Choose') }}</button>@endif</div>
+            @if ($o->seller && $nampak)@php([$ks, $kw] = \App\Support\Commission::state($o))<div class="du kom-o"><span class="st {{ $kw }}">{{ $ks }}</span><strong>{{ rm($o->commissionNow()) }}</strong></div>@endif
+        </section>
+        @endif
         @if ($gudang->isNotEmpty() && $o->isOpen())
         <section class="kd"><h2>{{ __('Warehouse') }}</h2>
             <div class="nk gd-o"><i class="ikon-g"><x-ico n="gudang" s="21" /></i><div><strong>{{ $o->warehouse?->name ?? __('Not chosen yet') }}</strong><span class="kelabu">{{ $o->warehouse ? ($o->stock_held ? $o->warehouse->place() : __('Waiting for stock here')) : __('Chosen once there is enough stock') }}</span></div>@if ($o->canRehome())<button type="button" class="bt" data-buka="p-gudang"><x-ico n="pindah" />{{ __('Switch') }}</button>@endif</div></section>
@@ -118,6 +125,10 @@
     </div>
 </div>
 @if ($o->messages->contains(fn ($m) => $m->error))<x-sebab />@endif
+@if (Gate::check('admin') && $sellers->isNotEmpty() && ! $o->commission_paid)
+<x-panel id="p-penjual" :title="__('Seller of this order')"><form method="post" action="{{ route('orders.seller', $o) }}">@csrf<x-penjual :all="$sellers" :now="$o->seller_id" /><p class="kelabu petua">{{ __('The commission is worked out again with today\'s rate.') }}</p>
+    <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
+@endif
 @if ($gudang->isNotEmpty() && $o->canRehome())
 <x-panel id="p-gudang" :title="__('Send from')"><form method="post" action="{{ route('orders.warehouse', $o) }}">@csrf
     <div class="pilihan pil-g">@unless ($o->stock_held)<label><input type="radio" name="warehouse" value="" @checked(! $o->warehouse_id)><span><strong>{{ __('Choose for me') }}</strong><small>{{ __('The first warehouse with enough stock') }}</small></span></label>@endunless

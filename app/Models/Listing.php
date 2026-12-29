@@ -42,7 +42,7 @@ class Listing extends Model
     /** Iklan yang masih dijual di kedai yang masih disambung. */
     public function scopeShown(Builder $q): void
     {
-        $q->where('live', true)->whereHas('shop', fn ($s) => $s->on());
+        $q->where('live', true)->whereHas('shop', fn ($s) => $s->open());
     }
 
     /** Stok Orderia berbeza dengan stok terakhir di marketplace. */

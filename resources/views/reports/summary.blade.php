@@ -35,13 +35,14 @@
 <div class="g3">
     <section class="kd">
         <h2>{{ $admin ? __('From sales to profit') : __('How sales add up') }}</h2>
-        <dl class="kiraan">
+        <dl class="kira-u">
             @foreach ($lines as [$k, $v])<div><dt>{{ $k }}</dt><dd>{{ rm($v) }}</dd></div>@endforeach
             <div class="jumlah"><dt>{{ __('Sales') }}</dt><dd>{{ rm($t->sales) }}</dd></div>
             @if ($admin)
             <div><dt>{{ __('Paid to couriers') }}</dt><dd>{{ rm(-$t->courier) }}</dd></div>
             <div><dt>{{ __('Product cost') }}</dt><dd>{{ rm(-$t->cost) }}</dd></div>
             <div><dt>{{ __('COD and marketplace fees') }}</dt><dd>{{ rm(-$t->fee) }}</dd></div>
+            @if ($t->commission)<div><dt>{{ __('Sellers\' commission') }}</dt><dd>{{ rm(-$t->commission) }}</dd></div>@endif
             <div class="jumlah untung"><dt>{{ __('Profit') }}@if ($t->margin !== null)<small>{{ __(':n% of sales', ['n' => $t->margin]) }}</small>@endif</dt><dd>{{ rm($t->profit) }}</dd></div>
             @endif
         </dl>

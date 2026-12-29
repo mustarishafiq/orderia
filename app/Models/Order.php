@@ -64,6 +64,23 @@ class Order extends Model
         return $this->belongsTo(Warehouse::class);
     }
 
+    /** Ejen atau staf yang bawa jualan ni. */
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(Seller::class);
+    }
+
+    /** Komisen semasa. Order batal dan order yang balik semua tiada komisen. */
+    public function commissionNow(): int
+    {
+        return in_array($this->status, self::VOID, true) ? 0 : (int) $this->commission;
+    }
+
+    public function commissionDue(): int
+    {
+        return $this->commissionNow() - (int) $this->commission_paid;
+    }
+
     /** Kedai marketplace asal order ni. */
     public function shop(): BelongsTo
     {
@@ -228,6 +245,7 @@ class Order extends Model
         foreach (['channel', 'courier', 'pay'] as $k) {
             empty($f[$k]) || $q->where($k, $f[$k]);
         }
+        empty($f['seller']) || $q->where('seller_id', $f['seller']);
         empty($f['warehouse']) || $q->where('warehouse_id', $f['warehouse']);
         match ($f['ship'] ?? null) {
             'none' => $q->whereDoesntHave('shipment')->whereNull('arranged_at'),

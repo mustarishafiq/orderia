@@ -3,7 +3,7 @@
     $bil = \App\Support\Dashboard::counts();
     $q = array_filter(['tab' => $tab, 'hold' => $hold] + $f);
     $to = fn (array $x) => route('orders', array_filter([...$q, ...$x]));
-    $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay'], $f['ship'], $f['warehouse']]));
+    $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay'], $f['ship'], $f['warehouse'], $f['seller']]));
     $tempah = $linked && Gate::check('stock') && in_array($tab, ['new', 'processing', 'ready']);
     $atur = $market && Gate::check('stock') && in_array($tab, ['new', 'processing', 'ready']);
     $gerak = ['new' => ['main', __('Process'), __('Process orders')], 'processing' => ['kotak', __('Packed'), __('Mark as packed')], 'ready' => ['lori', __('Hand over'), __('Hand to courier')], 'shipped' => ['ok', __('Delivered'), __('Mark as delivered')]][$tab] ?? null;
@@ -21,7 +21,7 @@
     <button type="button" class="bt btn-tapis" data-buka-tapis aria-expanded="false" aria-controls="tapisan"><x-ico n="tapis" /><span>{{ __('Filter') }}</span>@if ($aktif)<em>{{ $aktif }}</em>@endif</button>
     @can('sales')<span class="ek-d"><a class="bt" href="{{ route('import') }}"><x-ico n="naik" />{{ __('Import') }}</a><a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" />{{ __('Export') }}</a></span>@endcan
     <div class="tapisan" id="tapisan">
-        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || $f['channel'] === $k || in_array($k, $market, true), ARRAY_FILTER_USE_BOTH))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $market || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : []), ...($gudang->isNotEmpty() ? [[__('Warehouse'), __('All warehouses'), 'warehouse', $gudang->map->name->all()]] : [])] as [$n, $any, $k, $opt])
+        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || $f['channel'] === $k || in_array($k, $market, true), ARRAY_FILTER_USE_BOTH))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $market || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : []), ...($gudang->isNotEmpty() ? [[__('Warehouse'), __('All warehouses'), 'warehouse', $gudang->map->name->all()]] : []), ...($sellers->isNotEmpty() && Gate::check('sales') ? [[__('Seller'), __('All sellers'), 'seller', $sellers->map->name->all()]] : [])] as [$n, $any, $k, $opt])
         <select name="{{ $k }}" aria-label="{{ $n }}" data-hantar @class(['pilih' => $f[$k]])><option value="">{{ $any }}</option>@foreach ($opt as $v => $t)<option value="{{ $v }}" @selected($f[$k] === $v)>{{ $t }}</option>@endforeach</select>
         @endforeach
         @if ($aktif || $f['search'])<a class="bt" href="{{ route('orders', array_filter(['tab' => $tab, 'hold' => $hold])) }}"><x-ico n="semula" />{{ __('Reset') }}</a>@endif

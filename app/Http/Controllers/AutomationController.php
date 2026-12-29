@@ -128,7 +128,7 @@ class AutomationController extends Controller
     /** Saluran manual, marketplace yang disambung, dan yang pernah ditutup. */
     private static function channels(array $skip): array
     {
-        $on = MarketShop::on()->distinct()->pluck('market')->all();
+        $on = MarketShop::open()->distinct()->pluck('market')->all();
 
         return array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || in_array($k, [...$on, ...$skip], true), ARRAY_FILTER_USE_BOTH);
     }

@@ -477,4 +477,16 @@ class MarketTest extends TestCase
         $this->app['env'] = 'production';
         $this->assertFalse(Shopee::demo());
     }
+
+    public function test_kedai_yang_diputuskan_tak_tersenarai_lagi(): void
+    {
+        config(['services.shopee' => ['demo' => true]]);
+        $s = $this->shop(stock: 200);
+        $this->actingAs($s->admin)->post('/market/connect', ['market' => 'shopee'])->assertSessionHasNoErrors();
+        $k = MarketShop::first();
+        $this->get('/market')->assertOk()->assertSee("/market/$k->id/sync");
+        $this->delete("/market/$k->id")->assertSessionHasNoErrors();
+        $this->get('/market')->assertOk()->assertDontSee("/market/$k->id/sync");
+        $this->assertSame([1, 0], [MarketShop::count(), MarketShop::open()->count()]);
+    }
 }

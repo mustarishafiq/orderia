@@ -24,7 +24,7 @@ class MarketController extends Controller
 
     public function index()
     {
-        $shops = MarketShop::on()->withCount(['listings as live' => fn ($q) => $q->where('live', true), 'listings as loose' => fn ($q) => $q->where('live', true)->whereNull('product_id'), 'listings as failed' => fn ($q) => $q->where('live', true)->whereNotNull('error')])->orderBy('id')->get()
+        $shops = MarketShop::open()->withCount(['listings as live' => fn ($q) => $q->where('live', true), 'listings as loose' => fn ($q) => $q->where('live', true)->whereNull('product_id'), 'listings as failed' => fn ($q) => $q->where('live', true)->whereNotNull('error')])->orderBy('id')->get()
             ->sortBy(fn ($s) => $s->broken_at ? 0 : ($s->error || $s->ending() ? 1 : 2))->values();
         // Apa yang akan berubah kalau stok mula dihantar.
         $push = $shops->where('push_stock', false)->mapWithKeys(function ($s) {
@@ -129,7 +129,7 @@ class MarketController extends Controller
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->whereLike('name', "%$q%")->orWhereLike('sku', "%$q%")->orWhereLike('variant', "%$q%")))
             ->orderByRaw('product_id is not null')->orderBy('name')->orderBy('model_id')->paginate(30)->withQueryString();
 
-        return view('market.listings', ['rows' => $rows, 'show' => $show, 'search' => $q, 'shop' => $shop, 'shops' => MarketShop::on()->orderBy('id')->get(), 'loose' => self::loose(),
+        return view('market.listings', ['rows' => $rows, 'show' => $show, 'search' => $q, 'shop' => $shop, 'shops' => MarketShop::open()->orderBy('id')->get(), 'loose' => self::loose(),
             'products' => Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get()]);
     }
 

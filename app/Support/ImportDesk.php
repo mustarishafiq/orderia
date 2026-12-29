@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Import;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Seller;
 use App\Models\Stock;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -54,6 +55,7 @@ class ImportDesk
             'qty' => [__('Quantity'), false, 11, [2, 1, 3], __('Left empty means 1.')],
             'channel' => [__('Channel'), false, 14, ['WhatsApp', 'WhatsApp', 'Facebook'], __('Where the order came from.')],
             'courier' => [__('Courier'), false, 16, ['J&T Express', 'J&T Express', 'Pos Laju'], __('Left empty means the courier you choose when importing.')],
+            'seller' => [__('Seller'), false, 18, ['', '', ''], __('Agent or sales staff who gets the commission.')],
             'pay' => [__('Payment'), false, 14, ['COD', 'COD', __('Paid')], __('COD, bank transfer or paid.')],
             'shipping' => [__('Shipping (RM)'), false, 14, [8, 8, 9], __('Left empty means your usual courier fee.')],
             'discount' => [__('Discount (RM)'), false, 14, [0, 0, 5], __('Discount for the whole order.')],
@@ -77,7 +79,7 @@ class ImportDesk
             'email' => ['email', 'emel', 'emailaddress'], 'address' => ['address', 'alamat', 'shippingaddress', 'deliveryaddress', 'alamatpenghantaran', 'address1', 'fulladdress', 'alamatpenuh'],
             'postcode' => ['postcode', 'poskod', 'zip', 'zipcode', 'postalcode'], 'city' => ['city', 'bandar', 'town', 'daerah'], 'state' => ['state', 'negeri', 'province'],
             'sku' => ['sku', 'productcode', 'kodproduk', 'itemcode', 'productsku', 'barcode', 'code', 'kod'], 'qty' => ['quantity', 'qty', 'kuantiti', 'bilangan', 'unit', 'units', 'jumlahunit'],
-            'channel' => ['channel', 'saluran', 'source', 'sumber', 'platform'], 'courier' => ['courier', 'kurier', 'shippingmethod', 'penghantaran'], 'pay' => ['payment', 'bayaran', 'paymentmethod', 'carabayaran', 'pembayaran', 'paymentstatus'],
+            'channel' => ['channel', 'saluran', 'source', 'sumber', 'platform'], 'courier' => ['courier', 'kurier', 'shippingmethod', 'penghantaran'], 'seller' => ['seller', 'penjual', 'agent', 'ejen', 'agen', 'dropship', 'dropshipper', 'salesperson', 'jurujual', 'namaejen', 'agentname'], 'pay' => ['payment', 'bayaran', 'paymentmethod', 'carabayaran', 'pembayaran', 'paymentstatus'],
             'shipping' => ['shippingrm', 'shipping', 'shippingfee', 'postage', 'postagerm', 'caj', 'cajpos', 'pos', 'kospenghantaran', 'penghantaranrm', 'deliveryfee'], 'discount' => ['discountrm', 'discount', 'diskaun', 'diskaunrm', 'potongan'],
             'note' => ['note', 'nota', 'remark', 'remarks', 'catatan', 'notes'],
         ],
@@ -297,6 +299,7 @@ class ImportDesk
                 $chan[self::key($k)] = $chan[self::key($c['name'])] = $k;
             }
         }
+        $sold = Seller::open()->get()->mapWithKeys(fn ($s) => [self::key($s->name) => $s->id])->all();
         $states = self::STATES;
         foreach (config('orderia.states') as $s) {
             $states[self::key($s)] = $s;
@@ -310,7 +313,7 @@ class ImportDesk
             };
             $d = [];
             $at = array_key_first($g);
-            foreach (['name', 'phone', 'email', 'address', 'postcode', 'city', 'state', 'channel', 'courier', 'pay', 'shipping', 'discount', 'note', 'ref'] as $f) {
+            foreach (['name', 'phone', 'email', 'address', 'postcode', 'city', 'state', 'channel', 'courier', 'seller', 'pay', 'shipping', 'discount', 'note', 'ref'] as $f) {
                 $v = array_filter(array_column($g, $f), fn ($x) => $x !== '');
                 $d[$f] = reset($v) ?: (reset($v) === '0' ? '0' : '');
             }
@@ -338,7 +341,7 @@ class ImportDesk
             if ($post !== '' && ! (preg_match('/^\d{5}$/', $post) && strlen($d['postcode']) > 3)) {
                 $say($at, 'postcode', __('must be five digits'));
             }
-            $pick = function (string $f, array $list, string $else) use ($d, $say, $at) {
+            $pick = function (string $f, array $list, string|int|null $else) use ($d, $say, $at) {
                 if ($d[$f] === '') {
                     return $else;
                 }
@@ -349,6 +352,7 @@ class ImportDesk
             };
             $state = $pick('state', $states, '');
             $courier = $pick('courier', $ways, $opts['courier']);
+            $seller = $pick('seller', $sold, $opts['seller'] ?? null);
             $channel = $pick('channel', $chan, $opts['channel']);
             $pays = [];
             foreach (self::PAID as $k => $w) {
@@ -395,7 +399,7 @@ class ImportDesk
             ksort($qty);
             $note = trim(($d['ref'] !== '' ? __('Ref').' '.$d['ref'].($d['note'] !== '' ? '. ' : '') : '').$d['note']);
             $row = ['name' => $d['name'], 'phone' => $phone, 'email' => $d['email'] ?: null, 'address' => $d['address'] ?: null, 'postcode' => $post ?: null, 'city' => $d['city'] ?: null, 'state' => $state ?: null,
-                'courier' => $courier, 'channel' => $channel, 'pay' => $pay, 'shipping' => $rm['shipping'], 'discount' => $rm['discount'], 'note' => $note ?: null, 'notify' => ! empty($opts['notify'])];
+                'courier' => $courier, 'seller_id' => $seller, 'channel' => $channel, 'pay' => $pay, 'shipping' => $rm['shipping'], 'discount' => $rm['discount'], 'note' => $note ?: null, 'notify' => ! empty($opts['notify'])];
             // Fail yang sama dimuat naik dua kali tak boleh jadi order berganda. Dua baris yang memang serupa dalam satu fail masih dua order.
             $hash = $d['ref'] !== '' ? 'r'.Str::lower($d['ref']) : 'c'.json_encode([Str::lower($d['name']), $phone, Str::lower($d['address']), $qty, $d['note']]);
             $same[$hash] = ($same[$hash] ?? 0) + 1;

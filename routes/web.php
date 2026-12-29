@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CodController;
+use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
@@ -57,6 +58,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('orders/courier', [AutomationController::class, 'quote'])->middleware('throttle:240,1')->name('orders.courier');
         Route::get('orders/export.csv', [OrderController::class, 'csv'])->middleware('throttle:10,1')->name('orders.csv');
         Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+        Route::post('orders/{order}/seller', [OrderController::class, 'seller'])->whereNumber('order')->middleware('can:admin')->name('orders.seller');
         Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
@@ -130,6 +132,27 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('cod/new', [CodController::class, 'store']);
         Route::get('cod/{payout}', [CodController::class, 'show'])->whereNumber('payout')->name('cod.show');
         Route::post('cod/{payout}/undo', [CodController::class, 'undo'])->whereNumber('payout')->name('cod.undo');
+    });
+
+    // Staf jualan hanya nampak komisen sendiri. Semakan ada dalam controller.
+    Route::middleware('can:sales')->group(function () {
+        Route::get('commission', [CommissionController::class, 'index'])->name('commission');
+        Route::get('commission/{seller}', [CommissionController::class, 'show'])->whereNumber('seller')->name('commission.show');
+        Route::get('commission/{seller}/export.csv', [CommissionController::class, 'csv'])->whereNumber('seller')->middleware('throttle:10,1')->name('commission.orders');
+        Route::get('commission/payments/{payout}', [CommissionController::class, 'payment'])->whereNumber('payout')->name('commission.payment');
+        Route::get('commission/payments/{payout}/print', [CommissionController::class, 'sheet'])->whereNumber('payout')->name('commission.print');
+    });
+    Route::middleware('can:admin')->group(function () {
+        Route::get('commission/export.csv', [CommissionController::class, 'summary'])->middleware('throttle:10,1')->name('commission.csv');
+        Route::get('commission/rates', [CommissionController::class, 'rates'])->name('commission.rates');
+        Route::put('commission/rates', [CommissionController::class, 'saveRate'])->name('commission.usual');
+        Route::post('commission/rates/products', [CommissionController::class, 'special'])->name('commission.special');
+        Route::delete('commission/rates/products/{product}', [CommissionController::class, 'plain'])->whereNumber('product')->name('commission.plain');
+        Route::post('commission/sellers', [CommissionController::class, 'store'])->name('sellers.store');
+        Route::put('commission/sellers/{seller}', [CommissionController::class, 'update'])->whereNumber('seller')->name('sellers.update');
+        Route::get('commission/{seller}/pay', [CommissionController::class, 'create'])->whereNumber('seller')->name('commission.pay');
+        Route::post('commission/{seller}/pay', [CommissionController::class, 'pay'])->whereNumber('seller');
+        Route::post('commission/payments/{payout}/undo', [CommissionController::class, 'undo'])->whereNumber('payout')->name('commission.undo');
     });
 
     Route::middleware('can:sales')->group(function () {

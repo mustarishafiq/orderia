@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Models\Seller;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /** Tapisan senarai order, dan order yang dipilih daripada senarai tu. */
@@ -40,6 +42,8 @@ class OrderPick
         }
 
         $f['warehouse'] = isset(Warehouse::choices()[$r->integer('warehouse')]) ? $r->integer('warehouse') : null;
+
+        $f['seller'] = $r->integer('seller') && Gate::check('sales') ? Seller::whereKey($r->integer('seller'))->value('id') : null;
 
         return [$tab, $hold, $f];
     }

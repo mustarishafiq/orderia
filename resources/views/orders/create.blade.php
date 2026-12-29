@@ -10,6 +10,7 @@
         <section class="kd">
             <div class="kh"><h2>{{ __('Where did the order come from?') }}</h2><a class="bt" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import from Excel') }}</span></a></div>
             <div class="sumber">@foreach ($channels as $k => $ch)<label><input type="radio" name="channel" value="{{ $k }}" @checked($pilih === $k)><x-tanda :c="$ch" /><span>{{ $ch['name'] }}</span></label>@endforeach</div>
+            <x-penjual :all="$sellers" :now="$me" class="jarak-a" />
         </section>
         <section class="kd"><div class="kh"><h2>{{ __('Customer') }}</h2><span class="kelabu" data-kenal hidden><x-ico n="ok" s="16" />{{ __('Returning customer, address filled in') }}</span></div><div class="medan2"><x-alamat :c="$c" /></div></section>
         <section class="kd">

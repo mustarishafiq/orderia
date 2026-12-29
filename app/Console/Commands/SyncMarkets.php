@@ -16,7 +16,7 @@ class SyncMarkets extends Command
 
     public function handle(Tenant $tenant): int
     {
-        foreach (MarketShop::withoutGlobalScope('team')->on()->whereNull('broken_at')->where('demo', false)->orderBy('synced_at')->get() as $s) {
+        foreach (MarketShop::withoutGlobalScope('team')->open()->whereNull('broken_at')->where('demo', false)->orderBy('synced_at')->get() as $s) {
             $tenant->id = $s->team_id;
             try {
                 $this->line("Shop $s->id: ".MarketDesk::sync($s).' orders');

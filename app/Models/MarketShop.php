@@ -52,7 +52,7 @@ class MarketShop extends Model
     }
 
     /** Masih disambung, walaupun mungkin perlu log masuk semula. */
-    public function scopeOn(Builder $q): void
+    public function scopeOpen(Builder $q): void
     {
         $q->whereNotNull('claim');
     }

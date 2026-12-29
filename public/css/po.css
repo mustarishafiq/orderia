@@ -15,3 +15,4 @@ table { width: 100%; border-collapse: collapse } th { text-align: left; backgrou
 @media (max-width: 480px) { .ambil td:first-child { max-width: 74px } .ambil th:first-child { width: 74px } .ambil th:nth-child(3), .ambil td:nth-child(3) { display: none } }
 @media print { body { background: none } .bar { display: none } main { margin: 0; padding: 0; max-width: none; min-height: 0 } }
 .hantar-ke { display: block; margin-top: 10px }
+@media (max-width: 480px) { .slip-k :is(th, td) { padding: 8px 3px; font-size: 12.5px } .slip-k th { white-space: normal !important; overflow-wrap: normal } .slip-k tbody b { white-space: nowrap } .slip-k tfoot [colspan] { white-space: normal } .slip-k .jum td { font-size: 15px } .slip-k .bar strong { white-space: nowrap } }

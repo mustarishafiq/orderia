@@ -16,6 +16,7 @@
 - **Scan to pack** with a USB or Bluetooth scanner or the phone's camera. Scan the label, then each product: a wrong or extra item is stopped with a sound, and the order is marked as packed once everything is in. Each order records who packed it and how many units were counted by hand.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Automation**, all off until you turn it on. Orders that are paid, in stock and complete move to processing without a click. Rules choose the courier by state, weight, total, payment or channel. Bank transfers that never arrive are cancelled so the stock is free again.
+- **Commission** for agents and sales staff. Every order can carry a seller, with rates per shop, seller or product. Commission is ready to pay once the parcel arrives and the money is in, returns take their share back, and each payment has a printable slip.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **Several warehouses.** Each one has its own stock, shelves, pick lists and courier pickup address. Orderia picks the warehouse for each order, and stock can be moved between them with what arrived checked in at the other end. A shop with one warehouse sees none of this.
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
@@ -93,6 +94,19 @@ Open Settings, then Automation. There are three switches, and each one works alo
 Every automatic step is written in the order's history under the name Orderia. Automation never books a courier, so it never spends money.
 
 ![Automation](docs/automation.png)
+
+## Commission
+
+Open Commission to add your agents and sales staff, then choose the seller when you make or import an order. Staff linked to a seller are chosen by default, and they see only their own commission.
+
+- **Rate.** Percent of product sales after discount, without shipping, or a fixed amount per unit. A product's special rate comes first, then the seller's own rate, then the shop's usual rate. An order keeps the rate it was made with.
+- **Waiting and ready.** Commission waits until the order is delivered, paid and has no open return.
+- **Paying.** Transfer the money from your bank, then record it with an optional bonus or deduction. A payment recorded by mistake can be undone.
+- **Returns.** If goods come back after the commission was paid, the difference is taken from the next payment.
+
+Commission is counted as a cost in the profit reports.
+
+![Commission](docs/commission.png)
 
 ## Run it locally
 

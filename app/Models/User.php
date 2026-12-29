@@ -28,6 +28,12 @@ class User extends Authenticatable implements HasLocalePreference
         return ['password' => 'hashed', 'active' => 'boolean', 'invite_expires_at' => 'datetime'];
     }
 
+    protected static function booted(): void
+    {
+        // Nama dalam komisen ikut nama staf.
+        static::updated(fn (self $u) => $u->wasChanged('name') && Seller::withoutGlobalScopes()->where('user_id', $u->id)->update(['name' => $u->name]));
+    }
+
     public function preferredLocale(): string
     {
         return $this->locale ?? config('app.locale');
