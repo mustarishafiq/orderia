@@ -15,6 +15,22 @@ function sen(string|int|float|null $rm): int
     return (int) round((float) str_replace([',', ' ', 'RM'], '', (string) $rm) * 100);
 }
 
+/** Puncak paksi graf. Sentiasa boleh dibahagi empat, supaya tak keluar 2.5 order. */
+function paksi(float $v): float
+{
+    if ($v <= 12) {
+        return $v <= 4 ? 4 : ($v <= 8 ? 8 : 12);
+    }
+    $e = 10 ** floor(log10($v));
+    foreach ([1.2, 1.6, 2, 4, 6, 8, 12] as $m) {
+        if ($v <= $m * $e) {
+            break;
+        }
+    }
+
+    return $m * $e;
+}
+
 function tarikh(CarbonInterface $d): string
 {
     $f = $d->year === today()->year || abs(today()->diffInDays($d)) < 60 ? 'j M' : 'j M Y';

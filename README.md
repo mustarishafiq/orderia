@@ -13,6 +13,7 @@
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
+- **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
 - **Staff access** for admins, sales and store, through one-time invite links.
@@ -26,6 +27,8 @@ Marketplace sync (Shopee, TikTok Shop, Lazada) and courier booking are not built
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
 
 ![COD money owed by each courier](docs/cod.png)
+
+![Sales and profit report](docs/reports.png)
 
 ![Returns waiting for their parcels](docs/returns.png)
 

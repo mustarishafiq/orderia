@@ -6,6 +6,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
 use App\Support\Photos;
@@ -65,6 +66,11 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('cod/new', [CodController::class, 'store']);
         Route::get('cod/{payout}', [CodController::class, 'show'])->whereNumber('payout')->name('cod.show');
         Route::post('cod/{payout}/undo', [CodController::class, 'undo'])->whereNumber('payout')->name('cod.undo');
+    });
+
+    Route::middleware('can:sales')->group(function () {
+        Route::get('reports', [ReportController::class, 'index'])->name('reports');
+        Route::get('reports/export.csv', [ReportController::class, 'csv'])->middleware('throttle:10,1')->name('reports.csv');
     });
 
     Route::get('products', [ProductController::class, 'index'])->name('products');

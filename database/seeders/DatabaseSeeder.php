@@ -38,11 +38,11 @@ class DatabaseSeeder extends Seeder
             $u[$k] = User::create(['team_id' => $team->id, 'name' => $n, 'role' => $role, 'email' => "$k@example.test", 'password' => 'password', 'photo' => $img("m-$k")]);
         }
         $end = now();
-        Carbon::setTestNow($end->copy()->subDays(9)->setTime(7, 30));
+        Carbon::setTestNow($end->copy()->subDays(21)->setTime(7, 30));
         $p = [];
-        foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 640, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 520, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 760, 60],
-            ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 430, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 460, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 560, 50],
-            ['Set Hadiah Kampung', '5 item', 'SH-005', 8900, 5200, 'kotak', 45, 20]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
+        foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 1500, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 1100, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 1500, 60],
+            ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 900, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 900, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 1000, 50],
+            ['Set Hadiah Kampung', '5 item', 'SH-005', 8900, 5200, 'kotak', 85, 20]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
             $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'photo' => $img($f)]);
             OrderDesk::adjust($x, $ada, false, $u['hakim'], 'Stok awal');
         }
@@ -57,7 +57,7 @@ class DatabaseSeeder extends Seeder
             }
         })();
         $hours = [8 => 3, 9 => 6, 10 => 8, 11 => 9, 12 => 7, 13 => 6, 14 => 7, 15 => 6, 16 => 7, 17 => 6, 18 => 4, 19 => 5, 20 => 8, 21 => 9, 22 => 5];
-        for ($d = 8; $d >= 0; $d--) {
+        for ($d = 20; $d >= 0; $d--) {
             $times = [];
             for ($n = 0; $n < ($d === 0 ? 62 : 38 + mt_rand(0, 14)); $n++) {
                 $t = $end->copy()->subDays($d)->setTime($pick($hours), mt_rand(0, 59), mt_rand(0, 59));
@@ -99,7 +99,7 @@ class DatabaseSeeder extends Seeder
         }
         CodDesk::owed('due')->where('courier', 'self')->get()->each(fn ($o) => OrderDesk::confirmPaid($o, $u['aisyah']));
         // Courier bayar COD berkumpulan. Ninja Van sengaja lambat.
-        foreach (['jt' => [[6, 4], [5, 1]], 'poslaju' => [[5, 2]], 'spx' => [[4, 1]]] as $co => $rounds) {
+        foreach (['jt' => [[6, 4], [5, 1]], 'poslaju' => [[5, 2]], 'spx' => [[4, 1]], 'ninja' => [[12, 9]]] as $co => $rounds) {
             foreach ($rounds as $i => [$until, $ago]) {
                 Carbon::setTestNow($end->copy()->subDays($ago)->setTime(11, 20 + $i));
                 $q = CodDesk::owed('due')->where('courier', $co)->where('created_at', '<', $end->copy()->subDays($until - 1)->startOfDay());

@@ -7,14 +7,7 @@
     $draw = function (string $k) use ($today, $h) {
         $a = array_column($today['hours'], $k); $b = array_column($today['before'], $k);
         $max = max(1, max($a), max($b)); $div = $k === 'rm' ? 100 : 1; $v = $max / $div;
-        // Puncak paksi sentiasa boleh dibahagi empat, supaya tak keluar 2.5 order.
-        $e = 10 ** max(0, floor(log10($v)));
-        $top = $v <= 4 ? 4 : ($v <= 8 ? 8 : 12);
-        foreach ($e >= 10 ? [1.2, 1.6, 2, 4, 6, 8, 12] : [] as $m) {
-            if ($v <= ($top = $m * $e)) {
-                break;
-            }
-        }
+        $top = paksi($v);
         $pt = fn ($i, $n) => round($i / 23 * 1000, 1).','.round(200 - $n / $div / $top * 200, 1);
         $line = fn ($r, $to) => implode(' ', array_map(fn ($i) => $pt($i, $r[$i]), range(0, $to)));
         return ['a' => $line($a, $h), 'b' => $line($b, 23), 'fill' => "0,200 ".$line($a, $h).' '.round($h / 23 * 1000, 1).',200', 'x' => $h / 23 * 100, 'y' => 100 - $a[$h] / $div / $top * 100,

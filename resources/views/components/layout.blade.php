@@ -26,6 +26,7 @@
     @can('sales')
     <a href="{{ route('cod') }}" @if ($at === 'cod') aria-current="page" @endif><x-ico n="duit" /><span>{{ __('COD money') }}</span>@if ($lambat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lambat) }}</em>@endif</a>
     <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>
+    <a href="{{ route('reports') }}" @if ($at === 'reports') aria-current="page" @endif><x-ico n="laporan" /><span>{{ __('Reports') }}</span></a>
     @endcan
     <p>{{ __('Goods') }}</p>
     <a href="{{ route('products') }}" @if ($at === 'products') aria-current="page" @endif><x-ico n="kotak" /><span>{{ __('Products') }}</span></a>
