@@ -101,10 +101,11 @@ if (man) {
   const items = $$('[data-produk]', man), cart = $('[data-troli]', man);
   let touched = $('.mesej.salah') !== null;
   const sum = () => {
-    let sub = 0; cart.replaceChildren();
-    items.forEach(p => { const n = Math.max(0, parseInt($('.bil input', p).value) || 0); if (!n) return; const v = n * p.dataset.harga; sub += v; const d = el('div', 'du'); d.append(el('span', '', `${n} x ${p.dataset.nama}`), el('span', '', rm(v))); cart.append(d); });
+    let sub = 0, kom = 0; cart.replaceChildren();
+    items.forEach(p => { const n = Math.max(0, parseInt($('.bil input', p).value) || 0); if (!n) return; const v = n * p.dataset.harga; sub += v; kom += p.dataset.seunit ? n * p.dataset.seunit : Math.round(v * (p.dataset.peratus || 0) / 10000); const d = el('div', 'du'); d.append(el('span', '', `${n} x ${p.dataset.nama}`), el('span', '', rm(v))); cart.append(d); });
     if (!sub && !cart.children.length) cart.append(el('p', 'kelabu', T('Choose products first.')));
-    $('[data-sub]', man).textContent = rm(sub); $('[data-total]', man).textContent = rm(sub + sen(man.shipping.value) - sen(man.discount.value));
+    $('[data-sub]', man).textContent = rm(sub); $('[data-total]', man).textContent = rm(sub + sen(man.shipping.value) - sen(man.discount?.value || '0'));
+    const pos = $('[data-pos]', man), k = $('[data-kom]', man); if (pos) pos.textContent = rm(sen(man.shipping.value)); if (k) k.textContent = rm(kom);
   };
   man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (!b) return; const i = $('input', b.parentNode); i.value = Math.min(9999, Math.max(0, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); sum(); });
   man.addEventListener('input', e => { if (e.target === man.shipping) touched = true; sum(); });
@@ -113,7 +114,8 @@ if (man) {
   man.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('input:not([type=radio])') && e.preventDefault());
   $('[data-cari-produk]', man)?.addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let n = 0; items.forEach(p => { p.hidden = !p.dataset.kata.includes(q); n += !p.hidden; }); $('[data-tiada-produk]', man).hidden = n > 0; });
   let seen = man.phone.value;
-  man.phone.addEventListener('change', async () => {
+  // Ejen luar tak dapat mencari pelanggan kedai.
+  man.dataset.cariPelanggan && man.phone.addEventListener('change', async () => {
     if (man.phone.value === seen) return; seen = man.phone.value; const known = $('[data-kenal]', man); known.hidden = true;
     try { const c = await (await fetch(`${man.dataset.cariPelanggan}?phone=${encodeURIComponent(seen)}`, { headers: { Accept: 'application/json' } })).json(); if (!c.name || seen !== man.phone.value) return; ['name', 'email', 'address', 'postcode', 'city', 'state'].forEach(k => { if (!man.elements[k].value && c[k]) man.elements[k].value = c[k]; }); known.hidden = false; } catch { /* borang masih boleh diisi sendiri */ }
   });
@@ -255,7 +257,7 @@ if (kom && kom.extra) {
   kom.addEventListener('input', show); show();
 }
 /* Staf yang dipilih dah ada nama sendiri. */
-$$('[data-penjual]').forEach(f => { const u = $('[name=user]', f), n = $('[data-nama]', f), show = () => { n.hidden = !!(u && u.value); $('input', n).required = !n.hidden; }; u && u.addEventListener('change', show); show(); });
+$$('[data-penjual]').forEach(f => { const u = $('[name=user]', f), n = $('[data-nama]', f), l = $('[data-login]', f), show = () => { n.hidden = !!(u && u.value); if (l) l.hidden = n.hidden; $('input', n).required = !n.hidden; }; u && u.addEventListener('change', show); show(); });
 
 /* ---------- cadangan beli: jumlah setiap supplier ---------- */
 $$('[data-cadang]').forEach(f => {

@@ -21,6 +21,6 @@
     {{ $sellers->links('pager') }}
     @endif
 </section>
-<x-panel id="p-baru" :title="__('Add seller')" wide><form method="post" action="{{ route('sellers.store') }}">@csrf<x-penjual-form :staff="$staff" :usual="$usual" />
+<x-panel id="p-baru" :title="__('Add seller')" wide><form method="post" action="{{ route('sellers.store') }}">@csrf<x-penjual-form :staff="$staff" :usual="$usual" login />
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
 </x-layout>

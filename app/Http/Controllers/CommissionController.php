@@ -11,6 +11,7 @@ use App\Support\Commission;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -60,15 +61,47 @@ class CommissionController extends Controller
     public function store(Request $r)
     {
         $s = Seller::create($this->fields($r));
+        if ($r->boolean('login') && ! $s->user_id) {
+            return $this->login($r, $s);
+        }
 
         return redirect()->route('commission')->with('ok', __(':n added. Choose them as the seller when you make an order.', ['n' => $s->name]));
     }
 
     public function update(Request $r, Seller $seller)
     {
-        $seller->update($this->fields($r, $seller) + ['active' => $r->boolean('active')]);
+        $u = $seller->user?->isAgent() ? $seller->user : null;
+        DB::transaction(function () use ($r, $seller, $u) {
+            $seller->update(($u ? ['user_id' => $u->id] : []) + $this->fields($r, $seller) + ['active' => $r->boolean('active')]);
+            $u && $u->update(['name' => $seller->name]);
+        });
 
         return redirect()->route('commission.show', $seller)->with('ok', __('Saved.'));
+    }
+
+    /** Beri ejen login, atau pautan baru kalau dia dah ada. */
+    public function login(Request $r, Seller $seller)
+    {
+        abort_if($seller->isStaff() || ! $seller->active, 404);
+        $u = DB::transaction(function () use ($r, $seller) {
+            $s = Seller::lockForUpdate()->with('user')->findOrFail($seller->id);
+            $u = $s->user ?? User::create(['team_id' => $r->user()->team_id, 'name' => $s->name, 'role' => 'agent', 'locale' => app()->getLocale()]);
+            $u->update(['active' => true]);
+            $s->update(['user_id' => $u->id]);
+
+            return $u;
+        });
+
+        return redirect(route('commission.show', $seller).'#login')->with('invite', ['name' => $seller->name, 'url' => $u->newInvite()]);
+    }
+
+    /** Tutup login. Order dan komisennya kekal. */
+    public function logout(Seller $seller)
+    {
+        abort_unless($seller->user?->isAgent(), 404);
+        $seller->user->forceFill(['active' => false, 'invite_hash' => null])->save();
+
+        return redirect(route('commission.show', $seller).'#login')->with('ok', __(':n can no longer log in.', ['n' => $seller->name]));
     }
 
     // ---------- kadar ----------
@@ -217,7 +250,7 @@ class CommissionController extends Controller
     /** Staf yang belum jadi penjual. */
     private function staff(?Seller $s = null)
     {
-        return User::ours()->where('active', true)->where('role', '!=', 'store')->whereNotIn('id', Seller::whereNotNull('user_id')->when($s, fn ($q) => $q->whereKeyNot($s->id))->select('user_id'))->orderBy('name')->get();
+        return User::ours()->where('active', true)->whereIn('role', ['admin', 'sales'])->whereNotIn('id', Seller::whereNotNull('user_id')->when($s, fn ($q) => $q->whereKeyNot($s->id))->select('user_id'))->orderBy('name')->get();
     }
 
     private function rate(Request $r, bool $empty = false): array
@@ -234,7 +267,7 @@ class CommissionController extends Controller
         $r->merge(['phone' => telefon($r->input('phone')) ?: null, 'account' => preg_replace('/[\s-]/', '', (string) $r->input('account')) ?: null]);
         $d = $r->validate(['user' => ['nullable', 'integer', Rule::in($this->staff($s)->modelKeys())], 'name' => 'required_without:user|nullable|string|max:80', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'],
             'bank' => 'nullable|string|max:60', 'account' => ['nullable', 'regex:/^\d{5,20}$/']], ['name.required_without' => __('Enter the agent\'s name, or choose a staff member.'), 'account.regex' => __('An account number has 5 to 20 digits.')]);
-        $u = isset($d['user']) ? User::ours()->find($d['user']) : null;
+        $u = isset($d['user']) ? User::ours()->staff()->find($d['user']) : null;
         $name = $u?->name ?? Str::squish($d['name']);
         if (Seller::where('name', $name)->when($s, fn ($q) => $q->whereKeyNot($s->id))->exists()) {
             throw ValidationException::withMessages(['name' => __('There is already a seller with this name.')]);

@@ -56,7 +56,8 @@ class OrderDesk
             }
             $address = array_intersect_key($d, array_flip(['address', 'postcode', 'city', 'state']));
             $c = Customer::firstOrNew(['phone' => $d['phone']]);
-            $c->fill(['name' => $d['name']] + array_filter(['email' => $d['email'] ?? null]) + (array_filter($address) ? $address : []))->save();
+            // Ejen tak nampak senarai pelanggan, jadi dia juga tak boleh mengubah pelanggan yang dah ada.
+            $c->exists && $by->isAgent() || $c->fill(['name' => $d['name']] + array_filter(['email' => $d['email'] ?? null]) + (array_filter($address) ? $address : []))->save();
 
             $o = Order::create($address + [
                 'warehouse_id' => $d['warehouse_id'] ?? null,
@@ -231,6 +232,7 @@ class OrderDesk
             if ($unpaid && ($o->paid_at || $o->status !== 'new')) {
                 return false;
             }
+            self::early($o, $by, 'cancel');
             if (! $o->isOpen()) {
                 throw ValidationException::withMessages(['status' => __('This order has already left the shop, so it cannot be cancelled.')]);
             }
@@ -248,6 +250,14 @@ class OrderDesk
         $done && self::fill(OrderPart::rows()->where('orders.id', $o->id)->pluck('order_parts.product_id')->unique()->all());
 
         return $done;
+    }
+
+    /** Ejen hanya boleh ubah order sebelum kedai mula memprosesnya, dan batalkan sebelum duitnya masuk. */
+    private static function early(Order $o, ?User $by, string $do): void
+    {
+        if ($by?->isAgent() && ($o->status !== 'new' || ($do === 'cancel' && $o->paid_at))) {
+            throw ValidationException::withMessages(['status' => __('The shop has started on this order. Ask the shop to change it.')]);
+        }
     }
 
     public static function confirmPaid(Order $o, User $by): void
@@ -270,6 +280,7 @@ class OrderDesk
     {
         DB::transaction(function () use ($o, $d, $by) {
             $o = self::lock($o);
+            self::early($o, $by, 'edit');
             if (! $o->isOpen()) {
                 $d = array_intersect_key($d, ['tracking' => 1, 'note' => 1]);
             }

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
-/** Orang yang bawa jualan: staf jualan, atau ejen luar yang tiada akaun. */
+/** Orang yang bawa jualan: staf jualan, atau ejen luar. Ejen boleh ada login sendiri. */
 class Seller extends Model
 {
     use BelongsToTeam;
@@ -60,12 +60,17 @@ class Seller extends Model
 
     public function kindName(): string
     {
-        return $this->user_id ? __('Sales staff') : __('Agent');
+        return $this->isStaff() ? __('Sales staff') : __('Agent');
     }
 
     public function rateText(Team $t): string
     {
         return Commission::say($this->com_kind ? $this : Commission::usual($t));
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->user_id && ! $this->user?->isAgent();
     }
 
     /** Gambar staf, atau huruf pertama nama ejen. */

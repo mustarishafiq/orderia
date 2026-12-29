@@ -14,7 +14,7 @@ class User extends Authenticatable implements HasLocalePreference
 {
     use Notifiable;
 
-    /** Admin buat semua. Jualan urus order dan pelanggan. Stor pack dan jaga stok. */
+    /** Admin buat semua. Jualan urus order dan pelanggan. Stor pack dan jaga stok. Ejen luar (agent) bukan staf, dan akaunnya dibuat di halaman Komisen. */
     public const ROLES = ['admin', 'sales', 'store'];
 
     protected $guarded = ['id'];
@@ -60,9 +60,20 @@ class User extends Authenticatable implements HasLocalePreference
         return $this->role === 'admin';
     }
 
+    /** Ejen luar: hanya nampak order dan komisen sendiri. */
+    public function isAgent(): bool
+    {
+        return $this->role === 'agent';
+    }
+
+    public function scopeStaff(Builder $q): void
+    {
+        $q->whereIn('role', self::ROLES);
+    }
+
     public function roleName(): string
     {
-        return ['admin' => __('Admin'), 'sales' => __('Sales'), 'store' => __('Store')][$this->role];
+        return ['admin' => __('Admin'), 'sales' => __('Sales'), 'store' => __('Store'), 'agent' => __('Agent')][$this->role];
     }
 
     /** Pautan sekali guna untuk tetapkan e-mel dan kata laluan. */

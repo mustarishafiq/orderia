@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\SetLocale;
+use App\Models\User;
 use App\Support\Tenant;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -54,6 +55,10 @@ class AppServiceProvider extends ServiceProvider
             }
         });
         Gate::define('admin', fn ($user) => $user->isAdmin());
+        // Senarai yang dibenarkan, supaya peranan baru tak masuk ke halaman kedai tanpa sengaja.
+        Gate::define('staff', fn ($user) => in_array($user->role, User::ROLES, true));
+        Gate::define('agent', fn ($user) => $user->isAgent());
+        Gate::define('commission', fn ($user) => in_array($user->role, ['admin', 'sales', 'agent'], true));
         Gate::define('sales', fn ($user) => in_array($user->role, ['admin', 'sales'], true));
         Gate::define('stock', fn ($user) => in_array($user->role, ['admin', 'store'], true));
         RateLimiter::for('masuk', fn (Request $r) => [

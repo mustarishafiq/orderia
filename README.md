@@ -17,6 +17,7 @@
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Automation**, all off until you turn it on. Orders that are paid, in stock and complete move to processing without a click. Rules choose the courier by state, weight, total, payment or channel. Bank transfers that never arrive are cancelled so the stock is free again.
 - **Commission** for agents and sales staff. Every order can carry a seller, with rates per shop, seller or product. Commission is ready to pay once the parcel arrives and the money is in, returns take their share back, and each payment has a printable slip.
+- **Agent login.** Outside agents enter their own orders and follow them to the buyer's door. They see only their own orders and commission, never the shop's other orders, customers, costs or reports.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **Several warehouses.** Each one has its own stock, shelves, pick lists and courier pickup address. Orderia picks the warehouse for each order, and stock can be moved between them with what arrived checked in at the other end. A shop with one warehouse sees none of this.
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
@@ -108,6 +109,22 @@ Commission is counted as a cost in the profit reports.
 
 ![Commission](docs/commission.png)
 
+## Agent login
+
+Open an agent in Commission and choose Give login. Send them the link, and they set their own email and password. The link works once and expires in 7 days.
+
+- Agents see product prices and what they earn on each one, but not costs or exact stock.
+- Prices and shipping come from the shop. Agents cannot give a discount or mark an order as paid. The shop confirms bank transfers.
+- An agent can correct or cancel an order until the shop starts on it. After that, only the shop can change it.
+- If the buyer's phone number is already in Customers, the shop's record stays as it is and the agent is not told.
+- Turn off a login on the same page. The agent is logged out, and their orders and commission stay.
+
+![An agent's home page](docs/agent.png)
+
+| Phone: home | Phone: new order | Phone: products |
+| --- | --- | --- |
+| ![Agent's home page on a phone](docs/phone-agent.png) | ![New order on an agent's phone](docs/phone-agent-order.png) | ![Products on an agent's phone](docs/phone-agent-products.png) |
+
 ## Run it locally
 
 You need PHP 8.3 with GD, Zip and SQLite, and Composer.
@@ -121,7 +138,7 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales) or `hakim@example.test` (store) with the password `password`. All demo names, phone numbers and orders are made up. Do not seed a real server.
+Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales), `hakim@example.test` (store) or `nurain@example.test` (agent) with the password `password`. All demo names, phone numbers and orders are made up. Do not seed a real server.
 
 Run the tests with `php artisan test`.
 

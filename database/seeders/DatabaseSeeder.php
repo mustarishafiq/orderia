@@ -97,6 +97,8 @@ class DatabaseSeeder extends Seeder
         foreach ([['Nurain Salleh', '60170000001', 'Bank Contoh', '164000001234'], ['Faiz Hakimi', '60170000002', 'Bank Contoh', '7600001122'], ['Priya Nair', '60170000003', null, null], ['Kak Yah Frozen Food', '60170000004', 'Bank Contoh', '8001234567']] as [$n, $f, $b, $a]) {
             $jual[] = Seller::create(['name' => $n, 'phone' => $f, 'bank' => $b, 'account' => $a] + ($n === 'Faiz Hakimi' ? ['com_kind' => 'percent', 'com_value' => 1000] : []));
         }
+        // Nurain ada login ejen, supaya halaman ejen boleh dicuba.
+        $jual[1]->update(['user_id' => User::create(['team_id' => $team->id, 'name' => 'Nurain Salleh', 'role' => 'agent', 'email' => 'nurain@example.test', 'password' => 'password'])->id]);
         $p[7]->update(['com_kind' => 'unit', 'com_value' => 600]);
         $giliran = 0;
         for ($d = 20; $d >= 0; $d--) {

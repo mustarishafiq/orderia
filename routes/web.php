@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\BundleController;
@@ -45,211 +46,229 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('logout', [AuthController::class, 'leave'])->name('logout');
     Route::get('/', HomeController::class)->name('home');
     Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');
+    Route::get('account', [SettingController::class, 'account'])->name('account');
+    Route::put('account', [SettingController::class, 'saveAccount']);
 
-    Route::get('orders', [OrderController::class, 'index'])->name('orders');
-    Route::match(['get', 'post'], 'orders/labels', [OrderController::class, 'labels'])->name('orders.labels');
-    Route::post('orders/move', [OrderController::class, 'move'])->name('orders.move');
-    Route::get('orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
-    Route::post('orders/{order}/warehouse', [OrderController::class, 'rehome'])->whereNumber('order')->name('orders.warehouse');
-    Route::put('orders/{order}/tracking', [OrderController::class, 'tracking'])->name('orders.tracking');
-    Route::middleware('can:sales')->group(function () {
-        Route::get('orders/new', [OrderController::class, 'create'])->name('orders.create');
-        Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
-        Route::post('orders/courier', [AutomationController::class, 'quote'])->middleware('throttle:240,1')->name('orders.courier');
-        Route::get('orders/export.csv', [OrderController::class, 'csv'])->middleware('throttle:10,1')->name('orders.csv');
-        Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
-        Route::post('orders/{order}/seller', [OrderController::class, 'seller'])->whereNumber('order')->middleware('can:admin')->name('orders.seller');
-        Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
-        Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
-
-        Route::get('messages', [MessageController::class, 'index'])->name('messages');
-        Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');
-        Route::post('messages/{message}/again', [MessageController::class, 'again'])->middleware('throttle:60,1')->name('messages.again');
-
-        Route::get('customers', [CustomerController::class, 'index'])->name('customers');
-        Route::get('customers/find', [CustomerController::class, 'find'])->middleware('throttle:120,1')->name('customers.find');
-        Route::get('customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
-        Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
-    });
-
-    Route::get('orders/{order}/return', [ReturnController::class, 'create'])->whereNumber('order')->name('returns.create');
-    Route::post('orders/{order}/return', [ReturnController::class, 'store'])->whereNumber('order');
-    Route::get('returns', [ReturnController::class, 'index'])->name('returns');
-    Route::get('returns/find', [ReturnController::class, 'find'])->name('returns.find');
-    Route::get('returns/{ret}', [ReturnController::class, 'show'])->whereNumber('ret')->name('returns.show');
-    Route::post('returns/{ret}/receive', [ReturnController::class, 'receive'])->middleware('can:stock')->name('returns.receive');
-    Route::post('returns/{ret}/refund', [ReturnController::class, 'refund'])->middleware('can:sales')->name('returns.refund');
-    Route::post('returns/{ret}/cancel', [ReturnController::class, 'cancel'])->name('returns.cancel');
-
-    Route::middleware('can:stock')->group(function () {
-        Route::get('pack', [PackController::class, 'index'])->name('pack');
-        Route::get('pack/find', [PackController::class, 'find'])->name('pack.find');
-        Route::get('pack/{order}', [PackController::class, 'show'])->whereNumber('order')->name('pack.show');
-        Route::post('pack/{order}', [PackController::class, 'store'])->whereNumber('order')->name('pack.store');
-        Route::post('picks', [PickController::class, 'store'])->name('picks.store');
-        Route::get('picks/{pick}', [PickController::class, 'show'])->whereNumber('pick')->name('picks.show');
-        Route::get('picks/{pick}/print', [PickController::class, 'sheet'])->whereNumber('pick')->name('picks.print');
-        Route::post('picks/{pick}/tick', [PickController::class, 'tick'])->whereNumber('pick')->name('picks.tick');
-        Route::post('picks/{pick}/finish', [PickController::class, 'finish'])->whereNumber('pick')->name('picks.finish');
-        Route::delete('picks/{pick}', [PickController::class, 'destroy'])->whereNumber('pick')->name('picks.destroy');
-    });
-
-    Route::match(['get', 'post'], 'shipments/labels', [ShipmentController::class, 'labels'])->middleware('throttle:30,1')->name('shipments.labels');
-    Route::middleware('can:stock')->group(function () {
-        Route::post('shipments/pick', [ShipmentController::class, 'pick'])->name('shipments.pick');
-        Route::get('shipments/new', [ShipmentController::class, 'create'])->name('shipments.create');
-        Route::post('shipments', [ShipmentController::class, 'store'])->name('shipments.store');
-        Route::get('shipments/{batch}', [ShipmentController::class, 'show'])->whereNumber('batch')->name('shipments.show');
-        Route::post('shipments/{batch}/resend', [ShipmentController::class, 'resend'])->whereNumber('batch')->name('shipments.resend');
-        Route::post('shipments/{batch}/give-up', [ShipmentController::class, 'giveUp'])->whereNumber('batch')->name('shipments.giveup');
-        Route::post('shipments/refresh', [ShipmentController::class, 'refresh'])->middleware('throttle:20,1')->name('shipments.refresh');
-        Route::post('shipments/{shipment}/cancel', [ShipmentController::class, 'cancel'])->whereNumber('shipment')->name('shipments.cancel');
-    });
-
-    Route::post('market/orders/{order}/refresh', [MarketShipController::class, 'refresh'])->middleware('throttle:30,1')->name('market.refresh');
-    Route::post('market/orders/{order}/answer', [MarketShipController::class, 'answer'])->middleware('can:sales')->name('market.answer');
-    Route::middleware('can:stock')->group(function () {
-        Route::post('market/ship/pick', [MarketShipController::class, 'pick'])->name('market.pick');
-        Route::get('market/ship', [MarketShipController::class, 'create'])->name('market.ship');
-        Route::post('market/ship', [MarketShipController::class, 'store']);
-    });
-    Route::middleware('can:admin')->group(function () {
-        Route::get('market', [MarketController::class, 'index'])->name('market');
-        Route::post('market/connect', [MarketController::class, 'connect'])->name('market.connect');
-        Route::get('market/callback', [MarketController::class, 'callback'])->name('market.callback');
-        Route::get('market/listings', [MarketController::class, 'listings'])->name('market.listings');
-        Route::post('market/listings/products', [MarketController::class, 'make'])->name('market.make');
-        Route::put('market/listings/{listing}', [MarketController::class, 'link'])->name('market.link');
-        Route::post('market/{shop}/sync', [MarketController::class, 'sync'])->middleware('throttle:20,1')->name('market.sync');
-        Route::put('market/{shop}/stock', [MarketController::class, 'stock'])->name('market.stock');
-        Route::delete('market/{shop}', [MarketController::class, 'disconnect'])->name('market.off');
-    });
-
-    Route::middleware('can:sales')->group(function () {
-        Route::get('cod', [CodController::class, 'index'])->name('cod');
-        Route::post('cod/pick', [CodController::class, 'pick'])->name('cod.pick');
-        Route::get('cod/new', [CodController::class, 'create'])->name('cod.create');
-        Route::post('cod/new', [CodController::class, 'store']);
-        Route::get('cod/{payout}', [CodController::class, 'show'])->whereNumber('payout')->name('cod.show');
-        Route::post('cod/{payout}/undo', [CodController::class, 'undo'])->whereNumber('payout')->name('cod.undo');
-    });
-
-    // Staf jualan hanya nampak komisen sendiri. Semakan ada dalam controller.
-    Route::middleware('can:sales')->group(function () {
+    // Staf jualan dan ejen hanya nampak komisen sendiri. Semakan ada dalam controller.
+    Route::middleware('can:commission')->group(function () {
         Route::get('commission', [CommissionController::class, 'index'])->name('commission');
         Route::get('commission/{seller}', [CommissionController::class, 'show'])->whereNumber('seller')->name('commission.show');
         Route::get('commission/{seller}/export.csv', [CommissionController::class, 'csv'])->whereNumber('seller')->middleware('throttle:10,1')->name('commission.orders');
         Route::get('commission/payments/{payout}', [CommissionController::class, 'payment'])->whereNumber('payout')->name('commission.payment');
         Route::get('commission/payments/{payout}/print', [CommissionController::class, 'sheet'])->whereNumber('payout')->name('commission.print');
     });
-    Route::middleware('can:admin')->group(function () {
-        Route::get('commission/export.csv', [CommissionController::class, 'summary'])->middleware('throttle:10,1')->name('commission.csv');
-        Route::get('commission/rates', [CommissionController::class, 'rates'])->name('commission.rates');
-        Route::put('commission/rates', [CommissionController::class, 'saveRate'])->name('commission.usual');
-        Route::post('commission/rates/products', [CommissionController::class, 'special'])->name('commission.special');
-        Route::delete('commission/rates/products/{product}', [CommissionController::class, 'plain'])->whereNumber('product')->name('commission.plain');
-        Route::post('commission/sellers', [CommissionController::class, 'store'])->name('sellers.store');
-        Route::put('commission/sellers/{seller}', [CommissionController::class, 'update'])->whereNumber('seller')->name('sellers.update');
-        Route::get('commission/{seller}/pay', [CommissionController::class, 'create'])->whereNumber('seller')->name('commission.pay');
-        Route::post('commission/{seller}/pay', [CommissionController::class, 'pay'])->whereNumber('seller');
-        Route::post('commission/payments/{payout}/undo', [CommissionController::class, 'undo'])->whereNumber('payout')->name('commission.undo');
+
+    // Ejen luar hanya boleh sampai ke sini dan ke laluan di atas.
+    Route::middleware('can:agent')->prefix('my')->group(function () {
+        Route::get('orders', [AgentController::class, 'index'])->name('my.orders');
+        Route::get('orders/new', [AgentController::class, 'create'])->name('my.create');
+        Route::post('orders', [AgentController::class, 'store'])->middleware('throttle:60,1')->name('my.store');
+        Route::post('orders/courier', [AutomationController::class, 'quote'])->middleware('throttle:240,1')->name('my.courier');
+        Route::get('orders/{order}', [AgentController::class, 'show'])->whereNumber('order')->name('my.show');
+        Route::put('orders/{order}', [AgentController::class, 'update'])->whereNumber('order')->name('my.update');
+        Route::post('orders/{order}/cancel', [AgentController::class, 'cancel'])->whereNumber('order')->name('my.cancel');
+        Route::get('products', [AgentController::class, 'products'])->name('my.products');
     });
 
-    Route::middleware('can:sales')->group(function () {
-        Route::get('reports', [ReportController::class, 'index'])->name('reports');
-        Route::get('reports/export.csv', [ReportController::class, 'csv'])->middleware('throttle:10,1')->name('reports.csv');
-    });
+    // Halaman kedai, untuk staf sahaja.
+    Route::middleware('can:staff')->group(function () {
+        Route::get('orders', [OrderController::class, 'index'])->name('orders');
+        Route::match(['get', 'post'], 'orders/labels', [OrderController::class, 'labels'])->name('orders.labels');
+        Route::post('orders/move', [OrderController::class, 'move'])->name('orders.move');
+        Route::get('orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
+        Route::post('orders/{order}/warehouse', [OrderController::class, 'rehome'])->whereNumber('order')->name('orders.warehouse');
+        Route::put('orders/{order}/tracking', [OrderController::class, 'tracking'])->name('orders.tracking');
+        Route::middleware('can:sales')->group(function () {
+            Route::get('orders/new', [OrderController::class, 'create'])->name('orders.create');
+            Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
+            Route::post('orders/courier', [AutomationController::class, 'quote'])->middleware('throttle:240,1')->name('orders.courier');
+            Route::get('orders/export.csv', [OrderController::class, 'csv'])->middleware('throttle:10,1')->name('orders.csv');
+            Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+            Route::post('orders/{order}/seller', [OrderController::class, 'seller'])->whereNumber('order')->middleware('can:admin')->name('orders.seller');
+            Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
+            Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
-    Route::middleware('can:stock')->group(function () {
-        Route::get('warehouses', [WarehouseController::class, 'index'])->name('warehouses');
-        Route::get('transfers/new', [TransferController::class, 'create'])->name('transfers.create');
-        Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
-        Route::get('transfers/{transfer}', [TransferController::class, 'show'])->whereNumber('transfer')->name('transfers.show');
-        Route::post('transfers/{transfer}/receive', [TransferController::class, 'receive'])->whereNumber('transfer')->name('transfers.receive');
-        Route::post('transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->whereNumber('transfer')->name('transfers.cancel');
-    });
-    Route::middleware('can:admin')->group(function () {
-        Route::post('warehouses', [WarehouseController::class, 'store'])->name('warehouses.store');
-        Route::put('warehouses/{warehouse}', [WarehouseController::class, 'update'])->whereNumber('warehouse')->name('warehouses.update');
-        Route::post('warehouses/{warehouse}/raise', [WarehouseController::class, 'raise'])->whereNumber('warehouse')->name('warehouses.raise');
-        Route::post('warehouses/{warehouse}/toggle', [WarehouseController::class, 'toggle'])->whereNumber('warehouse')->name('warehouses.toggle');
-        Route::put('market/{shop}/warehouse', [MarketController::class, 'warehouse'])->name('market.warehouse');
-    });
+            Route::get('messages', [MessageController::class, 'index'])->name('messages');
+            Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');
+            Route::post('messages/{message}/again', [MessageController::class, 'again'])->middleware('throttle:60,1')->name('messages.again');
 
-    Route::middleware('can:stock')->group(function () {
-        Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases');
-        Route::get('purchases/{purchase}', [PurchaseController::class, 'show'])->whereNumber('purchase')->name('purchases.show');
-        Route::post('purchases/{purchase}/receive', [PurchaseController::class, 'receive'])->whereNumber('purchase')->name('purchases.receive');
-    });
-    Route::middleware('can:admin')->group(function () {
-        Route::post('purchases/pick', [PurchaseController::class, 'pick'])->name('purchases.pick');
-        Route::get('purchases/new', [PurchaseController::class, 'create'])->name('purchases.create');
-        Route::post('purchases', [PurchaseController::class, 'store'])->name('purchases.store');
-        Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->whereNumber('purchase')->name('purchases.edit');
-        Route::put('purchases/{purchase}', [PurchaseController::class, 'update'])->whereNumber('purchase')->name('purchases.update');
-        Route::get('purchases/{purchase}/print', [PurchaseController::class, 'sheet'])->whereNumber('purchase')->name('purchases.print');
-        Route::post('purchases/{purchase}/order', [PurchaseController::class, 'order'])->whereNumber('purchase')->name('purchases.order');
-        Route::post('purchases/{purchase}/close', [PurchaseController::class, 'close'])->whereNumber('purchase')->name('purchases.close');
-        Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->whereNumber('purchase')->name('purchases.cancel');
-        Route::post('purchases/{purchase}/pay', [PurchaseController::class, 'pay'])->whereNumber('purchase')->name('purchases.pay');
-        Route::delete('purchases/{purchase}/pay', [PurchaseController::class, 'unpay'])->whereNumber('purchase')->name('purchases.unpay');
-        Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers');
-        Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
-        Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
-    });
+            Route::get('customers', [CustomerController::class, 'index'])->name('customers');
+            Route::get('customers/find', [CustomerController::class, 'find'])->middleware('throttle:120,1')->name('customers.find');
+            Route::get('customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
+            Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+        });
 
-    Route::middleware('can:sales')->group(function () {
-        Route::get('import', [ImportController::class, 'index'])->name('import');
-        Route::get('import/template/{kind}', [ImportController::class, 'template'])->whereIn('kind', ['products', 'orders'])->middleware('throttle:20,1')->name('import.template');
-        Route::post('import', [ImportController::class, 'store'])->middleware('throttle:20,1')->name('import.store');
-        Route::get('import/{import}', [ImportController::class, 'show'])->whereNumber('import')->name('import.show');
-        Route::put('import/{import}', [ImportController::class, 'update'])->whereNumber('import')->name('import.update');
-        Route::post('import/{import}/run', [ImportController::class, 'run'])->whereNumber('import')->name('import.run');
-        Route::get('import/{import}/problems', [ImportController::class, 'problems'])->whereNumber('import')->name('import.problems');
-        Route::delete('import/{import}', [ImportController::class, 'destroy'])->whereNumber('import')->name('import.destroy');
-    });
+        Route::get('orders/{order}/return', [ReturnController::class, 'create'])->whereNumber('order')->name('returns.create');
+        Route::post('orders/{order}/return', [ReturnController::class, 'store'])->whereNumber('order');
+        Route::get('returns', [ReturnController::class, 'index'])->name('returns');
+        Route::get('returns/find', [ReturnController::class, 'find'])->name('returns.find');
+        Route::get('returns/{ret}', [ReturnController::class, 'show'])->whereNumber('ret')->name('returns.show');
+        Route::post('returns/{ret}/receive', [ReturnController::class, 'receive'])->middleware('can:stock')->name('returns.receive');
+        Route::post('returns/{ret}/refund', [ReturnController::class, 'refund'])->middleware('can:sales')->name('returns.refund');
+        Route::post('returns/{ret}/cancel', [ReturnController::class, 'cancel'])->name('returns.cancel');
 
-    Route::get('products', [ProductController::class, 'index'])->name('products');
-    Route::get('stock', [ProductController::class, 'stock'])->name('stock');
-    Route::get('stock/history', [ProductController::class, 'history'])->name('stock.history');
-    Route::get('stock/{product}', [ProductController::class, 'place'])->whereNumber('product')->name('stock.show');
-    Route::put('stock/{product}/shelf', [ProductController::class, 'shelf'])->whereNumber('product')->middleware('can:stock')->name('stock.shelf');
-    Route::post('stock/{product}', [ProductController::class, 'adjust'])->middleware('can:stock')->name('stock.adjust');
-    Route::middleware('can:admin')->group(function () {
-        Route::post('products', [ProductController::class, 'store'])->name('products.store');
-        Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
-        Route::get('bundles/new', [BundleController::class, 'create'])->name('bundles.create');
-        Route::post('bundles', [BundleController::class, 'store'])->name('bundles.store');
-        Route::get('bundles/{product}/edit', [BundleController::class, 'edit'])->whereNumber('product')->name('bundles.edit');
-        Route::put('bundles/{product}', [BundleController::class, 'update'])->whereNumber('product')->name('bundles.update');
-        Route::get('settings', [SettingController::class, 'index'])->name('settings');
-        Route::put('settings', [SettingController::class, 'save']);
-        Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');
-        Route::put('settings/courier', [CourierLinkController::class, 'save']);
-        Route::post('settings/courier/connect', [CourierLinkController::class, 'connect'])->name('courier.connect');
-        Route::get('settings/courier/callback', [CourierLinkController::class, 'callback'])->name('courier.callback');
-        Route::delete('settings/courier', [CourierLinkController::class, 'disconnect'])->name('courier.off');
-        Route::get('settings/automation', [AutomationController::class, 'index'])->name('automation');
-        Route::put('settings/automation/process', [AutomationController::class, 'process'])->name('automation.process');
-        Route::post('settings/automation/process', [AutomationController::class, 'catchUp'])->name('automation.catchup');
-        Route::put('settings/automation/cancel', [AutomationController::class, 'cancel'])->name('automation.cancel');
-        Route::put('settings/automation/courier', [AutomationController::class, 'usual'])->name('automation.usual');
-        Route::post('settings/automation/rules', [AutomationController::class, 'store'])->name('automation.store');
-        Route::put('settings/automation/rules/{rule}', [AutomationController::class, 'update'])->whereNumber('rule')->name('automation.update');
-        Route::post('settings/automation/rules/{rule}/raise', [AutomationController::class, 'raise'])->whereNumber('rule')->name('automation.raise');
-        Route::delete('settings/automation/rules/{rule}', [AutomationController::class, 'destroy'])->whereNumber('rule')->name('automation.destroy');
-        Route::get('settings/messages', [MessageController::class, 'settings'])->name('notices');
-        Route::put('settings/messages', [MessageController::class, 'save']);
-        Route::post('settings/messages/test', [MessageController::class, 'test'])->middleware('throttle:10,1')->name('notices.test');
-        Route::post('settings/messages/whatsapp', [MessageController::class, 'connect'])->middleware('throttle:10,1')->name('notices.connect');
-        Route::post('settings/messages/templates', [MessageController::class, 'templates'])->middleware('throttle:10,1')->name('notices.templates');
-        Route::delete('settings/messages/whatsapp', [MessageController::class, 'disconnect'])->name('notices.off');
-        Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
-        Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
-        Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');
+        Route::middleware('can:stock')->group(function () {
+            Route::get('pack', [PackController::class, 'index'])->name('pack');
+            Route::get('pack/find', [PackController::class, 'find'])->name('pack.find');
+            Route::get('pack/{order}', [PackController::class, 'show'])->whereNumber('order')->name('pack.show');
+            Route::post('pack/{order}', [PackController::class, 'store'])->whereNumber('order')->name('pack.store');
+            Route::post('picks', [PickController::class, 'store'])->name('picks.store');
+            Route::get('picks/{pick}', [PickController::class, 'show'])->whereNumber('pick')->name('picks.show');
+            Route::get('picks/{pick}/print', [PickController::class, 'sheet'])->whereNumber('pick')->name('picks.print');
+            Route::post('picks/{pick}/tick', [PickController::class, 'tick'])->whereNumber('pick')->name('picks.tick');
+            Route::post('picks/{pick}/finish', [PickController::class, 'finish'])->whereNumber('pick')->name('picks.finish');
+            Route::delete('picks/{pick}', [PickController::class, 'destroy'])->whereNumber('pick')->name('picks.destroy');
+        });
+
+        Route::match(['get', 'post'], 'shipments/labels', [ShipmentController::class, 'labels'])->middleware('throttle:30,1')->name('shipments.labels');
+        Route::middleware('can:stock')->group(function () {
+            Route::post('shipments/pick', [ShipmentController::class, 'pick'])->name('shipments.pick');
+            Route::get('shipments/new', [ShipmentController::class, 'create'])->name('shipments.create');
+            Route::post('shipments', [ShipmentController::class, 'store'])->name('shipments.store');
+            Route::get('shipments/{batch}', [ShipmentController::class, 'show'])->whereNumber('batch')->name('shipments.show');
+            Route::post('shipments/{batch}/resend', [ShipmentController::class, 'resend'])->whereNumber('batch')->name('shipments.resend');
+            Route::post('shipments/{batch}/give-up', [ShipmentController::class, 'giveUp'])->whereNumber('batch')->name('shipments.giveup');
+            Route::post('shipments/refresh', [ShipmentController::class, 'refresh'])->middleware('throttle:20,1')->name('shipments.refresh');
+            Route::post('shipments/{shipment}/cancel', [ShipmentController::class, 'cancel'])->whereNumber('shipment')->name('shipments.cancel');
+        });
+
+        Route::post('market/orders/{order}/refresh', [MarketShipController::class, 'refresh'])->middleware('throttle:30,1')->name('market.refresh');
+        Route::post('market/orders/{order}/answer', [MarketShipController::class, 'answer'])->middleware('can:sales')->name('market.answer');
+        Route::middleware('can:stock')->group(function () {
+            Route::post('market/ship/pick', [MarketShipController::class, 'pick'])->name('market.pick');
+            Route::get('market/ship', [MarketShipController::class, 'create'])->name('market.ship');
+            Route::post('market/ship', [MarketShipController::class, 'store']);
+        });
+        Route::middleware('can:admin')->group(function () {
+            Route::get('market', [MarketController::class, 'index'])->name('market');
+            Route::post('market/connect', [MarketController::class, 'connect'])->name('market.connect');
+            Route::get('market/callback', [MarketController::class, 'callback'])->name('market.callback');
+            Route::get('market/listings', [MarketController::class, 'listings'])->name('market.listings');
+            Route::post('market/listings/products', [MarketController::class, 'make'])->name('market.make');
+            Route::put('market/listings/{listing}', [MarketController::class, 'link'])->name('market.link');
+            Route::post('market/{shop}/sync', [MarketController::class, 'sync'])->middleware('throttle:20,1')->name('market.sync');
+            Route::put('market/{shop}/stock', [MarketController::class, 'stock'])->name('market.stock');
+            Route::delete('market/{shop}', [MarketController::class, 'disconnect'])->name('market.off');
+        });
+
+        Route::middleware('can:sales')->group(function () {
+            Route::get('cod', [CodController::class, 'index'])->name('cod');
+            Route::post('cod/pick', [CodController::class, 'pick'])->name('cod.pick');
+            Route::get('cod/new', [CodController::class, 'create'])->name('cod.create');
+            Route::post('cod/new', [CodController::class, 'store']);
+            Route::get('cod/{payout}', [CodController::class, 'show'])->whereNumber('payout')->name('cod.show');
+            Route::post('cod/{payout}/undo', [CodController::class, 'undo'])->whereNumber('payout')->name('cod.undo');
+        });
+
+        Route::middleware('can:admin')->group(function () {
+            Route::get('commission/export.csv', [CommissionController::class, 'summary'])->middleware('throttle:10,1')->name('commission.csv');
+            Route::get('commission/rates', [CommissionController::class, 'rates'])->name('commission.rates');
+            Route::put('commission/rates', [CommissionController::class, 'saveRate'])->name('commission.usual');
+            Route::post('commission/rates/products', [CommissionController::class, 'special'])->name('commission.special');
+            Route::delete('commission/rates/products/{product}', [CommissionController::class, 'plain'])->whereNumber('product')->name('commission.plain');
+            Route::post('commission/sellers', [CommissionController::class, 'store'])->name('sellers.store');
+            Route::put('commission/sellers/{seller}', [CommissionController::class, 'update'])->whereNumber('seller')->name('sellers.update');
+            Route::post('commission/sellers/{seller}/login', [CommissionController::class, 'login'])->whereNumber('seller')->name('sellers.login');
+            Route::delete('commission/sellers/{seller}/login', [CommissionController::class, 'logout'])->whereNumber('seller')->name('sellers.logout');
+            Route::get('commission/{seller}/pay', [CommissionController::class, 'create'])->whereNumber('seller')->name('commission.pay');
+            Route::post('commission/{seller}/pay', [CommissionController::class, 'pay'])->whereNumber('seller');
+            Route::post('commission/payments/{payout}/undo', [CommissionController::class, 'undo'])->whereNumber('payout')->name('commission.undo');
+        });
+
+        Route::middleware('can:sales')->group(function () {
+            Route::get('reports', [ReportController::class, 'index'])->name('reports');
+            Route::get('reports/export.csv', [ReportController::class, 'csv'])->middleware('throttle:10,1')->name('reports.csv');
+        });
+
+        Route::middleware('can:stock')->group(function () {
+            Route::get('warehouses', [WarehouseController::class, 'index'])->name('warehouses');
+            Route::get('transfers/new', [TransferController::class, 'create'])->name('transfers.create');
+            Route::post('transfers', [TransferController::class, 'store'])->name('transfers.store');
+            Route::get('transfers/{transfer}', [TransferController::class, 'show'])->whereNumber('transfer')->name('transfers.show');
+            Route::post('transfers/{transfer}/receive', [TransferController::class, 'receive'])->whereNumber('transfer')->name('transfers.receive');
+            Route::post('transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->whereNumber('transfer')->name('transfers.cancel');
+        });
+        Route::middleware('can:admin')->group(function () {
+            Route::post('warehouses', [WarehouseController::class, 'store'])->name('warehouses.store');
+            Route::put('warehouses/{warehouse}', [WarehouseController::class, 'update'])->whereNumber('warehouse')->name('warehouses.update');
+            Route::post('warehouses/{warehouse}/raise', [WarehouseController::class, 'raise'])->whereNumber('warehouse')->name('warehouses.raise');
+            Route::post('warehouses/{warehouse}/toggle', [WarehouseController::class, 'toggle'])->whereNumber('warehouse')->name('warehouses.toggle');
+            Route::put('market/{shop}/warehouse', [MarketController::class, 'warehouse'])->name('market.warehouse');
+        });
+
+        Route::middleware('can:stock')->group(function () {
+            Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases');
+            Route::get('purchases/{purchase}', [PurchaseController::class, 'show'])->whereNumber('purchase')->name('purchases.show');
+            Route::post('purchases/{purchase}/receive', [PurchaseController::class, 'receive'])->whereNumber('purchase')->name('purchases.receive');
+        });
+        Route::middleware('can:admin')->group(function () {
+            Route::post('purchases/pick', [PurchaseController::class, 'pick'])->name('purchases.pick');
+            Route::get('purchases/new', [PurchaseController::class, 'create'])->name('purchases.create');
+            Route::post('purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+            Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->whereNumber('purchase')->name('purchases.edit');
+            Route::put('purchases/{purchase}', [PurchaseController::class, 'update'])->whereNumber('purchase')->name('purchases.update');
+            Route::get('purchases/{purchase}/print', [PurchaseController::class, 'sheet'])->whereNumber('purchase')->name('purchases.print');
+            Route::post('purchases/{purchase}/order', [PurchaseController::class, 'order'])->whereNumber('purchase')->name('purchases.order');
+            Route::post('purchases/{purchase}/close', [PurchaseController::class, 'close'])->whereNumber('purchase')->name('purchases.close');
+            Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->whereNumber('purchase')->name('purchases.cancel');
+            Route::post('purchases/{purchase}/pay', [PurchaseController::class, 'pay'])->whereNumber('purchase')->name('purchases.pay');
+            Route::delete('purchases/{purchase}/pay', [PurchaseController::class, 'unpay'])->whereNumber('purchase')->name('purchases.unpay');
+            Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers');
+            Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+            Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+        });
+
+        Route::middleware('can:sales')->group(function () {
+            Route::get('import', [ImportController::class, 'index'])->name('import');
+            Route::get('import/template/{kind}', [ImportController::class, 'template'])->whereIn('kind', ['products', 'orders'])->middleware('throttle:20,1')->name('import.template');
+            Route::post('import', [ImportController::class, 'store'])->middleware('throttle:20,1')->name('import.store');
+            Route::get('import/{import}', [ImportController::class, 'show'])->whereNumber('import')->name('import.show');
+            Route::put('import/{import}', [ImportController::class, 'update'])->whereNumber('import')->name('import.update');
+            Route::post('import/{import}/run', [ImportController::class, 'run'])->whereNumber('import')->name('import.run');
+            Route::get('import/{import}/problems', [ImportController::class, 'problems'])->whereNumber('import')->name('import.problems');
+            Route::delete('import/{import}', [ImportController::class, 'destroy'])->whereNumber('import')->name('import.destroy');
+        });
+
+        Route::get('products', [ProductController::class, 'index'])->name('products');
+        Route::get('stock', [ProductController::class, 'stock'])->name('stock');
+        Route::get('stock/history', [ProductController::class, 'history'])->name('stock.history');
+        Route::get('stock/{product}', [ProductController::class, 'place'])->whereNumber('product')->name('stock.show');
+        Route::put('stock/{product}/shelf', [ProductController::class, 'shelf'])->whereNumber('product')->middleware('can:stock')->name('stock.shelf');
+        Route::post('stock/{product}', [ProductController::class, 'adjust'])->middleware('can:stock')->name('stock.adjust');
+        Route::middleware('can:admin')->group(function () {
+            Route::post('products', [ProductController::class, 'store'])->name('products.store');
+            Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+            Route::get('bundles/new', [BundleController::class, 'create'])->name('bundles.create');
+            Route::post('bundles', [BundleController::class, 'store'])->name('bundles.store');
+            Route::get('bundles/{product}/edit', [BundleController::class, 'edit'])->whereNumber('product')->name('bundles.edit');
+            Route::put('bundles/{product}', [BundleController::class, 'update'])->whereNumber('product')->name('bundles.update');
+            Route::get('settings', [SettingController::class, 'index'])->name('settings');
+            Route::put('settings', [SettingController::class, 'save']);
+            Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');
+            Route::put('settings/courier', [CourierLinkController::class, 'save']);
+            Route::post('settings/courier/connect', [CourierLinkController::class, 'connect'])->name('courier.connect');
+            Route::get('settings/courier/callback', [CourierLinkController::class, 'callback'])->name('courier.callback');
+            Route::delete('settings/courier', [CourierLinkController::class, 'disconnect'])->name('courier.off');
+            Route::get('settings/automation', [AutomationController::class, 'index'])->name('automation');
+            Route::put('settings/automation/process', [AutomationController::class, 'process'])->name('automation.process');
+            Route::post('settings/automation/process', [AutomationController::class, 'catchUp'])->name('automation.catchup');
+            Route::put('settings/automation/cancel', [AutomationController::class, 'cancel'])->name('automation.cancel');
+            Route::put('settings/automation/courier', [AutomationController::class, 'usual'])->name('automation.usual');
+            Route::post('settings/automation/rules', [AutomationController::class, 'store'])->name('automation.store');
+            Route::put('settings/automation/rules/{rule}', [AutomationController::class, 'update'])->whereNumber('rule')->name('automation.update');
+            Route::post('settings/automation/rules/{rule}/raise', [AutomationController::class, 'raise'])->whereNumber('rule')->name('automation.raise');
+            Route::delete('settings/automation/rules/{rule}', [AutomationController::class, 'destroy'])->whereNumber('rule')->name('automation.destroy');
+            Route::get('settings/messages', [MessageController::class, 'settings'])->name('notices');
+            Route::put('settings/messages', [MessageController::class, 'save']);
+            Route::post('settings/messages/test', [MessageController::class, 'test'])->middleware('throttle:10,1')->name('notices.test');
+            Route::post('settings/messages/whatsapp', [MessageController::class, 'connect'])->middleware('throttle:10,1')->name('notices.connect');
+            Route::post('settings/messages/templates', [MessageController::class, 'templates'])->middleware('throttle:10,1')->name('notices.templates');
+            Route::delete('settings/messages/whatsapp', [MessageController::class, 'disconnect'])->name('notices.off');
+            Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
+            Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
+            Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');
+        });
     });
-    Route::get('account', [SettingController::class, 'account'])->name('account');
-    Route::put('account', [SettingController::class, 'saveAccount']);
 });
 
 // Supaya halaman 404 pun ikut bahasa pilihan.

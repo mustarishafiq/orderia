@@ -23,7 +23,7 @@ class SettingController extends Controller
         $p = AutoDesk::prefs($t);
         $auto = array_values(array_filter([$p['process']['on'] ? __('Process orders') : null, AutoDesk::rules($t)->isNotEmpty() ? __('Choose couriers') : null, $p['cancel']['on'] ? __('Cancel unpaid orders') : null]));
 
-        return view('settings', ['auto' => $auto, 'team' => $r->user()->team, 'staff' => User::ours()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
+        return view('settings', ['auto' => $auto, 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
     }
 
     public function save(Request $r)
@@ -54,6 +54,8 @@ class SettingController extends Controller
 
     public function saveStaff(Request $r, User $user)
     {
+        // Login ejen diurus di halaman Komisen.
+        abort_if($user->isAgent(), 404);
         $d = $r->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(User::ROLES)]]) + ['active' => $r->boolean('active')];
         if ($user->is($r->user()) && (! $d['active'] || $d['role'] !== 'admin')) {
             throw ValidationException::withMessages(['role' => __('You cannot remove your own admin access. Ask another admin.')]);
@@ -65,7 +67,7 @@ class SettingController extends Controller
 
     public function invite(User $user)
     {
-        abort_unless($user->active, 404);
+        abort_if(! $user->active || $user->isAgent(), 404);
 
         return redirect(route('settings').'#staff')->with('invite', ['name' => $user->name, 'url' => $user->newInvite()]);
     }
@@ -79,6 +81,8 @@ class SettingController extends Controller
     {
         $d = $r->validate(['name' => 'required|string|max:80', 'photo' => Photos::RULES, 'password' => 'nullable|string|min:8|max:200', 'current' => 'required_with:password|nullable|string']);
         $me = $r->user();
+        // Nama ejen ditetapkan oleh kedai, sebab bayaran dan import guna nama tu.
+        $d['name'] = $me->isAgent() ? $me->name : $d['name'];
         if (($d['password'] ?? null) && ! Hash::check((string) $d['current'], (string) $me->password)) {
             throw ValidationException::withMessages(['current' => __('The current password is wrong.')]);
         }

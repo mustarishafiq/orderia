@@ -616,3 +616,18 @@ i.ka { background: #bfe9e0; color: #07584f } i.kc { background: #d6cdf7; color: 
 @media (max-width: 350px) { .km-m dd { font-size: 14.5px; letter-spacing: -.03em } .km-j b { font-size: 14.5px !important } .profil .tindak:not(.km-t) { grid-template-columns: minmax(0, 1fr) } }
 .profil .tindak:not(:has(*)) { display: none }
 @media (max-width: 480px) { .km-k { gap: 2px 12px } .km-k > :first-child { grid-row: 1 / 3 } .km-k > b { grid-column: 2; grid-row: 2; color: var(--l) } .km-k > :last-child { grid-column: 4; grid-row: 1 / 3 } }
+
+/* halaman ejen */
+.odj { display: grid; grid-template-columns: 48px minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(0, 190px) minmax(96px, auto); gap: 14px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--g2) } .odj > * { min-width: 0 } .odj:not(.th):hover { background: var(--s) } .odj:hover strong:first-child { color: var(--l) }
+.odj.th { padding-block: 9px; font-size: 14px; font-weight: 600; color: var(--k); background: var(--s) } .odj.th > :last-child, .odj-r { text-align: right; white-space: nowrap } .odj strong, .odj small, .odj-b > span { display: block } .odj small { color: var(--k) } .odj-b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.odj-k .odj { grid-template-columns: 48px minmax(0, 1fr) auto minmax(90px, auto) } .odj-k .odj-b { display: none }
+.brg { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 22px 16px; padding: 4px 18px 20px } .brg article { display: grid; align-content: start; gap: 2px; min-width: 0 } .brg small { color: var(--k) } .brg > .kosong { grid-column: 1 / -1 }
+.brg-g { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--s); margin-bottom: 7px } .brg-g > img { width: 100%; height: 100%; object-fit: cover } .brg-g > span { display: grid; place-items: center; height: 100%; font-size: 34px; font-weight: 700 } .brg-g .st { position: absolute; left: 8px; bottom: 8px }
+.brg-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 3px } .brg-h b { font-size: 17px } .brg-h span { color: var(--l); font-weight: 600; font-size: 14px }
+.kom-e { padding: 11px 13px; border-radius: 12px; background: #efecfc; color: var(--ungu-t); margin: 12px 0 18px } .kom-e span { display: flex; gap: 8px; align-items: center }
+.jemput > .bt { justify-self: start; margin-top: 4px } .atas .tj-l { margin: 0 4px 0 6px; padding: 4px; border-radius: 10px; background: #fff } .kh + .km-j { padding-top: 16px !important }
+@media (max-width: 700px) { .odj, .odj-k .odj { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px 14px } .odj.th, .odj-b { display: none } .odj .pic { grid-row: 1 / 3 } .odj-n { grid-column: 2; grid-row: 1 } .odj-r { grid-column: 3; grid-row: 1; align-self: start } .odj-s { grid-column: 2 / -1; grid-row: 2; justify-self: start } .brg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding-inline: 14px } }
+input[readonly]:not(.jemput input) { background: #eef3f2; color: var(--k) }
+@media (max-width: 560px) { .tindak.lg-b { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important } .lg-b > * { grid-column: auto !important; width: auto; min-width: 0 } .lg-b .bt { width: 100%; padding-inline: 8px } }
+.tel { white-space: nowrap }
+@media (max-width: 350px) { .dok > * { font-size: 12px; letter-spacing: -.01em } .lg-b .bt { gap: 5px; padding-inline: 4px } }
