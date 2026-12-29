@@ -28,6 +28,7 @@ class OrderEvent extends Model
             'shipped' => __('Handed to the courier'), 'done' => __('Delivered'), 'cancelled' => __('Order cancelled'),
             'paid' => __('Payment confirmed'), 'edited' => __('Details changed'), 'stocked' => __('Stock is enough now'),
             'returning' => __('Return started'), 'received' => __('Returned parcel checked in'), 'refunded' => __('Money refunded'), 'norefund' => __('Closed without a refund'), 'unreturned' => __('Return cancelled'),
+            'codpaid' => __('COD money received'), 'codundone' => __('COD payment undone'),
         ][$this->kind] ?? $this->kind;
     }
 }

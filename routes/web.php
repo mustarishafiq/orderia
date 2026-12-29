@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CodController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
@@ -56,6 +57,15 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('returns/{ret}/receive', [ReturnController::class, 'receive'])->middleware('can:stock')->name('returns.receive');
     Route::post('returns/{ret}/refund', [ReturnController::class, 'refund'])->middleware('can:sales')->name('returns.refund');
     Route::post('returns/{ret}/cancel', [ReturnController::class, 'cancel'])->name('returns.cancel');
+
+    Route::middleware('can:sales')->group(function () {
+        Route::get('cod', [CodController::class, 'index'])->name('cod');
+        Route::post('cod/pick', [CodController::class, 'pick'])->name('cod.pick');
+        Route::get('cod/new', [CodController::class, 'create'])->name('cod.create');
+        Route::post('cod/new', [CodController::class, 'store']);
+        Route::get('cod/{payout}', [CodController::class, 'show'])->whereNumber('payout')->name('cod.show');
+        Route::post('cod/{payout}/undo', [CodController::class, 'undo'])->whereNumber('payout')->name('cod.undo');
+    });
 
     Route::get('products', [ProductController::class, 'index'])->name('products');
     Route::get('stock', [ProductController::class, 'stock'])->name('stock');

@@ -1,9 +1,7 @@
 @php($tabs = ['waiting' => __('Waiting for parcel'), 'refund' => __('To refund'), 'done' => __('Finished'), 'cancelled' => __('Cancelled'), 'all' => __('All')])
 <x-layout :title="__('Returns')" at="returns">
-<nav class="pil" aria-label="{{ __('Return status') }}">
-    @foreach ($tabs as $k => $t)<a href="{{ route('returns', ['tab' => $k]) }}" @if ($tab === $k) aria-current="page" @endif>{{ $t }} <em>{{ number_format($n[$k]) }}</em></a>@endforeach
-</nav>
 <section class="kd senarai">
+    <nav class="tabs" aria-label="{{ __('Return status') }}">@foreach ($tabs as $k => $t)<a href="{{ route('returns', ['tab' => $k]) }}" @if ($tab === $k) aria-current="page" @endif>{{ $t }}<em>{{ number_format($n[$k]) }}</em></a>@endforeach</nav>
     <form class="cari-baris" role="search"><input type="hidden" name="tab" value="{{ $tab }}">
         <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search returns') }}</span><input type="search" name="search" value="{{ $search }}" placeholder="{{ __('Order number, name, phone or tracking') }}"></label>
         <button type="button" class="bt h" data-buka="p-pulang"><x-ico n="pulang" /><span>{{ __('New return') }}</span></button></form>

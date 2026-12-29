@@ -92,6 +92,15 @@
             @endforelse
         </div>
     </section>
+    <div class="gl">
+    @can('sales')
+    <section class="kd kod">
+        <div class="kh"><h2>{{ __('COD money') }}</h2><a class="ln" href="{{ route('cod') }}">{{ __('View') }}<x-ico n="kanan" s="16" /></a></div>
+        <strong class="besar-n">{{ rm($cod->sum('rm')) }}</strong>
+        <p class="kelabu">{{ __('Couriers still owe this for :n delivered orders.', ['n' => number_format($cod->sum('n'))]) }}</p>
+        @if ($late = $cod->sum('late'))<a class="st s-out" href="{{ route('cod') }}">{{ __(':n orders late by more than :d days', ['n' => number_format($late), 'd' => config('orderia.cod_days')]) }}</a>@endif
+    </section>
+    @endcan
     <section class="kd">
         <div class="kh"><h2>{{ __('Stock to top up') }}</h2><a class="ln" href="{{ route('stock') }}">{{ __('View stock') }}<x-ico n="kanan" s="16" /></a></div>
         <div class="baris">
@@ -102,5 +111,6 @@
             @endforelse
         </div>
     </section>
+    </div>
 </div>
 </x-layout>

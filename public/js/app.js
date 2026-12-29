@@ -50,7 +50,8 @@ document.addEventListener('submit', e => {
   f.dataset.sent = 1;
 });
 addEventListener('pageshow', e => e.persisted && $$('form[data-sent]').forEach(f => delete f.dataset.sent));
-$('.pil [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+$$('.tabs [aria-current], .cip [aria-current], .hutang [aria-current]').forEach(t => { const b = t.parentNode; b.scrollLeft = t.offsetLeft - (b.clientWidth - t.offsetWidth) / 2; });
+document.addEventListener('change', e => e.target.matches('[data-hantar]') && e.target.form.requestSubmit());
 
 /* ---------- gambar: kecilkan dalam telefon dulu supaya muat naik laju ---------- */
 document.addEventListener('change', async e => {
@@ -77,6 +78,7 @@ if (bulk && $('.pukal', bulk)) {
     $('.pukal', bulk).classList.toggle('ada', n > 0);
     $('[data-tiada]', bulk).hidden = n > 0; const t = $('[data-ada]', bulk); t.hidden = !n;
     t.textContent = w ? T('All :n orders chosen', { n: total.toLocaleString('en') }) : n === 1 ? T('1 order ticked') : T(':n orders ticked', { n });
+    const jum = $('[data-jum]', bulk); if (jum) { jum.hidden = !n || w; jum.textContent = rm(rows.reduce((t, r) => t + (r.checked ? +r.dataset.rm : 0), 0)); }
     if (take) take.hidden = n < rows.length || w;
     $$('[data-perlu]', bulk).forEach(b => b.disabled = !n);
   };
@@ -135,5 +137,12 @@ if (chk) {
     const miss = max - n(g) - n(d), t = $('[data-kurang-n]', r); t.hidden = miss <= 0; t.textContent = t.dataset.kurangN.replace(':n', miss);
   };
   $$('.semak', chk).forEach(r => { r.addEventListener('input', e => line(r, e.target)); line(r); });
+}
+
+/* ---------- bayaran COD ---------- */
+const cod = $('[data-cod]');
+if (cod) {
+  const want = +cod.dataset.cod, out = $('[data-beza]', cod), show = () => { const v = sen(cod.received.value), d = want - v; $('strong', out).textContent = rm(d); $('small', out).textContent = want && v && d > 0 ? (d / want * 100).toFixed(1) + '%' : ''; out.classList.toggle('lebih', d < 0); };
+  cod.addEventListener('input', show); show();
 }
 })();

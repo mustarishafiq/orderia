@@ -3,6 +3,7 @@
     $me = auth()->user();
     $bil = \App\Support\Dashboard::counts();
     $pulang = \App\Support\Dashboard::returns()['todo'];
+    $lambat = Gate::check('sales') ? \App\Support\CodDesk::late()->count() : 0;
     $tab ??= request('tab', 'new');
     $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
 @endphp
@@ -23,7 +24,7 @@
     </div>
     <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
-    <a href="{{ route('orders.create') }}" @if ($at === 'create') aria-current="page" @endif><x-ico n="tambah" /><span>{{ __('Manual order') }}</span></a>
+    <a href="{{ route('cod') }}" @if ($at === 'cod') aria-current="page" @endif><x-ico n="duit" /><span>{{ __('COD money') }}</span>@if ($lambat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lambat) }}</em>@endif</a>
     <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>
     @endcan
     <p>{{ __('Goods') }}</p>
@@ -39,7 +40,7 @@
     <header class="atas">
         @if ($back)<a class="bulat" href="{{ $back }}" aria-label="{{ __('Back') }}"><x-ico n="kiri" /></a>@else<button class="bulat ham" data-menu aria-label="{{ __('Menu') }}" aria-controls="menu" aria-expanded="false"><x-ico n="menu" /></button>@endif
         <h1>{{ $title }}</h1>
-        {{ $actions ?? '' }}
+        @if ($at !== 'create' && Gate::check('sales'))<a class="bt h baru" href="{{ route('orders.create') }}"><x-ico n="tambah" />{{ __('Manual order') }}</a>@endif
         <a class="saya" href="{{ route('account') }}" aria-label="{{ __('My account') }}" @if ($at === 'account') aria-current="page" @endif><x-muka :u="$me" /><span><strong>{{ $me->name }}</strong><small>{{ $me->team->name }}</small></span></a>
     </header>
     <main id="isi"><x-mesej />{{ $slot }}</main>

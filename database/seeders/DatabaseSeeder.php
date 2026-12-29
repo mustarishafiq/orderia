@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\CodDesk;
 use App\Support\OrderDesk;
 use App\Support\ReturnDesk;
 use App\Support\Tenant;
@@ -96,7 +97,19 @@ class DatabaseSeeder extends Seeder
                 OrderDesk::advance($ready('processing')->take(13), 'processing', $by);
             }
         }
-        Order::where('status', 'done')->where('pay', 'cod')->whereNull('paid_at')->limit(120)->update(['paid_at' => $end]);
+        CodDesk::owed('due')->where('courier', 'self')->get()->each(fn ($o) => OrderDesk::confirmPaid($o, $u['aisyah']));
+        // Courier bayar COD berkumpulan. Ninja Van sengaja lambat.
+        foreach (['jt' => [[6, 4], [5, 1]], 'poslaju' => [[5, 2]], 'spx' => [[4, 1]]] as $co => $rounds) {
+            foreach ($rounds as $i => [$until, $ago]) {
+                Carbon::setTestNow($end->copy()->subDays($ago)->setTime(11, 20 + $i));
+                $q = CodDesk::owed('due')->where('courier', $co)->where('created_at', '<', $end->copy()->subDays($until - 1)->startOfDay());
+                if ($sum = (int) $q->sum('total')) {
+                    CodDesk::pay($co, $q->pluck('id')->all(), ['token' => null, 'expected' => $sum, 'received' => (int) round($sum * .98), 'received_on' => today(), 'ref' => 'DEMO-'.strtoupper($co).($i + 1)], $u['aisyah']);
+                }
+            }
+        }
+        Carbon::setTestNow($end);
+        CodDesk::owed('due')->where('courier', 'ninja')->orderBy('id')->limit(9)->update(['done_at' => $end->copy()->subDays(9)]);
         // Pulangan contoh, sengaja di hujung supaya data lain tak berubah.
         $why = ['damaged', 'wrong', 'changed', 'damaged', 'other'];
         $some = Order::with('items')->where('status', 'done')->whereNotNull('paid_at')->latest('id')->limit(50)->get()->nth(4)
@@ -105,7 +118,7 @@ class DatabaseSeeder extends Seeder
             Carbon::setTestNow($end->copy()->subHours(50 - $i * 2));
             $fail = $o->status === 'shipped';
             $qty = $fail ? $o->items->pluck('qty', 'id')->all() : [$o->items[0]->id => 1];
-            $r = ReturnDesk::open($o, ['token' => null, 'reason' => $fail ? 'undelivered' : $why[$i % 5], 'parcel' => $i % 6 !== 5], $qty, $u['aisyah']);
+            $r = ReturnDesk::open($o, ['token' => null, 'reason' => $fail ? 'undelivered' : $why[$i % 5], 'parcel' => $fail || $i % 6 !== 5], $qty, $u['aisyah']);
             if ($r->parcel && $i % 3 !== 1) {
                 Carbon::setTestNow(now()->addHours(3));
                 ReturnDesk::receive($r, $r->items->mapWithKeys(fn ($x) => [$x->id => $r->reason === 'damaged' ? ['good' => 0, 'damaged' => $x->qty] : ['good' => $x->qty, 'damaged' => 0]])->all(), $u['hakim']);

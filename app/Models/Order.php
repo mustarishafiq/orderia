@@ -46,6 +46,11 @@ class Order extends Model
         return $this->hasMany(OrderReturn::class)->orderByDesc('id');
     }
 
+    public function payout(): BelongsTo
+    {
+        return $this->belongsTo(CodPayout::class, 'cod_payout_id');
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);

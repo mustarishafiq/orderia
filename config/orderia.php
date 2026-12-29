@@ -24,5 +24,8 @@ return [
         'self' => ['name' => 'Self pickup', 'mark' => 'SP', 'color' => '#4d6366', 'fee' => 0],
     ],
 
+    // Lepas parcel sampai, berapa hari sebelum duit COD dikira lambat.
+    'cod_days' => 7,
+
     'states' => ['Johor', 'Kedah', 'Kelantan', 'Kuala Lumpur', 'Labuan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Perak', 'Perlis', 'Pulau Pinang', 'Putrajaya', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'],
 ];

@@ -32,7 +32,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns']), 'couriers' => $this->couriers($order)]);
+        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout']), 'couriers' => $this->couriers($order)]);
     }
 
     public function create(Request $r)

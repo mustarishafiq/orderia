@@ -5,32 +5,31 @@
     $to = fn (array $x) => route('orders', array_filter([...$q, ...$x]));
     $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay']]));
     $gerak = ['new' => ['main', __('Process'), __('Process orders')], 'processing' => ['kotak', __('Packed'), __('Mark as packed')], 'ready' => ['lori', __('Hand over'), __('Hand to courier')], 'shipped' => ['ok', __('Delivered'), __('Mark as delivered')]][$tab] ?? null;
-    $tabs = ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'hold' => __('Needs attention'), 'done' => __('Delivered'), 'returned' => __('Returned'), 'cancelled' => __('Cancelled'), 'all' => __('All orders')];
-    $sub = in_array($tab, ['new', 'hold']) ? ['' => [__('Ready to process'), 'new', ['tab' => 'new', 'hold' => null]], 'address' => [__('Incomplete address'), 'address', ['tab' => 'hold', 'hold' => 'address']], 'stock' => [__('Not enough stock'), 'stock', ['tab' => 'hold', 'hold' => 'stock']], 'unpaid' => [__('Payment not confirmed'), 'unpaid', ['tab' => 'hold', 'hold' => 'unpaid']]] : null;
+    $tabs = ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'hold' => __('Needs attention'), 'done' => __('Delivered'), 'returned' => __('Returned'), 'cancelled' => __('Cancelled'), 'all' => __('All')];
+    $sub = $tab === 'hold' ? ['' => [__('All'), 'hold', ['hold' => null]], 'address' => [__('Incomplete address'), 'address', ['hold' => 'address']], 'stock' => [__('Not enough stock'), 'stock', ['hold' => 'stock']], 'unpaid' => [__('Payment not confirmed'), 'unpaid', ['hold' => 'unpaid']]] : null;
 @endphp
 <x-layout :title="__('Orders')" at="orders">
-<nav class="pil" aria-label="{{ __('Order status') }}">
-    @foreach ($tabs as $k => $n)<a class="p{{ $k }}" href="{{ route('orders', ['tab' => $k]) }}" @if ($tab === $k) aria-current="page" @endif>{{ $n }} <em>{{ number_format($bil[$k]) }}</em></a>@endforeach
+<section class="kd senarai" data-senarai>
+<nav class="tabs" aria-label="{{ __('Order status') }}">
+    @foreach ($tabs as $k => $n)<a @class(['merah' => $k === 'hold' && $bil[$k]]) href="{{ route('orders', ['tab' => $k]) }}" @if ($tab === $k) aria-current="page" @endif>{{ $n }}<em>{{ number_format($bil[$k]) }}</em></a>@endforeach
 </nav>
-<section class="kd tapis">
-    <form class="cari-baris" action="{{ route('orders') }}" role="search">
-        @foreach (['tab' => $tab, 'hold' => $hold, 'channel' => $f['channel'], 'courier' => $f['courier'], 'pay' => $f['pay']] as $k => $v)@if ($v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif @endforeach
-        <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search orders') }}</span><input type="search" name="search" value="{{ $f['search'] }}" placeholder="{{ __('Order number, name, phone or product') }}"></label>
-        <button type="button" class="bt btn-tapis" data-buka-tapis aria-expanded="false" aria-controls="tapisan"><x-ico n="tapis" /><span>{{ __('Filter') }}</span>@if ($aktif)<em>{{ $aktif }}</em>@endif</button>
-        @if ($aktif || $f['search'])<a class="bt" href="{{ route('orders', array_filter(['tab' => $tab, 'hold' => $hold])) }}"><x-ico n="semula" /><span>{{ __('Reset') }}</span></a>@endif
-    </form>
+<form class="cari-baris tapis" action="{{ route('orders') }}" role="search">
+    @foreach (['tab' => $tab, 'hold' => $hold] as $k => $v)@if ($v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif @endforeach
+    <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search orders') }}</span><input type="search" name="search" value="{{ $f['search'] }}" placeholder="{{ __('Order number, name, phone or product') }}"></label>
+    <button type="button" class="bt btn-tapis" data-buka-tapis aria-expanded="false" aria-controls="tapisan"><x-ico n="tapis" /><span>{{ __('Filter') }}</span>@if ($aktif)<em>{{ $aktif }}</em>@endif</button>
     <div class="tapisan" id="tapisan">
-        @foreach ([[__('Channel'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c) => $c['manual']))], [__('Courier'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), 'pay', Order::payNames()]] as [$n, $k, $opt])
-        <div><span>{{ $n }}</span><div class="cip"><a href="{{ $to([$k => null]) }}" @if (! $f[$k]) aria-current="true" @endif>{{ __('All') }}</a>@foreach ($opt as $v => $t)<a href="{{ $to([$k => $v]) }}" @if ($f[$k] === $v) aria-current="true" @endif>{{ $t }}</a>@endforeach</div></div>
+        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c) => $c['manual']))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()]] as [$n, $any, $k, $opt])
+        <select name="{{ $k }}" aria-label="{{ $n }}" data-hantar @class(['pilih' => $f[$k]])><option value="">{{ $any }}</option>@foreach ($opt as $v => $t)<option value="{{ $v }}" @selected($f[$k] === $v)>{{ $t }}</option>@endforeach</select>
         @endforeach
+        @if ($aktif || $f['search'])<a class="bt" href="{{ route('orders', array_filter(['tab' => $tab, 'hold' => $hold])) }}"><x-ico n="semula" />{{ __('Reset') }}</a>@endif
     </div>
-</section>
-<form class="kd senarai" method="post" action="{{ route('orders.move') }}" data-pukal data-jumlah="{{ $orders->total() }}">@csrf
+</form>
+@if ($sub)
+<nav class="cip" aria-label="{{ __('Needs attention') }}">@foreach ($sub as $k => [$n, $c, $x])<a href="{{ $to($x) }}" @if ((string) $hold === (string) $k) aria-current="page" @endif>{{ $n }} <em>{{ number_format($bil[$c]) }}</em></a>@endforeach</nav>
+@endif
+<form method="post" action="{{ route('orders.move') }}" data-pukal data-jumlah="{{ $orders->total() }}">@csrf
     <input type="hidden" name="from" value="{{ $tab }}"><input type="hidden" name="all" value="">
     @foreach (['tab' => $tab, 'hold' => $hold] + $f as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
-    @if ($sub)
-    <div class="tabs">@foreach ($sub as $k => [$n, $c, $x])<a href="{{ $to($x) }}" @class(['merah' => $k && $bil[$c]]) @if ($tab === $x['tab'] && (string) $hold === $k) aria-current="page" @endif>{{ $n }}<em>{{ number_format($bil[$c]) }}</em></a>@endforeach</div>
-    @endif
     @if ($orders->isNotEmpty())
     <div class="pukal">
         <label class="tanda-semua"><input type="checkbox" data-semua aria-label="{{ __('Tick every order on this page') }}"><span class="kelabu" data-tiada>{{ __('Tick orders for bulk actions') }}</span><strong data-ada hidden></strong></label>
@@ -67,4 +66,5 @@
     @endforelse
     {{ $orders->links('pager') }}
 </form>
+</section>
 </x-layout>
