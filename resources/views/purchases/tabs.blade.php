@@ -1,0 +1,2 @@
+<div class="atas-k"><nav class="tabs" aria-label="{{ __('Purchase status') }}">@foreach ($tabs as $k => [$n, $b])<a href="{{ route('purchases', ['tab' => $k]) }}" @if ($tab === $k) aria-current="page" @endif>{{ $n }}<em>{{ number_format($b) }}</em></a>@endforeach</nav>
+    @if ($admin)<a class="bt" href="{{ route('suppliers') }}"><x-ico n="orang" /><span>{{ __('Suppliers') }}</span></a>@endif</div>

@@ -7,6 +7,8 @@ use App\Models\MarketShop;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\WhatsAppLink;
@@ -15,6 +17,7 @@ use App\Support\CodDesk;
 use App\Support\MarketDesk;
 use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
+use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
 use App\Support\Tenant;
@@ -173,6 +176,42 @@ class DatabaseSeeder extends Seeder
             OrderDesk::log($o->id, null, 'asked', 'Tersalah pilih variasi');
         }
         Carbon::setTestNow();
+        // Belian: satu dah siap, satu sampai sebahagian, satu lewat, satu draf.
+        $sup = [];
+        foreach ([['Dapur Mak Teh Enterprise', 'Mak Teh', '60190000001', 5], ['Kilang Kuih Seri Murni', 'Encik Zaki', '60190000002', 7], ['Pembungkusan Cahaya', 'Cik Lina', '60190000003', 4]] as [$n, $c, $f, $hari]) {
+            $sup[] = Supplier::create(['name' => $n, 'contact' => $c, 'phone' => $f, 'lead_days' => $hari]);
+        }
+        foreach ([0, 1, 2, 5] as $i) {
+            $p[$i]->update(['supplier_id' => $sup[0]->id]);
+        }
+        $p[6]->update(['supplier_id' => $sup[2]->id]);
+        $p[3]->update(['supplier_id' => $sup[1]->id]);
+        $p[4]->update(['supplier_id' => $sup[1]->id]);
+        // Rak dikira semula dan rupanya nak habis, supaya cadangan beli ada isi.
+        foreach ([0 => 150, 1 => 95, 2 => 120, 6 => 30] as $i => $n) {
+            OrderDesk::adjust($p[$i], $n, true, $u['hakim'], 'Kira stok');
+        }
+        $beli = function (int $s, int $ago, array $l, int $ship, bool $go = true) use ($sup, $p, $u, $end) {
+            Carbon::setTestNow($end->copy()->subDays($ago)->setTime(10, 15));
+            $x = PurchaseDesk::save(null, ['supplier_id' => $sup[$s]->id, 'shipping' => $ship], collect($l)->mapWithKeys(fn ($q, $i) => [$p[$i]->id => ['qty' => $q, 'cost' => $p[$i]->cost]])->all(), $u['nadia']);
+            $go && PurchaseDesk::order($x);
+
+            return $x->fresh();
+        };
+        $terima = function (Purchase $x, int $ago, array $n, string $do) use ($p, $u, $end) {
+            Carbon::setTestNow($end->copy()->subDays($ago)->setTime(15, 40));
+            $ada = $x->items()->pluck('id', 'product_id');
+            PurchaseDesk::receive($x, collect($n)->mapWithKeys(fn ($q, $i) => [$ada[$p[$i]->id] => ['good' => $q[0], 'damaged' => $q[1]]])->all(), $do, $do, $u['hakim']);
+        };
+        $a = $beli(2, 12, [6 => 40], 1500);
+        $terima($a, 8, [6 => [40, 0]], 'DO 20418');
+        PurchaseDesk::pay($a, $a->total, 'MBB 88210');
+        $a = $beli(1, 9, [3 => 150, 4 => 120], 4500);
+        $terima($a, 1, [3 => [100, 4], 4 => [120, 0]], 'DO 7731');
+        $beli(0, 7, [0 => 60, 5 => 200], 3500);
+        $beli(2, 0, [6 => 60], 0, false);
+        Carbon::setTestNow($end);
+
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }
 }

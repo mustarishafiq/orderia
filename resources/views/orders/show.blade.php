@@ -111,6 +111,7 @@
         </section>
     </div>
 </div>
+@if ($o->messages->contains(fn ($m) => $m->error))<x-sebab />@endif
 @can('sales')@if ($o->isOpen())
 <x-panel id="p-ubah" :title="__('Edit order')" wide><form method="post" action="{{ route('orders.update', $o) }}">@csrf @method('put')
     @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('A courier is booked. Only the packer note can change unless you cancel the booking.') }}</span></p>@endif

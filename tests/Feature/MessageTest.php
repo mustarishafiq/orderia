@@ -367,4 +367,14 @@ class MessageTest extends TestCase
         $this->order($s);
         $this->assertSame('siti@contoh.test', Customer::first()->email);
     }
+
+    public function test_page_order_dengan_beberapa_mesej_tunjuk_sebab_gagal(): void
+    {
+        $s = $this->ready();
+        $o = $this->order($s, 1, ['email' => 'siti@contoh.test']);
+        $this->assertSame(2, $o->messages()->count());
+        Message::where('channel', 'wa')->update(['status' => 'failed', 'error' => 'Nombor tak guna WhatsApp']);
+        $this->actingAs($s->sales)->get(route('orders.show', $o))->assertOk()->assertSee('Nombor tak guna WhatsApp')->assertSee('id="p-sebab"', false);
+        $this->get('/messages')->assertOk()->assertSee('Nombor tak guna WhatsApp');
+    }
 }

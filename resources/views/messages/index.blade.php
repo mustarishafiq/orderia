@@ -10,4 +10,5 @@
     @endif
     {{ $list->links('pager') }}
 </section>
+@if ($list->contains(fn ($m) => $m->error))<x-sebab />@endif
 </x-layout>

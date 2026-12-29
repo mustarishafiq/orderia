@@ -10,10 +10,12 @@ use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
+use App\Http\Controllers\SupplierController;
 use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
 
@@ -110,6 +112,28 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::middleware('can:sales')->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports');
         Route::get('reports/export.csv', [ReportController::class, 'csv'])->middleware('throttle:10,1')->name('reports.csv');
+    });
+
+    Route::middleware('can:stock')->group(function () {
+        Route::get('purchases', [PurchaseController::class, 'index'])->name('purchases');
+        Route::get('purchases/{purchase}', [PurchaseController::class, 'show'])->whereNumber('purchase')->name('purchases.show');
+        Route::post('purchases/{purchase}/receive', [PurchaseController::class, 'receive'])->whereNumber('purchase')->name('purchases.receive');
+    });
+    Route::middleware('can:admin')->group(function () {
+        Route::post('purchases/pick', [PurchaseController::class, 'pick'])->name('purchases.pick');
+        Route::get('purchases/new', [PurchaseController::class, 'create'])->name('purchases.create');
+        Route::post('purchases', [PurchaseController::class, 'store'])->name('purchases.store');
+        Route::get('purchases/{purchase}/edit', [PurchaseController::class, 'edit'])->whereNumber('purchase')->name('purchases.edit');
+        Route::put('purchases/{purchase}', [PurchaseController::class, 'update'])->whereNumber('purchase')->name('purchases.update');
+        Route::get('purchases/{purchase}/print', [PurchaseController::class, 'sheet'])->whereNumber('purchase')->name('purchases.print');
+        Route::post('purchases/{purchase}/order', [PurchaseController::class, 'order'])->whereNumber('purchase')->name('purchases.order');
+        Route::post('purchases/{purchase}/close', [PurchaseController::class, 'close'])->whereNumber('purchase')->name('purchases.close');
+        Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel'])->whereNumber('purchase')->name('purchases.cancel');
+        Route::post('purchases/{purchase}/pay', [PurchaseController::class, 'pay'])->whereNumber('purchase')->name('purchases.pay');
+        Route::delete('purchases/{purchase}/pay', [PurchaseController::class, 'unpay'])->whereNumber('purchase')->name('purchases.unpay');
+        Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers');
+        Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
     });
 
     Route::get('products', [ProductController::class, 'index'])->name('products');

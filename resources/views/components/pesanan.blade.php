@@ -2,11 +2,14 @@
 @php
     [$t, $w] = $m->stage();
     $ch = $m::CHANNELS[$m->channel];
+    // Sebab gagal ambil tempat alamat, supaya tinggi baris sama dengan yang lain. Ayat penuh ada dalam panel.
+    $siapa = $m->order ? $m->order->name.' #'.$m->order->number : __('Sample');
+    $lagi = $m->status === 'failed' && $m->order_id && Gate::check('sales') ? route('messages.again', $m) : null;
 @endphp
 <div @class(['psn', 'dalam' => $inside])>
     <i class="sl-{{ $m->channel }}"><x-ico :n="$ch['icon']" /><span class="sr">{{ $ch['name'] }}</span></i>
-    <div>@if ($inside)<strong>{{ $names[$m->kind][0] }}</strong><span class="kelabu">{{ $m->address() }}</span>@else<strong class="nm">@if ($m->order){{ $m->order->name }} <a class="ln" href="{{ route('orders.show', $m->order_id) }}">#{{ $m->order->number }}</a>@else{{ __('Sample') }}@endif</strong><span class="kelabu">{{ $names[$m->kind][0] }}</span><span class="kelabu">{{ $m->address() }}</span>@endif</div>
+    <div>@if ($inside)<strong>{{ $names[$m->kind][0] }}</strong>@else<strong class="sp">@if ($m->order)<span>{{ $m->order->name }}</span><a class="ln" href="{{ route('orders.show', $m->order_id) }}">#{{ $m->order->number }}</a>@else{{ __('Sample') }}@endif</strong><span class="kelabu">{{ $names[$m->kind][0] }}</span>@endif
+        @if ($m->error)<button type="button" @class(['sbb', 'turun' => $m->status === 'failed']) data-sebab="{{ $m->error }}" data-siapa="{{ $siapa }}" data-apa="{{ $names[$m->kind][0] }}" data-alamat="{{ $m->address() }}" data-lagi="{{ $lagi }}" aria-haspopup="dialog"><x-ico n="amaran" s="16" /><span>{{ $m->error }}</span></button>@else<span class="kelabu">{{ $m->address() }}</span>@endif</div>
     <div class="hujung"><span class="st {{ $w }}">{{ $t }}</span><small class="kelabu">{{ bila($m->created_at) }}</small></div>
-    @if ($m->error)<p @class(['kelabu', 'turun' => $m->status === 'failed'])>{{ $m->error }}</p>@endif
-    @if ($m->status === 'failed' && $m->order_id && Gate::check('sales'))<form method="post" action="{{ route('messages.again', $m) }}">@csrf<button class="bt"><x-ico n="semula" />{{ __('Send again') }}</button></form>@endif
+    <span class="psn-l">@if ($lagi)<form method="post" action="{{ $lagi }}">@csrf<button class="bt l" aria-label="{{ __('Send again to :n', ['n' => $siapa]) }}" title="{{ __('Send again') }}"><x-ico n="semula" /></button></form>@endif</span>
 </div>

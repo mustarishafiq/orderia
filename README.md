@@ -13,6 +13,7 @@
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
+- **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
@@ -28,6 +29,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
+
+![What to buy from each supplier](docs/purchases.png)
 
 ![Choosing a courier for each order](docs/courier.png)
 
@@ -49,7 +52,9 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 
 ## How stock is counted
 
-Units are reserved when an order is created and leave the shelf when the parcel is handed to the courier. If there is not enough stock, the order waits. When stock is added, waiting orders are filled from the oldest. Cancelling an order frees its units. Returned units go back on the shelf only after the parcel is checked, and an order that comes back in full no longer counts as a sale.
+Units are reserved when an order is created and leave the shelf when the parcel is handed to the courier. If there is not enough stock, the order waits. When stock is added or a supplier's goods are received, waiting orders are filled from the oldest. Cancelling an order frees its units. Returned units go back on the shelf only after the parcel is checked, and an order that comes back in full no longer counts as a sale.
+
+Goods on the way from a supplier are not counted until they are received. Damaged units stay on the way until the supplier replaces them or the purchase is closed.
 
 ## Run it locally
 

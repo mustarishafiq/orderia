@@ -3,7 +3,7 @@
     <div class="tabs">@foreach ($tabs as $k => [$n, $b])<a href="{{ route('products', array_filter(['tab' => $k === 'all' ? null : $k, 'search' => $search])) }}" @if ($tab === $k) aria-current="page" @endif>{{ $n }}<em>{{ number_format($b) }}</em></a>@endforeach</div>
     <form class="cari-baris" role="search">@if ($tab !== 'all')<input type="hidden" name="tab" value="{{ $tab }}">@endif
         <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search products') }}</span><input type="search" name="search" value="{{ $search }}" placeholder="{{ __('Product name or SKU') }}"></label>
-        @can('admin')<button type="button" class="bt h" data-buka="p-baru"><x-ico n="tambah" />{{ __('Add product') }}</button>@endcan</form>
+        @can('admin')<button type="button" class="bt h rk" data-buka="p-baru"><x-ico n="tambah" /><span>{{ __('Add product') }}</span></button>@endcan</form>
     @if ($products->isNotEmpty())
     <div class="tb tp th" aria-hidden="true"><span>{{ __('Product') }}</span><span>{{ __('Price') }}</span><span>{{ __('Cost') }}</span><span>{{ __('Can be sold') }}</span><span>{{ __('Status') }}</span><span></span></div>
     @endif

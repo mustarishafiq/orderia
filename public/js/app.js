@@ -24,6 +24,10 @@ document.addEventListener('click', async e => {
   if ((b = at('[data-tunjuk]'))) { const i = document.getElementById(b.dataset.tunjuk), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); }
   if ((b = at('[data-buka-tapis]'))) b.setAttribute('aria-expanded', b.closest('.tapis').classList.toggle('buka-t'));
   if ((b = at('[data-pilih-graf]'))) { const k = b.dataset.pilihGraf, box = b.closest('[data-graf]'); $$('[data-pilih-graf]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); $$('[data-graf-isi]', box).forEach(x => x.hidden = x.dataset.grafIsi !== k); }
+  if ((b = at('[data-sebab]'))) {
+    const p = $('#p-sebab'), d = b.dataset, f = $('form', p); $('[data-teks]', p).textContent = d.sebab; ['siapa', 'apa', 'alamat'].forEach(k => $(`[data-${k}]`, p).textContent = d[k]);
+    f.action = d.lagi; $('[data-lagi]', f).hidden = !d.lagi; open('p-sebab');
+  }
   if ((b = at('[data-laras]'))) stock(b.dataset.laras, b.dataset);
   if ((b = at('[data-salin]'))) { const t = $('span', b), old = t.textContent; try { await navigator.clipboard.writeText(b.dataset.salin); t.textContent = T('Copied'); } catch { prompt(T('Copy this link:'), b.dataset.salin); } setTimeout(() => t.textContent = old, 2000); }
 });
@@ -212,5 +216,54 @@ const cod = $('[data-cod]');
 if (cod) {
   const want = +cod.dataset.cod, out = $('[data-beza]', cod), show = () => { const v = sen(cod.received.value), d = want - v; $('strong', out).textContent = rm(d); $('small', out).textContent = want && v && d > 0 ? (d / want * 100).toFixed(1) + '%' : ''; out.classList.toggle('lebih', d < 0); };
   cod.addEventListener('input', show); show();
+}
+
+/* ---------- cadangan beli: jumlah setiap supplier ---------- */
+$$('[data-cadang]').forEach(f => {
+  const rows = $$('[data-c]', f), sum = () => {
+    let t = 0, n = 0; rows.forEach(r => { const on = $('[type=checkbox]', r).checked, q = parseInt($('.bil input', r).value) || 0; r.classList.toggle('tak', !on); if (on) { n++; t += q * r.dataset.c; } });
+    $('[data-jumlah-c]', f).textContent = rm(t); $('[data-buat]', f).disabled = !n;
+  };
+  f.addEventListener('click', e => { const b = e.target.closest('[data-langkah]'); if (!b) return; const i = $('input', b.parentNode), on = $('[type=checkbox]', b.closest('[data-c]')); i.value = Math.min(+i.max, Math.max(1, (parseInt(i.value) || 0) + +b.dataset.langkah)); on.checked = true; sum(); });
+  f.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select());
+  f.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
+});
+
+/* ---------- borang belian ---------- */
+const beli = $('[data-belian]');
+if (beli) {
+  const box = $('[data-baris-b]', beli), tpl = $('template', beli), pan = $('#p-produk'), find = $('[data-tapis-b]', pan), opts = $$('[data-id]', pan), sup = beli.elements.supplier_id;
+  const has = id => $(`[data-b="${id}"]`, box);
+  const sum = () => {
+    let t = 0, u = 0; const all = $$('[data-b]', box);
+    all.forEach(r => { const [q, c] = $$('input', r), v = (parseInt(q.value) || 0) * sen(c.value); u += parseInt(q.value) || 0; t += v; $('[data-jum-b]', r).textContent = rm(v); });
+    $('[data-unit-b]', beli).textContent = u.toLocaleString('en'); $('[data-sub-b]', beli).textContent = rm(t); $('[data-total-b]', beli).textContent = rm(t + sen(beli.elements.shipping.value));
+    $('[data-kosong-b]', beli).hidden = all.length > 0; opts.forEach(o => o.setAttribute('aria-pressed', !!has(o.dataset.id)));
+    $$('[data-simpan]', beli).forEach(b => b.disabled = !all.length);
+  };
+  const add = (id, qty, cost) => {
+    const o = opts.find(o => o.dataset.id === String(id)); if (!o || has(id)) return;
+    const r = tpl.content.firstElementChild.cloneNode(true), d = o.dataset, [q, c] = $$('input', r); r.dataset.b = id;
+    $('.pic', r).replaceWith($('.pic', o).cloneNode(true)); $('strong', r).textContent = d.nama; $('.kelabu', r).textContent = d.sku;
+    q.name = `items[${id}][qty]`; q.value = qty; q.setAttribute('aria-label', `${q.dataset.n}, ${d.nama}`); c.name = `items[${id}][cost]`; c.value = cost ?? d.kos; c.setAttribute('aria-label', `${c.dataset.n}, ${d.nama}`);
+    $('[data-buang-b]', r).setAttribute('aria-label', `${$('[data-buang-b]', r).dataset.n} ${d.nama}`); box.append(r);
+  };
+  JSON.parse(beli.dataset.belian).forEach(x => add(...x));
+  beli.addEventListener('click', e => {
+    const b = e.target.closest('[data-langkah],[data-buang-b]'); if (!b) return;
+    if ('langkah' in b.dataset) { const i = $('input', b.parentNode); i.value = Math.min(999999, Math.max(1, (parseInt(i.value) || 0) + +b.dataset.langkah)); } else b.closest('[data-b]').remove();
+    sum();
+  });
+  pan.addEventListener('click', e => { const o = e.target.closest('[data-id]'); if (!o) return; const r = has(o.dataset.id); r ? r.remove() : add(o.dataset.id, 1); sum(); });
+  find.addEventListener('input', () => { const w = find.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; opts.forEach(o => { o.hidden = !w.every(x => o.dataset.kata.includes(x)); n += !o.hidden; }); $('[data-tiada-b]', pan).hidden = n > 0; });
+  find.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault());
+  beli.addEventListener('focusin', e => e.target.matches('[data-b] input') && e.target.select());
+  beli.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('input') && e.preventDefault());
+  // Tarikh jangka sampai ikut tempoh biasa supplier, selagi belum diubah sendiri.
+  let own = !!beli.elements.expect_on.value;
+  beli.elements.expect_on.addEventListener('input', () => own = true);
+  const when = () => { const d = sup.selectedOptions[0]?.dataset.hari; if (own || d == null) return; const t = new Date(); t.setDate(t.getDate() + +d); beli.elements.expect_on.value = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  sup.addEventListener('change', when); when();
+  beli.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
 }
 })();

@@ -41,7 +41,7 @@ class ProductController extends Controller
     {
         $p = $r->integer('product') ? Product::find($r->integer('product')) : null;
 
-        return view('products.history', ['p' => $p, 'moves' => StockMove::with(['product', 'user', 'order'])->when($p, fn ($q) => $q->where('product_id', $p->id))->orderByDesc('id')->simplePaginate(40)->withQueryString()]);
+        return view('products.history', ['p' => $p, 'moves' => StockMove::with(['product', 'user', 'order', 'purchase'])->when($p, fn ($q) => $q->where('product_id', $p->id))->orderByDesc('id')->simplePaginate(40)->withQueryString()]);
     }
 
     public function store(Request $r)

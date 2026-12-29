@@ -34,8 +34,13 @@ class StockMove extends Model
         return $this->belongsTo(Order::class);
     }
 
+    public function purchase(): BelongsTo
+    {
+        return $this->belongsTo(Purchase::class);
+    }
+
     public function kindName(): string
     {
-        return ['in' => __('Stock added'), 'out' => __('Stock removed'), 'count' => __('Counted'), 'ship' => __('Shipped'), 'return' => __('Returned')][$this->kind] ?? $this->kind;
+        return ['in' => __('Stock added'), 'out' => __('Stock removed'), 'count' => __('Counted'), 'ship' => __('Shipped'), 'return' => __('Returned'), 'buy' => __('From supplier')][$this->kind] ?? $this->kind;
     }
 }

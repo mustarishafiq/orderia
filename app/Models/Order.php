@@ -50,7 +50,7 @@ class Order extends Model
     /** Mesej WhatsApp dan email kepada pembeli. */
     public function messages(): HasMany
     {
-        return $this->hasMany(Message::class)->orderByDesc('id');
+        return $this->hasMany(Message::class)->chaperone('order')->orderByDesc('id');
     }
 
     /** Kedai marketplace asal order ni. */

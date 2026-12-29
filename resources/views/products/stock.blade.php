@@ -3,7 +3,7 @@
     <div class="tabs">@foreach (array_diff_key($tabs, ['off' => 1]) as $k => [$n, $b])<a href="{{ route('stock', array_filter(['tab' => $k === 'all' ? null : $k, 'search' => $search])) }}" @if ($tab === $k) aria-current="page" @endif>{{ $n }}<em>{{ number_format($b) }}</em></a>@endforeach</div>
     <form class="cari-baris" role="search">@if ($tab !== 'all')<input type="hidden" name="tab" value="{{ $tab }}">@endif
         <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search products') }}</span><input type="search" name="search" value="{{ $search }}" placeholder="{{ __('Product name or SKU') }}"></label>
-        <a class="bt" href="{{ route('stock.history') }}"><x-ico n="jam" />{{ __('Stock history') }}</a></form>
+        <a class="bt" href="{{ route('stock.history') }}"><x-ico n="jam" />{{ __('Stock history') }}</a>@can('admin')<a class="bt l" href="{{ route('purchases') }}"><x-ico n="troli" />{{ __('What to buy') }}</a>@endcan</form>
     @if ($products->isNotEmpty())
     <div class="tb ts th" aria-hidden="true"><span>{{ __('Product') }}</span><span>{{ __('On the shelf') }}</span><span>{{ __('Reserved') }}</span><span>{{ __('Can be sold') }}</span><span>{{ __('Minimum') }}</span><span>{{ __('Status') }}</span><span></span></div>
     @endif
