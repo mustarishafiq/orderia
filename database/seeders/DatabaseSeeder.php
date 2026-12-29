@@ -141,7 +141,7 @@ class DatabaseSeeder extends Seeder
         $pick = $some->mapWithKeys(fn ($o) => [$o->id => (collect($quotes[$o->id])->firstWhere('courier', $o->courier) ?? $quotes[$o->id][0])['id']])->all();
         ShipDesk::book($pick, today()->addDay(), 10_000_000, 'demo', $u['hakim']->refresh());
         // Kedai contoh. Beberapa iklan sengaja belum ada produk.
-        foreach (['tiktok', 'shopee'] as $m) {
+        foreach (['lazada', 'tiktok', 'shopee'] as $m) {
             $s = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => $m, 'ext' => "demo-$team->id", 'claim' => "$m:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()]);
             MarketDesk::sync($s, true);
             OrderDesk::advance(Order::where('market_shop_id', $s->id)->toArrange()->orderBy('id')->limit($m === 'shopee' ? 5 : 3)->pluck('id'), 'new', $u['hakim']);

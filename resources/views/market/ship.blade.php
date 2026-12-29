@@ -9,7 +9,7 @@
     ksort($days);
     $jemput = $ok->filter(fn ($o) => $ways[$o->id]['pickup'] || $ways[$o->id]['fixed'])->count();
     $hantar = $ok->filter(fn ($o) => $ways[$o->id]['drop'] || $ways[$o->id]['fixed'])->count();
-    $ikut = $ok->filter(fn ($o) => $ways[$o->id]['fixed'])->map(fn ($o) => $o->channelInfo()['name'])->unique()->join(', ');
+    $ikut = $ok->filter(fn ($o) => $ways[$o->id]['fixed'])->map(fn ($o) => $o->channelInfo()['name'])->unique()->join(', ', ' '.__('and').' ');
     $how = old('how', $jemput ? 'pickup' : 'drop');
     $day = old('day', array_key_first($days));
 @endphp
@@ -33,7 +33,7 @@
     </div>
     @if ($days)<label class="md" data-hari @if ($how === 'drop') hidden @endif>{{ __('Pickup date') }}<select name="day">@foreach ($days as $h => $n)<option value="{{ $h }}" @selected($day === $h)>{{ tarikh(\Illuminate\Support\Carbon::parse($h)) }}{{ $n < $jemput ? ' ('.trans_choice(':n order|:n orders', $n, ['n' => $n]).')' : '' }}</option>@endforeach</select></label>@endif
     @endif
-    @if ($ikut)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __(':m follows the collection method set in its Seller Center, whatever you choose here.', ['m' => $ikut]) }}</span></p>@endif
+    @if ($ikut)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('Collection for :m is set in Seller Center, whatever you choose here.', ['m' => $ikut]) }}</span></p>@endif
 </section>
 <section class="kd jadual-kd">
     @foreach ($orders as $o)

@@ -332,7 +332,7 @@ class TikTokTest extends TestCase
         $kedai = [$kedai[2]];
         $this->get('/market/callback?code=x&state='.$go($b->admin))->assertSessionHasErrors('market');
         $this->assertSame(0, MarketShop::withoutGlobalScope('team')->where('team_id', $b->team->id)->count());
-        $this->post('/market/connect', ['market' => 'lazada'])->assertSessionHasErrors('market');
+        $this->post('/market/connect', ['market' => 'bukan'])->assertSessionHasErrors('market');
     }
 
     public function test_token_dikongsi_diperbaharui_sekali_untuk_semua_kedai(): void

@@ -13,7 +13,7 @@
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
-- **Marketplace sync with Shopee and TikTok Shop.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
+- **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
@@ -22,7 +22,7 @@
 - **English and Malay**, chosen by each user. Malay is the default.
 - Works from 320px phones to tablets and desktops.
 
-Lazada is not built yet. Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
+Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
 
 | Orders | Manual order |
 | --- | --- |
@@ -115,6 +115,26 @@ Orderia asks TikTok Shop to send news to `APP_URL/webhooks/tiktok` when a shop c
 - A listing kept in more than one TikTok Shop warehouse is not given stock from Orderia.
 
 Requests, answers and signatures follow the Partner Center documentation as of December 2026. Everything has been tested against simulated answers, not yet with a live shop.
+
+## Connect Lazada
+
+`LAZADA_DEMO=true` in `.env` turns on trial mode, the same way as Shopee.
+
+For a real shop:
+
+1. Create an app at the [Lazada Open Platform](https://open.lazada.com) and ask for access to orders, fulfillment, reverse orders, products, finance and seller information. Set its callback URL to `APP_URL/market/callback`.
+2. Put the app key and app secret in `.env` as `LAZADA_APP_KEY` and `LAZADA_APP_SECRET`, and set `LAZADA_DEMO=false`.
+3. In the app console, set the push address to `APP_URL/webhooks/lazada` and turn on the order and fulfillment messages. Lazada asks for https with an OV or EV certificate. Without push messages, `market:sync` still brings in changes every 5 minutes.
+4. Each shop's admin opens Marketplace, chooses Connect Lazada and logs in. Only shops in Malaysia are added.
+5. Match the listings and check the stock counts, as for Shopee.
+
+- A Lazada login cannot be extended for ever. Orderia shows a reminder 7 days before it ends, and the admin has to connect the shop again.
+- Lazada follows the collection method set in its Seller Center, not the one chosen in Orderia.
+- Orders sent with the seller's own fleet, or that need a transit warehouse to be chosen, are arranged in Seller Center. Items fulfilled by Lazada are left out.
+- A listing kept in more than one Lazada warehouse is not given stock from Orderia.
+- Lazada accepts different cancellation reasons for different orders. If it refuses the one chosen, cancel the order in Seller Center.
+
+Requests, answers and signatures follow the Lazada Open Platform documentation as of December 2026. Everything has been tested against simulated answers, not yet with a live shop.
 
 ## Built with
 

@@ -23,7 +23,7 @@ class MarketShop extends Model
     protected function casts(): array
     {
         return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'cipher' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean']
-            + array_fill_keys(['expires_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
+            + array_fill_keys(['expires_at', 'relogin_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
     }
 
     public function user(): BelongsTo
@@ -50,6 +50,12 @@ class MarketShop extends Model
     public function scopeOn(Builder $q): void
     {
         $q->whereNotNull('claim');
+    }
+
+    /** Log masuk hampir tamat dan tak boleh dipanjangkan sendiri. */
+    public function ending(): bool
+    {
+        return $this->works() && $this->relogin_at?->lt(now()->addDays(7));
     }
 
     public function works(): bool

@@ -189,7 +189,7 @@ class TikTok extends Client
 
     public function labels(Collection $orders): array
     {
-        $files = $url = [];
+        $url = [];
         $wait = $orders->pluck('ext_package')->filter()->unique()->mapWithKeys(fn ($id) => [$id => ['id' => $id, 'q' => ['document_type' => 'SHIPPING_LABEL', 'document_size' => 'A6']]])->all();
         for ($i = 0; $i < 4 && $wait; $i++) {
             $i && usleep(900_000);
@@ -203,24 +203,10 @@ class TikTok extends Client
                 }
             }
         }
-        foreach (array_chunk(array_filter($url, self::safe(...)), self::POOL, true) as $part) {
-            $got = $this->shop->demo ? array_map(fn ($u) => TikTokDemo::label($u), $part) : Http::pool(fn (Pool $p) => array_map(fn ($id, $u) => $p->as("p$id")->withoutRedirecting()->connectTimeout(8)->timeout(40)->get($u), array_keys($part), $part));
-            foreach (array_keys($part) as $id) {
-                $file = $this->shop->demo ? $got[$id] : self::pdf($got["p$id"] ?? null);
-                $file && $files[$id] = $file;
-            }
-        }
+        $url = array_filter($url, self::safe(...));
+        $files = $this->shop->demo ? array_map(TikTokDemo::label(...), $url) : self::download($url);
 
         return [array_values($files), $orders->reject(fn ($o) => isset($files[$o->ext_package]))->pluck('ext')->values()->all()];
-    }
-
-    /** Alamat fail datang daripada TikTok, tapi server ni tetap tak patut buka alamat dalaman. */
-    private static function safe(string $url): bool
-    {
-        $u = parse_url($url);
-        $h = strtolower($u['host'] ?? '');
-
-        return ($u['scheme'] ?? '') === 'https' && ! isset($u['user']) && ! isset($u['port']) && preg_match('/^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/', $h) && ! preg_match('/\.(local|internal|localhost|lan|home|corp)$/', $h);
     }
 
     public static function reasons(Order $o): array

@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::post('webhooks/easyparcel', EasyParcelWebhook::class)->name('webhooks.easyparcel');
             Route::post('webhooks/shopee', [MarketWebhook::class, 'shopee'])->name('webhooks.shopee');
             Route::post('webhooks/tiktok', [MarketWebhook::class, 'tiktok'])->name('webhooks.tiktok');
+            Route::post('webhooks/lazada', [MarketWebhook::class, 'lazada'])->name('webhooks.lazada');
         }),
     )
     ->withMiddleware(function (Middleware $middleware): void {

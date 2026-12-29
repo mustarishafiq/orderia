@@ -115,7 +115,7 @@ class MarketDesk
         return $n;
     }
 
-    /** Simpan atau kemas kini satu order. Bentuk $d ada dalam Shopee::order() dan TikTok::order(). */
+    /** Simpan atau kemas kini satu order. Bentuk $d ada dalam Shopee::order() , TikTok::order() dan Lazada::order(). */
     public static function take(MarketShop $s, array $d): ?Order
     {
         $sn = $d['sn'];
@@ -327,7 +327,7 @@ class MarketDesk
     private static function fees(MarketShop $s): void
     {
         $api = $s->api();
-        // TikTok Shop perlukan satu permintaan bagi setiap order, jadi jangan tanya setiap lima minit.
+        // Ada marketplace yang perlukan satu permintaan bagi setiap order, jadi jangan tanya setiap lima minit.
         if ($api::FEE_GAP && ! Cache::add("caj-$s->id", 1, $api::FEE_GAP)) {
             return;
         }
@@ -450,7 +450,7 @@ class MarketDesk
     /** Putuskan sambungan. Order dan padanan kekal. */
     public static function off(MarketShop $s): void
     {
-        $s->update(['claim' => null, 'access_token' => null, 'refresh_token' => null, 'cipher' => null, 'expires_at' => null, 'push_stock' => false, 'error' => null]);
+        $s->update(['claim' => null, 'access_token' => null, 'refresh_token' => null, 'cipher' => null, 'expires_at' => null, 'relogin_at' => null, 'push_stock' => false, 'error' => null]);
     }
 
     private static function person(MarketShop $s): ?User

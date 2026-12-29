@@ -130,7 +130,7 @@ class MarketController extends Controller
         $d = $r->validate(['id' => 'nullable|integer']);
         $made = 0;
         foreach (Listing::shown()->with('shop')->whereNull('product_id')->when($d['id'] ?? null, fn ($q, $id) => $q->whereKey($id))->orderBy('id')->limit(500)->get() as $l) {
-            $sku = Str::upper(Str::squish(Str::limit((string) $l->sku, 57, ''))) ?: ($l->shop->market === 'shopee' ? 'SP-' : 'TT-').($l->model_id ?: $l->item_id);
+            $sku = Str::upper(Str::squish(Str::limit((string) $l->sku, 57, ''))) ?: ['shopee' => 'SP-', 'tiktok' => 'TT-', 'lazada' => 'LZ-'][$l->shop->market].($l->model_id ?: $l->item_id);
             $p = Product::firstWhere('sku', $sku);
             $p ??= DB::transaction(function () use ($l, $sku, $r) {
                 $p = Product::create(['name' => Str::limit($l->name, 117), 'variant' => $l->variant ? Str::limit($l->variant, 57) : null, 'sku' => $sku, 'price' => $l->price, 'cost' => 0, 'low_at' => 0, 'grams' => min(30000, $l->grams)]);
@@ -168,7 +168,7 @@ class MarketController extends Controller
     private function keep(Request $r, string $market, string $ext, array $d): MarketShop
     {
         $s = MarketShop::firstOrNew(['market' => $market, 'ext' => $ext]);
-        $s->fill($d + ['user_id' => $r->user()->id, 'claim' => "$market:$ext", 'broken_at' => null, 'error' => null]);
+        $s->fill($d + ['relogin_at' => null, 'user_id' => $r->user()->id, 'claim' => "$market:$ext", 'broken_at' => null, 'error' => null]);
         $s->since ??= now();
         $s->save();
 

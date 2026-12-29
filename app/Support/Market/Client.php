@@ -6,9 +6,11 @@ use App\Models\MarketShop;
 use App\Models\Order;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
@@ -19,7 +21,7 @@ use Illuminate\Support\Str;
  */
 abstract class Client
 {
-    public const ALL = ['shopee' => Shopee::class, 'tiktok' => TikTok::class];
+    public const ALL = ['shopee' => Shopee::class, 'tiktok' => TikTok::class, 'lazada' => Lazada::class];
 
     /** Kunci dalam config orderia.channels dan services. */
     public const MARKET = '';
@@ -192,6 +194,29 @@ abstract class Client
     {
         $this->shop->update(['broken_at' => now()]);
         throw new MarketError(static::expired());
+    }
+
+    /** Alamat fail datang daripada marketplace, tapi server ni tetap tak patut buka alamat dalaman. */
+    protected static function safe(string $url): bool
+    {
+        $u = parse_url($url);
+        $h = strtolower($u['host'] ?? '');
+
+        return ($u['scheme'] ?? '') === 'https' && ! isset($u['user']) && ! isset($u['port']) && preg_match('/^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/', $h) && ! preg_match('/\.(local|internal|localhost|lan|home|corp)$/', $h);
+    }
+
+    /** Fail PDF daripada beberapa alamat serentak. Token kedai tak dihantar. @return array<int|string,string> yang berjaya sahaja */
+    protected static function download(array $url): array
+    {
+        $out = [];
+        foreach (array_chunk($url, self::POOL, true) as $part) {
+            $got = Http::pool(fn (Pool $p) => array_map(fn ($k, $u) => $p->as("p$k")->withoutRedirecting()->connectTimeout(8)->timeout(40)->get($u), array_keys($part), $part));
+            foreach (array_keys($part) as $k) {
+                ($file = self::pdf($got["p$k"] ?? null)) && $out[$k] = $file;
+            }
+        }
+
+        return $out;
     }
 
     protected static function pdf(mixed $r): ?string

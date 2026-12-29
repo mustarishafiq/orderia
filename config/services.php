@@ -43,6 +43,14 @@ return [
         'demo' => (bool) env('TIKTOK_DEMO', false),
     ],
 
+    // Satu aplikasi Lazada Open Platform untuk semua kedai.
+    'lazada' => [
+        'key' => env('LAZADA_APP_KEY'),
+        'secret' => env('LAZADA_APP_SECRET'),
+        // Kedai contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('LAZADA_DEMO', false),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketShop;
+use App\Support\Market\Lazada;
 use App\Support\Market\MarketError;
 use App\Support\Market\Shopee;
 use App\Support\Market\TikTok;
@@ -38,6 +39,14 @@ class MarketWebhook extends Controller
         $sn = $d['order_id'] ?? collect($d['package_list'] ?? [])->pluck('order_id_list')->flatten()->all();
 
         return $this->news('tiktok', $r->json('shop_id'), $r->json('type') === self::TIKTOK_OFF, $sn);
+    }
+
+    public function lazada(Request $r): Response
+    {
+        abort_unless(Lazada::genuine($r->getContent(), (string) $r->header('Authorization')), 401);
+
+        // Berita order dan parcel sahaja yang ada nombor order.
+        return $this->news('lazada', $r->json('seller_id'), false, (string) $r->string('data.trade_order_id'));
     }
 
     private function news(string $market, mixed $id, bool $off, mixed $sn): Response
