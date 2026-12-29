@@ -30,7 +30,7 @@ class CustomerController extends Controller
         $r->merge(['phone' => telefon($r->input('phone'))]);
         $customer->update($r->validate([
             'name' => 'required|string|max:100', 'phone' => ['required', 'regex:/^\d{8,15}$/', Rule::unique('customers')->where('team_id', $r->user()->team_id)->ignore($customer->id)],
-            'address' => 'nullable|string|max:300', 'postcode' => ['nullable', 'regex:/^\d{5}$/'], 'city' => 'nullable|string|max:60', 'state' => ['nullable', Rule::in(config('orderia.states'))], 'note' => 'nullable|string|max:500',
+            'email' => 'nullable|email:rfc|max:190', 'address' => 'nullable|string|max:300', 'postcode' => ['nullable', 'regex:/^\d{5}$/'], 'city' => 'nullable|string|max:60', 'state' => ['nullable', Rule::in(config('orderia.states'))], 'note' => 'nullable|string|max:500',
         ], ['phone.unique' => __('Another customer already uses this phone number.')]));
 
         return back()->with('ok', __('Saved.'));
@@ -42,6 +42,6 @@ class CustomerController extends Controller
         $n = telefon(is_string($r->input('phone')) ? $r->input('phone') : '');
         $c = strlen($n) >= 8 ? Customer::where('phone', $n)->first() : null;
 
-        return response()->json($c?->only(['name', 'address', 'postcode', 'city', 'state', 'note']) ?? (object) []);
+        return response()->json($c?->only(['name', 'email', 'address', 'postcode', 'city', 'state', 'note']) ?? (object) []);
     }
 }

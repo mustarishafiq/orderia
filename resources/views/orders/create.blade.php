@@ -44,6 +44,7 @@
             <label><input type="radio" name="pay" value="{{ $v }}" @checked(old('pay', 'cod') === $v)><i class="k{{ $w }}"><x-ico :n="$i" s="22" /></i><span><strong>{{ $n }}</strong><small>{{ $t }}</small></span><em><x-ico n="ok" s="14" w="3" /></em></label>
             @endforeach
         </div>
+        <x-beritahu :plan="$plan" />
         <button class="bt h besar"><x-ico n="ok" />{{ __('Save order') }}</button>
     </section>
 </form>

@@ -25,6 +25,9 @@ class OrderDesk
 {
     private const CHUNK = 200;
 
+    /** Langkah order => berita kepada pembeli. */
+    private const NEWS = ['ready' => 'pickup', 'shipped' => 'shipped', 'done' => 'delivered'];
+
     /** @param array<int,int> $qty id produk => bilangan */
     public static function create(array $d, array $qty, User $by): Order
     {
@@ -45,11 +48,12 @@ class OrderDesk
             }
             $address = array_intersect_key($d, array_flip(['address', 'postcode', 'city', 'state']));
             $c = Customer::firstOrNew(['phone' => $d['phone']]);
-            $c->fill(['name' => $d['name']] + (array_filter($address) ? $address : []))->save();
+            $c->fill(['name' => $d['name']] + array_filter(['email' => $d['email'] ?? null]) + (array_filter($address) ? $address : []))->save();
 
             $o = Order::create($address + [
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
                 'customer_id' => $c->id, 'user_id' => $by->id, 'name' => $d['name'], 'phone' => $d['phone'],
+                'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
                 'courier' => $d['courier'], 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
                 'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $d['discount'],
                 'total' => $sub + $d['shipping'] - $d['discount'], 'note' => $d['note'] ?? null,
@@ -62,6 +66,7 @@ class OrderDesk
             self::log($o->id, $by, 'created');
             self::reserve($o);
             self::check($o);
+            BuyerDesk::tell([$o->id], 'received');
 
             return $o;
         }, 3);
@@ -175,6 +180,7 @@ class OrderDesk
                 }
                 Order::whereIn('id', $ok)->update(['status' => $to, Order::STAMP[$to] => now()]);
                 OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'created_at' => now()])->all());
+                isset(self::NEWS[$to]) && BuyerDesk::tell($ok, self::NEWS[$to]);
 
                 return $ok->count();
             }, 3);
@@ -212,6 +218,7 @@ class OrderDesk
             self::release($o);
             $o->update(['status' => 'cancelled', 'hold' => null, 'stock_held' => false, 'cancelled_at' => now()]);
             self::log($o->id, $by, 'cancelled', $why);
+            BuyerDesk::tell([$o->id], 'cancelled');
         }, 3);
         // Stok yang lepas mungkin cukup untuk order lain yang sedang menunggu.
         self::fill($o->items()->whereNotNull('product_id')->pluck('product_id')->all());
@@ -227,6 +234,8 @@ class OrderDesk
             $o->update(['paid_at' => now()]);
             self::log($o->id, $by, 'paid');
             self::check($o);
+            // Duit COD masuk selepas parcel sampai, jadi pembeli tak perlu diberitahu.
+            $o->pay === 'bank' && BuyerDesk::tell([$o->id], 'paid');
         }, 3);
     }
 
@@ -253,6 +262,8 @@ class OrderDesk
             $o->save();
             self::log($o->id, $by, 'edited');
             self::check($o);
+            // Tracking yang diisi selepas parcel diserah.
+            $o->wasChanged('tracking') && BuyerDesk::tell([$o->id], 'shipped');
         }, 3);
     }
 

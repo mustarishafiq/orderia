@@ -4,12 +4,16 @@ namespace Database\Seeders;
 
 use App\Models\CourierLink;
 use App\Models\MarketShop;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\WhatsAppLink;
+use App\Support\BuyerDesk;
 use App\Support\CodDesk;
 use App\Support\MarketDesk;
+use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
 use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
@@ -17,6 +21,7 @@ use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Data contoh, sama gaya dengan mockup. Semua nama dan nombor direka. Jangan jalankan di server sebenar. */
 class DatabaseSeeder extends Seeder
@@ -140,11 +145,28 @@ class DatabaseSeeder extends Seeder
         $quotes = ShipDesk::quotes($some, $team);
         $pick = $some->mapWithKeys(fn ($o) => [$o->id => (collect($quotes[$o->id])->firstWhere('courier', $o->courier) ?? $quotes[$o->id][0])['id']])->all();
         ShipDesk::book($pick, today()->addDay(), 10_000_000, 'demo', $u['hakim']->refresh());
+        // Mesej contoh kepada pembeli hari ini. Ditanda siap terus, jadi tiada apa yang dihantar.
+        WhatsAppLink::create(['user_id' => $u['nadia']->id, 'phone_id' => '0', 'account_id' => '0', 'token' => 'demo', 'secret' => 'demo', 'name' => $team->name, 'hook' => Str::lower(Str::random(32)), 'verify' => Str::random(32), 'demo' => true]);
+        $team->update(['settings' => ['messages' => ['lang' => 'ms', 'reply' => null, 'on' => ['received' => ['wa' => true, 'mail' => true], 'paid' => ['wa' => true], 'shipped' => ['wa' => true, 'mail' => true], 'pickup' => ['wa' => true]]]] + $team->settings]);
+        foreach (Order::whereDate('created_at', $end)->orderByDesc('id')->limit(18)->get()->reverse()->values() as $i => $o) {
+            Carbon::setTestNow($o->created_at);
+            $i % 3 === 0 && $o->update(['email' => Str::slug($o->name, '.').'@example.test']);
+            BuyerDesk::tell([$o->id], 'received');
+        }
+        Message::query()->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
+        Message::whereRaw('id % 3 = 0')->where('channel', 'wa')->update(['status' => 'read']);
+        Message::where('channel', 'mail')->update(['status' => 'sent']);
+        Message::where('channel', 'wa')->latest('id')->skip(2)->first()?->update(['status' => 'failed', 'error' => WhatsApp::why(131026)]);
+        Carbon::setTestNow($end);
         // Kedai contoh. Beberapa iklan sengaja belum ada produk.
         foreach (['lazada', 'tiktok', 'shopee'] as $m) {
             $s = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => $m, 'ext' => "demo-$team->id", 'claim' => "$m:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()]);
             MarketDesk::sync($s, true);
             OrderDesk::advance(Order::where('market_shop_id', $s->id)->toArrange()->orderBy('id')->limit($m === 'shopee' ? 5 : 3)->pluck('id'), 'new', $u['hakim']);
+        }
+        // Sebar order marketplace supaya graf seminggu nampak hidup.
+        foreach (Order::whereNotNull('market_shop_id')->orderBy('id')->get() as $i => $o) {
+            $o->update(['created_at' => $end->copy()->subDays([0, 1, 0, 3, 2, 5, 1, 4, 0, 6][$i % 10])]);
         }
         if ($o = Order::where('market_shop_id', $s->id)->where('status', 'new')->whereNull('hold')->first()) {
             OrderDesk::refresh($o, ['ext_status' => 'IN_CANCEL']);

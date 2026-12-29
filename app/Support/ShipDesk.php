@@ -224,6 +224,7 @@ class ShipDesk
         $s->update(array_filter(['awb' => $awb, 'label_url' => $web($label), 'track_url' => $web($track)]));
         if ($awb && $s->order->tracking !== $awb) {
             $s->order->update(['tracking' => $awb]);
+            BuyerDesk::tell([$s->order_id], 'shipped');
         }
     }
 

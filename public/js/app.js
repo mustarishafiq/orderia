@@ -15,7 +15,7 @@ const open = id => { const d = document.getElementById(id); if (d?.showModal && 
 const menu = on => { document.body.classList.toggle('buka', on); $$('[data-menu][aria-controls]').forEach(b => b.setAttribute('aria-expanded', on)); if (on) $('#menu a').focus(); };
 document.addEventListener('click', async e => {
   const at = s => e.target.closest(s); let b;
-  if ((b = at('[data-buka]'))) open(b.dataset.buka);
+  if ((b = at('[data-buka]'))) { b.closest('dialog')?.close(); open(b.dataset.buka); }
   if (at('[data-tutup]')) at('dialog').close();
   if (e.target.matches('dialog.panel')) { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) e.target.close(); }
   if (at('[data-menu]')) menu(!document.body.classList.contains('buka'));
@@ -108,7 +108,7 @@ if (man) {
   let seen = man.phone.value;
   man.phone.addEventListener('change', async () => {
     if (man.phone.value === seen) return; seen = man.phone.value; const known = $('[data-kenal]', man); known.hidden = true;
-    try { const c = await (await fetch(`${man.dataset.cariPelanggan}?phone=${encodeURIComponent(seen)}`, { headers: { Accept: 'application/json' } })).json(); if (!c.name || seen !== man.phone.value) return; ['name', 'address', 'postcode', 'city', 'state'].forEach(k => { if (!man.elements[k].value && c[k]) man.elements[k].value = c[k]; }); known.hidden = false; } catch { /* borang masih boleh diisi sendiri */ }
+    try { const c = await (await fetch(`${man.dataset.cariPelanggan}?phone=${encodeURIComponent(seen)}`, { headers: { Accept: 'application/json' } })).json(); if (!c.name || seen !== man.phone.value) return; ['name', 'email', 'address', 'postcode', 'city', 'state'].forEach(k => { if (!man.elements[k].value && c[k]) man.elements[k].value = c[k]; }); known.hidden = false; } catch { /* borang masih boleh diisi sendiri */ }
   });
   addEventListener('pageshow', sum); sum();
 }

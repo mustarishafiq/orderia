@@ -51,6 +51,13 @@ return [
         'demo' => (bool) env('LAZADA_DEMO', false),
     ],
 
+    // WhatsApp Cloud API rasmi Meta. Setiap kedai guna nombor dan token sendiri, disimpan dalam Tetapan.
+    'whatsapp' => [
+        'version' => env('WHATSAPP_API_VERSION', 'v26.0'),
+        // Mesej contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('WHATSAPP_DEMO', false),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

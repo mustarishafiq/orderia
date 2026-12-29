@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Mail;
+
+use App\Models\Message;
+use App\Models\Team;
+use App\Support\Message\BuyerText;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+
+/** Email berita order. Nama pengirim ialah nama kedai, dan balasan pergi terus kepada kedai. */
+class OrderMail extends Mailable
+{
+    public string $title;
+
+    public string $text;
+
+    public string $lang;
+
+    public function __construct(public Message $m, public Team $team, private ?string $reply = null)
+    {
+        $this->lang = $m->data['lang'];
+        [$this->title, $this->text] = BuyerText::fill($m->kind, $this->lang, $m->data['v']);
+        $this->locale($this->lang);
+    }
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(from: new Address(config('mail.from.address'), $this->team->name), replyTo: $this->reply ? [new Address($this->reply, $this->team->name)] : [], subject: "$this->title, {$this->team->name}");
+    }
+
+    public function content(): Content
+    {
+        return new Content(view: 'mail.order', text: 'mail.order-text');
+    }
+}

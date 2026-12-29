@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
+use App\Support\BuyerDesk;
 use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
 use App\Support\OrderDesk;
@@ -35,7 +36,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop']), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
+        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages']), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
     }
 
     public function create(Request $r)
@@ -43,7 +44,7 @@ class OrderController extends Controller
         $c = $r->integer('customer') ? Customer::find($r->integer('customer')) : null;
 
         return view('orders.create', [
-            'c' => $c, 'products' => Product::where('active', true)->orderBy('name')->orderBy('variant')->limit(1000)->get(),
+            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->orderBy('name')->orderBy('variant')->limit(1000)->get(),
             'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(),
         ]);
     }
@@ -58,6 +59,7 @@ class OrderController extends Controller
             'shipping' => $this->money(), 'discount' => $this->money(), 'note' => 'nullable|string|max:500',
             'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',
         ], ['qty.required' => __('Choose at least one product.')]);
+        $d['notify'] = $r->boolean('notify', true);
         $d['shipping'] = isset($d['shipping']) ? sen($d['shipping']) : $couriers[$d['courier']]['fee'];
         $d['discount'] = sen($d['discount'] ?? 0);
         $o = OrderDesk::create($d, array_map('intval', $d['qty']), $r->user());
@@ -176,7 +178,7 @@ class OrderController extends Controller
     private function contact(array $couriers): array
     {
         return [
-            'name' => 'required|string|max:100', 'phone' => ['required', 'regex:/^\d{8,15}$/'],
+            'name' => 'required|string|max:100', 'phone' => ['required', 'regex:/^\d{8,15}$/'], 'email' => 'nullable|email:rfc|max:190', 'notify' => 'sometimes|boolean',
             'address' => 'nullable|string|max:300', 'postcode' => ['nullable', 'regex:/^\d{5}$/'], 'city' => 'nullable|string|max:60',
             'state' => ['nullable', Rule::in(config('orderia.states'))], 'courier' => ['required', Rule::in(array_keys($couriers))],
         ];

@@ -29,7 +29,7 @@
 </div>
 <form method="post" class="kd">@csrf @method('put')
     <h2>{{ __('Pickup address') }}</h2><p class="kelabu">{{ __('Where the courier collects your parcels.') }}</p>
-    <div class="medan2"><x-alamat :c="(object) ($p ?? ['name' => $team->name, 'phone' => $team->phone, 'address' => null, 'postcode' => null, 'city' => null, 'state' => null])" /></div>
+    <div class="medan2"><x-alamat :c="(object) ($p ?? ['name' => $team->name, 'phone' => $team->phone, 'address' => null, 'postcode' => null, 'city' => null, 'state' => null])" :email="false" /></div>
     <h2 class="jarak">{{ __('Usual parcel') }}</h2><p class="kelabu">{{ __('The weight is used for products without their own weight.') }}</p>
     <div class="medan2 empat">
         <label class="md">{{ __('Weight per unit (g)') }}<input name="grams" type="number" min="10" max="30000" required inputmode="numeric" value="{{ old('grams', $p['grams'] ?? 300) }}"></label>

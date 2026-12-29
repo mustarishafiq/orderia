@@ -53,6 +53,12 @@
             <div class="baris">@foreach ($o->items as $i)<div class="pr"><x-pic :p="$i->product" :name="$i->name" s="52" /><div><strong>{{ $i->name }}</strong><span class="kelabu">{{ $i->variant ? $i->variant.', ' : '' }}{{ $i->sku }}</span></div><span class="kali">{{ $i->qty }} x {{ rm($i->price) }}</span><strong>{{ rm($i->qty * $i->price) }}</strong></div>@endforeach</div>
             <div class="jumlah"><div class="du"><span>{{ __('Products') }}</span><span>{{ rm($o->subtotal) }}</span></div><div class="du"><span>{{ __('Shipping') }}</span><span>{{ rm($o->shipping) }}</span></div>@if ($o->discount)<div class="du"><span>{{ __('Discount') }}</span><span>{{ rm(-$o->discount) }}</span></div>@endif<div class="du besar"><strong>{{ __('Total') }}</strong><strong>{{ rm($o->total) }}</strong></div></div>
         </section>
+        @if (! $mp && ($plan || $o->messages->isNotEmpty()))
+        <section class="kd"><div class="kh"><h2>{{ __('Messages to buyer') }}</h2>@unless ($o->notify)<span class="st">{{ __('Turned off for this order') }}</span>@endunless</div>
+            @if ($o->customer?->wa_stopped_at)<p class="nota-kos"><x-ico n="wa" s="18" /><span>{{ __('This buyer asked to stop WhatsApp messages.') }}</span></p>@endif
+            @forelse ($o->messages as $m)@if ($loop->first)<div class="mesej2">@endif<x-pesanan :m="$m" :names="\App\Support\Message\BuyerText::names()" inside />@if ($loop->last)</div>@endif @empty<p class="kelabu">{{ __('Nothing sent yet.') }}</p>@endforelse
+        </section>
+        @endif
         <section class="kd"><h2>{{ __('History') }}</h2>
             <ol class="sejarah">@foreach ($o->events as $e)<li><i></i><div><strong>{{ $e->text() }}</strong>@if ($e->note)<p>{{ $e->note }}</p>@endif<span class="kelabu">{{ $e->user?->name ?? __('Orderia') }}, {{ bila($e->created_at) }}</span></div></li>@endforeach</ol>
         </section>
@@ -62,7 +68,7 @@
         <section class="kd"><h2>{{ __('Returns') }}</h2><div class="baris">@foreach ($o->returns as $r)<a class="pr" href="{{ route('returns.show', $r) }}"><i class="ikon-r r-{{ $r->reason }}"><x-ico :n="$r::REASONS[$r->reason]" /></i><div><strong>{{ $r->reasonName() }}</strong><span class="kelabu">{{ bila($r->created_at) }}@if ($r->refund), {{ rm($r->refund) }}@endif</span></div><span class="st r-{{ $r->status }}">{{ $r->statusName() }}</span></a>@endforeach</div></section>
         @endif
         <section class="kd"><h2>{{ __('Receiver') }}</h2>
-            <dl class="butir"><dt>{{ __('Name') }}</dt><dd>@if ($o->customer && Gate::check('sales'))<a class="ln" href="{{ route('customers.show', $o->customer) }}">{{ $o->name }}</a>@else{{ $o->name }}@endif</dd><dt>{{ __('Phone') }}</dt><dd>@if ($o->canCall())<a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a>@else{{ $o->phone ?: __('Hidden by the marketplace') }}@endif</dd><dt>{{ __('Address') }}</dt><dd>{{ $o->fullAddress() ?: __('Not filled in yet') }}</dd>@if ($o->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $o->note }}</dd>@endif</dl>
+            <dl class="butir"><dt>{{ __('Name') }}</dt><dd>@if ($o->customer && Gate::check('sales'))<a class="ln" href="{{ route('customers.show', $o->customer) }}">{{ $o->name }}</a>@else{{ $o->name }}@endif</dd><dt>{{ __('Phone') }}</dt><dd>@if ($o->canCall())<a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a>@else{{ $o->phone ?: __('Hidden by the marketplace') }}@endif</dd>@if ($o->email)<dt>{{ __('Email') }}</dt><dd><a class="ln" href="mailto:{{ $o->email }}">{{ $o->email }}</a></dd>@endif<dt>{{ __('Address') }}</dt><dd>{{ $o->fullAddress() ?: __('Not filled in yet') }}</dd>@if ($o->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $o->note }}</dd>@endif</dl>
         </section>
         @if ($mp)
         <section class="kd"><h2>{{ __('Marketplace') }}</h2>
@@ -112,7 +118,7 @@
     <div class="medan2">@unless ($mp)<x-alamat :c="$o" />
         <label class="md">{{ __('Courier') }}<select name="courier">@foreach ($couriers as $k => $x)<option value="{{ $k }}" @selected(old('courier', $o->courier) === $k)>{{ __($x['name']) }}</option>@endforeach</select></label>
         <label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" value="{{ old('tracking', $o->tracking) }}"></label>@endunless
-        <label class="md pj">{{ __('Note for the packer') }}<textarea name="note" rows="2" maxlength="500">{{ old('note', $o->note) }}</textarea></label></div>
+        <label class="md pj">{{ __('Note for the packer') }}<textarea name="note" rows="2" maxlength="500">{{ old('note', $o->note) }}</textarea></label>@unless ($mp)<div class="pj"><x-beritahu :plan="$plan" :o="$o" /></div>@endunless</div>
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
 <x-panel id="p-batal" :title="__('Cancel order #:n?', ['n' => $o->number])"><form method="post" action="{{ route('orders.cancel', $o) }}">@csrf
     @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('Cancel the courier booking first, then try again.') }}</span></p>@endif

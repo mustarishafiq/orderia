@@ -5,6 +5,7 @@
     $pulang = \App\Support\Dashboard::returns()['todo'];
     $lambat = Gate::check('sales') ? \App\Support\CodDesk::late()->count() : 0;
     $lepas = Gate::check('admin') ? \App\Http\Controllers\MarketController::loose() : 0;
+    $xhantar = Gate::check('sales') ? \App\Models\Message::where('status', 'failed')->where('created_at', '>=', now()->subDays(2))->count() : 0;
     $tab ??= request('tab', 'new');
     $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
 @endphp
@@ -27,6 +28,7 @@
     @can('sales')
     <a href="{{ route('cod') }}" @if ($at === 'cod') aria-current="page" @endif><x-ico n="duit" /><span>{{ __('COD money') }}</span>@if ($lambat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lambat) }}</em>@endif</a>
     <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>
+    <a href="{{ route('messages') }}" @if ($at === 'messages') aria-current="page" @endif><x-ico n="hantar" /><span>{{ __('Messages') }}</span>@if ($xhantar)<em class="ke" title="{{ __('Not sent') }}">{{ number_format($xhantar) }}</em>@endif</a>
     <a href="{{ route('reports') }}" @if ($at === 'reports') aria-current="page" @endif><x-ico n="laporan" /><span>{{ __('Reports') }}</span></a>
     @endcan
     <p>{{ __('Goods') }}</p>

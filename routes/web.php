@@ -7,6 +7,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MarketShipController;
+use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
@@ -47,6 +48,9 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
         Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+
+        Route::get('messages', [MessageController::class, 'index'])->name('messages');
+        Route::post('messages/{message}/again', [MessageController::class, 'again'])->middleware('throttle:60,1')->name('messages.again');
 
         Route::get('customers', [CustomerController::class, 'index'])->name('customers');
         Route::get('customers/find', [CustomerController::class, 'find'])->middleware('throttle:120,1')->name('customers.find');
@@ -122,6 +126,12 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('settings/courier/connect', [CourierLinkController::class, 'connect'])->name('courier.connect');
         Route::get('settings/courier/callback', [CourierLinkController::class, 'callback'])->name('courier.callback');
         Route::delete('settings/courier', [CourierLinkController::class, 'disconnect'])->name('courier.off');
+        Route::get('settings/messages', [MessageController::class, 'settings'])->name('notices');
+        Route::put('settings/messages', [MessageController::class, 'save']);
+        Route::post('settings/messages/test', [MessageController::class, 'test'])->middleware('throttle:10,1')->name('notices.test');
+        Route::post('settings/messages/whatsapp', [MessageController::class, 'connect'])->middleware('throttle:10,1')->name('notices.connect');
+        Route::post('settings/messages/templates', [MessageController::class, 'templates'])->middleware('throttle:10,1')->name('notices.templates');
+        Route::delete('settings/messages/whatsapp', [MessageController::class, 'disconnect'])->name('notices.off');
         Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
         Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
         Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');

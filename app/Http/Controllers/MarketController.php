@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Listing;
 use App\Models\MarketShop;
+use App\Models\Order;
 use App\Models\Product;
 use App\Support\Market\Client;
 use App\Support\Market\MarketError;
@@ -30,7 +31,14 @@ class MarketController extends Controller
             return [$s->id => ['n' => $rows->count(), 'zero' => $rows->filter(fn ($l) => $l->product->free() <= 0)->count()]];
         });
 
-        return view('market.shops', ['shops' => $shops, 'push' => $push, 'loose' => self::loose()]);
+        // Jualan 7 hari setiap kedai, hari ini paling hujung.
+        $days = collect(range(6, 0))->mapWithKeys(fn ($n) => [today()->subDays($n)->toDateString() => 0]);
+        $sales = Order::whereNotNull('market_shop_id')->whereNotIn('status', Order::VOID)->where('created_at', '>=', today()->subDays(6))->toBase()
+            ->selectRaw('market_shop_id as shop, date(created_at) as day, count(*) as n, sum(total) as rm')->groupBy('shop', 'day')->get()->groupBy('shop')
+            ->map(fn ($rows) => ['n' => (int) $rows->sum('n'), 'rm' => (int) $rows->sum('rm'), 'days' => $days->merge($rows->pluck('n', 'day'))->map(fn ($n) => (int) $n)->all()]);
+        $arrange = Order::toArrange()->toBase()->selectRaw('market_shop_id as shop, count(*) as n')->groupBy('shop')->pluck('n', 'shop');
+
+        return view('market.shops', ['shops' => $shops, 'push' => $push, 'loose' => self::loose(), 'sales' => $sales, 'arrange' => $arrange, 'none' => ['n' => 0, 'rm' => 0, 'days' => $days->all()]]);
     }
 
     public function connect(Request $r)

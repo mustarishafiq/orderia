@@ -14,6 +14,7 @@
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
+- **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
@@ -30,7 +31,11 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 
 ![Choosing a courier for each order](docs/courier.png)
 
+![Connected marketplace shops](docs/shops.png)
+
 ![Arranging marketplace orders](docs/marketplace.png)
+
+![Choosing what buyers are told](docs/messages.png)
 
 ![COD money owed by each courier](docs/cod.png)
 
@@ -135,6 +140,24 @@ For a real shop:
 - Lazada accepts different cancellation reasons for different orders. If it refuses the one chosen, cancel the order in Seller Center.
 
 Requests, answers and signatures follow the Lazada Open Platform documentation as of December 2026. Everything has been tested against simulated answers, not yet with a live shop.
+
+## Message buyers by WhatsApp and email
+
+Nothing is sent until an admin turns it on in Settings, Messages to buyers. Messages wait in a queue, so handing over hundreds of parcels does not slow anyone down. Run `php artisan schedule:run` every minute: `messages:send` sends what is waiting and tries again after a temporary failure. A message that may already have arrived is never sent twice by itself.
+
+`WHATSAPP_DEMO=true` in `.env` turns on trial mode: messages are recorded but not sent. It is ignored in production.
+
+**WhatsApp** uses the official Meta Cloud API. Each shop connects its own number, and Meta bills that shop. The number must not be in use in the normal WhatsApp app unless Meta allows it for your account.
+
+1. Create a business app at [Meta for Developers](https://developers.facebook.com), add WhatsApp and register the phone number.
+2. In Meta Business Settings, create a System User, give it the app and the WhatsApp account, and make a permanent token with `whatsapp_business_messaging` and `whatsapp_business_management`.
+3. In Orderia, choose Connect WhatsApp and paste the phone number ID, the WhatsApp Business account ID, the token and the app secret. The token and secret are stored encrypted.
+4. Orderia sends the message templates to Meta for approval, in the chosen language. Only approved messages go out. Approval is checked every hour, or with the Check approval button.
+5. Choose Set up delivery news, then paste the callback URL and verify token into the webhook page at Meta and tick `messages`. This needs a public https address. Without it, Orderia cannot see whether a message arrived, or stop when a buyer replies STOP.
+
+**Email** goes out through the server's own SMTP account, set with the `MAIL_` values in `.env`. The shop's name is the sender, and replies go to the address set in Settings. Set up SPF and DKIM for the `MAIL_FROM_ADDRESS` domain so the emails do not land in spam.
+
+The WhatsApp part has been tested against simulated answers, not yet with a live number.
 
 ## Built with
 
