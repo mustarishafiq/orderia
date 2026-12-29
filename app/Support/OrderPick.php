@@ -32,7 +32,7 @@ class OrderPick
     public static function where(Request $r): array
     {
         $tab = in_array($r->input('tab'), self::TABS, true) ? $r->input('tab') : 'new';
-        $hold = $tab === 'hold' && isset(Order::holdNames()[$r->input('hold')]) ? $r->input('hold') : null;
+        $hold = $tab === 'hold' && isset((Order::holdNames() + ['cancel' => 1])[$r->input('hold')]) ? $r->input('hold') : null;
         $f = ['search' => Str::limit(is_string($r->input('search')) ? $r->input('search') : '', 80, '')];
         foreach (['channel' => config('orderia.channels'), 'courier' => config('orderia.couriers'), 'pay' => Order::payNames(), 'ship' => Order::shipNames()] as $k => $ok) {
             $f[$k] = is_string($r->input($k)) && isset($ok[$r->input($k)]) ? $r->input($k) : null;

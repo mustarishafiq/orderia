@@ -41,7 +41,7 @@
             @if ($admin)
             <div><dt>{{ __('Paid to couriers') }}</dt><dd>{{ rm(-$t->courier) }}</dd></div>
             <div><dt>{{ __('Product cost') }}</dt><dd>{{ rm(-$t->cost) }}</dd></div>
-            <div><dt>{{ __('COD fees') }}</dt><dd>{{ rm(-$t->fee) }}</dd></div>
+            <div><dt>{{ __('COD and marketplace fees') }}</dt><dd>{{ rm(-$t->fee) }}</dd></div>
             <div class="jumlah untung"><dt>{{ __('Profit') }}@if ($t->margin !== null)<small>{{ __(':n% of sales', ['n' => $t->margin]) }}</small>@endif</dt><dd>{{ rm($t->profit) }}</dd></div>
             @endif
         </dl>

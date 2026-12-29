@@ -3,11 +3,13 @@
 namespace Database\Seeders;
 
 use App\Models\CourierLink;
+use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\CodDesk;
+use App\Support\MarketDesk;
 use App\Support\OrderDesk;
 use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
@@ -138,6 +140,14 @@ class DatabaseSeeder extends Seeder
         $quotes = ShipDesk::quotes($some, $team);
         $pick = $some->mapWithKeys(fn ($o) => [$o->id => (collect($quotes[$o->id])->firstWhere('courier', $o->courier) ?? $quotes[$o->id][0])['id']])->all();
         ShipDesk::book($pick, today()->addDay(), 10_000_000, 'demo', $u['hakim']->refresh());
+        // Kedai Shopee contoh. Dua iklan sengaja belum ada produk.
+        $s = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => 'shopee', 'ext' => "demo-$team->id", 'claim' => "shopee:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()]);
+        MarketDesk::sync($s, true);
+        OrderDesk::advance(Order::where('market_shop_id', $s->id)->whereNull('hold')->orderBy('id')->limit(5)->pluck('id'), 'new', $u['hakim']);
+        if ($o = Order::where('market_shop_id', $s->id)->where('status', 'new')->whereNull('hold')->first()) {
+            OrderDesk::refresh($o, ['ext_status' => 'IN_CANCEL']);
+            OrderDesk::log($o->id, null, 'asked', 'Tersalah pilih variasi');
+        }
         Carbon::setTestNow();
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

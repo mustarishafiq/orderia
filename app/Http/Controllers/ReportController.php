@@ -38,7 +38,7 @@ class ReportController extends Controller
         $m = fn ($sen) => number_format($sen / 100, 2, '.', '');
         $money = [__('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Refunded (RM)'), __('Sales (RM)')];
         $sum = fn ($x) => array_merge([$x->n, $m($x->goods), $m($x->postage), $m($x->discount), $m($x->refund), $m($x->sales)], $d['admin'] ? [$m($x->courier), $m($x->cost), $m($x->fee), $m($x->profit)] : []);
-        $gain = $d['admin'] ? [__('Paid to couriers (RM)'), __('Product cost (RM)'), __('COD fee (RM)'), __('Profit (RM)')] : [];
+        $gain = $d['admin'] ? [__('Paid to couriers (RM)'), __('Product cost (RM)'), __('COD and marketplace fees (RM)'), __('Profit (RM)')] : [];
         if ($d['tab'] === 'products') {
             $head = [__('Product'), __('Variant'), __('SKU'), __('Units sold'), __('Units returned'), __('Sales (RM)'), ...($d['admin'] ? [__('Product cost (RM)'), __('Profit (RM)')] : [])];
             $rows = $rep->products($d['sort']);

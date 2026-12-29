@@ -22,6 +22,17 @@ return [
         'demo' => (bool) env('EASYPARCEL_DEMO', false),
     ],
 
+    // Satu aplikasi Shopee Open Platform untuk semua kedai. Setiap kedai sambung akaun penjual sendiri.
+    'shopee' => [
+        'id' => env('SHOPEE_PARTNER_ID'),
+        'key' => env('SHOPEE_PARTNER_KEY'),
+        // Kunci berasingan untuk berita daripada Shopee. Kosong bermaksud guna kunci di atas.
+        'push_key' => env('SHOPEE_PUSH_KEY'),
+        'sandbox' => (bool) env('SHOPEE_SANDBOX', false),
+        // Kedai contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('SHOPEE_DEMO', false),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

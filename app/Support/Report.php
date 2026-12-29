@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * Laporan ikut tarikh order dibuat. Semua duit dalam sen.
  *
  * Jualan = barang + pos - diskaun - duit yang dah dipulangkan. Order batal dan order yang balik semua tak dikira.
- * Untung = jualan - caj courier - kos barang - caj COD. Kalau courier ditempah dalam sistem, caj sebenar dipakai.
+ * Untung = jualan - caj courier - kos barang - caj COD - caj marketplace selepas order selesai. Kalau courier ditempah dalam sistem, caj sebenar dipakai.
  * Kalau tak, pos yang pelanggan bayar dianggap habis untuk courier. Kos barang termasuk unit yang balik rosak atau hilang, walaupun ordernya tak lagi dikira jualan.
  */
 class Report
@@ -108,10 +108,10 @@ class Report
         return $out;
     }
 
-    /** Ikut produk. Diskaun dan duit dipulangkan dibahagi ikut nilai barang; caj COD tak dibahagi. */
+    /** Ikut produk. Diskaun dan duit dipulangkan dibahagi ikut nilai barang; caj COD dan marketplace tak dibahagi. */
     public function products(string $sort = 'sales'): Collection
     {
-        $rows = $this->orders()->join('order_items as i', 'i.order_id', '=', 'orders.id')->toBase()->groupBy('i.product_id')
+        $rows = $this->orders()->join('order_items as i', 'i.order_id', '=', 'orders.id')->whereNotNull('i.product_id')->toBase()->groupBy('i.product_id')
             ->selectRaw("i.product_id as id, sum(case when status = 'returned' then 0 else i.qty end) as units, sum(i.cost * i.qty) as cost,
                 sum(case when status = 'returned' or subtotal = 0 then 0 else 1.0 * i.price * i.qty * (subtotal - discount) / subtotal end) as sales")->get()
             ->mapWithKeys(fn ($r) => [$r->id => (object) ['id' => $r->id, 'units' => (int) $r->units, 'back' => 0, 'sales' => (float) $r->sales, 'cost' => (int) $r->cost]]);
@@ -189,6 +189,7 @@ class Report
         $add($this->backs(), 'sum(ri.good * i.cost) as back');
         // Caj COD dibahagi kepada setiap order ikut nilainya dalam bayaran tu.
         $add($this->orders()->join('cod_payouts as c', 'c.id', '=', 'orders.cod_payout_id')->where('c.expected', '>', 0), 'sum(1.0 * orders.total * (c.expected - c.received) / c.expected) as fee');
+        $add($this->orders()->whereNotIn('orders.status', Order::VOID)->whereNotNull('market_fee'), 'sum(market_fee) as fee');
 
         return $this->cells = array_values($cells);
     }

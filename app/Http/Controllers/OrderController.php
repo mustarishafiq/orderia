@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\CourierLink;
 use App\Models\Customer;
+use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
+use App\Support\Market\MarketError;
+use App\Support\MarketDesk;
 use App\Support\OrderDesk;
 use App\Support\OrderPick;
 use Illuminate\Http\Request;
@@ -27,12 +30,12 @@ class OrderController extends Controller
             return redirect($orders->url($orders->lastPage()));
         }
 
-        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works()]);
+        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'market' => MarketShop::on()->exists()]);
     }
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments']), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
+        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop']), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
     }
 
     public function create(Request $r)
@@ -66,6 +69,11 @@ class OrderController extends Controller
 
     public function update(Request $r, Order $order)
     {
+        if ($order->fromMarket()) {
+            OrderDesk::edit($order, $r->validate(['note' => 'nullable|string|max:500']), $r->user());
+
+            return back()->with('ok', __('Saved.'));
+        }
         $r->merge(['phone' => telefon($r->input('phone'))]);
         $d = $r->validate($this->contact($this->couriers($order)) + ['tracking' => 'nullable|string|max:60', 'note' => 'nullable|string|max:500']);
         OrderDesk::edit($order, $d, $r->user());
@@ -89,6 +97,16 @@ class OrderController extends Controller
 
     public function cancel(Request $r, Order $order)
     {
+        if ($order->fromMarket() && $order->ext_status !== 'CANCELLED') {
+            $why = $r->validate(['why' => ['required', Rule::in(array_keys(MarketDesk::reasons()))]])['why'];
+            try {
+                MarketDesk::cancel($order, $why, $r->user());
+            } catch (MarketError $e) {
+                return back()->withErrors(['market' => $e->getMessage()]);
+            }
+
+            return back()->with('ok', __('Order #:n cancelled. The stock is free again.', ['n' => $order->number]));
+        }
         OrderDesk::cancel($order, $r->user(), $r->validate(['why' => 'nullable|string|max:300'])['why'] ?? null);
 
         return back()->with('ok', __('Order #:n cancelled. The stock is free again.', ['n' => $order->number]));
@@ -115,7 +133,7 @@ class OrderController extends Controller
         $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with(['items', 'shipment'])->orderBy('id')->get();
         abort_if($orders->isEmpty(), 404);
         // Parcel yang dah ditempah mesti guna label rasmi courier.
-        [$courier, $orders] = $orders->partition(fn ($o) => $o->shipment?->label_url && $o->shipment->awb);
+        [$courier, $orders] = $orders->partition(fn ($o) => $o->hasLabel());
         if ($orders->isEmpty()) {
             return $courier->count() === 1 ? redirect()->route('shipments.labels', ['one' => $courier->first()->id]) : app(ShipmentController::class)->labels($r);
         }

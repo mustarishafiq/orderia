@@ -8,6 +8,7 @@ use App\Models\Shipment;
 use App\Support\Courier\CourierError;
 use App\Support\Courier\EasyParcel;
 use App\Support\Courier\LabelPdf;
+use App\Support\MarketDesk;
 use App\Support\OrderPick;
 use App\Support\ShipDesk;
 use Illuminate\Http\Request;
@@ -117,16 +118,18 @@ class ShipmentController extends Controller
     /** Label rasmi courier. GET untuk satu order, POST untuk banyak. */
     public function labels(Request $r)
     {
+        $ids = $r->integer('batch') ? collect() : OrderPick::ids($r, OrderController::LABELS);
         $s = Shipment::with('order')->where('status', 'booked')->whereNotNull('awb')->whereNotNull('label_url')
-            ->when($r->integer('batch'), fn ($q, $b) => $q->where('courier_batch_id', $b), fn ($q) => $q->whereIn('order_id', OrderPick::ids($r, OrderController::LABELS)))
+            ->when($r->integer('batch'), fn ($q, $b) => $q->where('courier_batch_id', $b), fn ($q) => $q->whereIn('order_id', $ids))
             ->orderBy('order_id')->limit(OrderController::LABELS)->get();
-        abort_if($s->isEmpty(), 404);
+        $m = Order::whereIn('id', $ids)->whereNotNull('ext')->with(['items', 'shop'])->orderBy('id')->get()->filter->hasLabel();
+        abort_if($s->isEmpty() && $m->isEmpty(), 404);
         try {
-            $pdf = LabelPdf::make($s);
+            $pdf = LabelPdf::make($s, ...MarketDesk::labels($m));
         } catch (CourierError $e) {
             abort(503, $e->getMessage());
         }
-        Order::whereIn('id', $s->pluck('order_id'))->whereNull('printed_at')->update(['printed_at' => now()]);
+        Order::whereIn('id', $s->pluck('order_id')->concat($m->pluck('id')))->whereNull('printed_at')->update(['printed_at' => now()]);
 
         return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="label-courier.pdf"', 'Cache-Control' => 'private, no-store']);
     }

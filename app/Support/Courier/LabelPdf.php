@@ -14,8 +14,12 @@ use setasign\Fpdi\PdfParser\StreamReader;
 /** Gabungkan label rasmi courier jadi satu PDF, supaya beratus parcel boleh dicetak sekali. */
 class LabelPdf
 {
-    /** @param Collection<int,Shipment> $all */
-    public static function make(Collection $all): string
+    /**
+     * @param  Collection<int,Shipment>  $all
+     * @param  array<int,string>  $more  PDF daripada marketplace
+     * @param  array<int,string>  $bad  order marketplace yang labelnya gagal
+     */
+    public static function make(Collection $all, array $more = [], array $bad = []): string
     {
         $demo = ! app()->isProduction() && CourierLink::where('demo', true)->exists();
         $files = [];
@@ -24,11 +28,10 @@ class LabelPdf
         }
         $pdf = new Fpdi;
         $pdf->SetAutoPageBreak(false);
-        $bad = [];
         $n = 0;
-        foreach ($all as $s) {
+        foreach ([...$all->map(fn ($s) => [$files[$s->id] ?? '', "#{$s->order->number} ($s->awb)"]), ...array_map(fn ($f) => [$f, 'Shopee'], $more)] as [$file, $name]) {
             try {
-                $pages = $pdf->setSourceFile(StreamReader::createByString($files[$s->id] ?? ''));
+                $pages = $pdf->setSourceFile(StreamReader::createByString($file));
                 for ($i = 1; $i <= $pages; $i++) {
                     $t = $pdf->importPage($i);
                     $z = $pdf->getTemplateSize($t);
@@ -37,7 +40,7 @@ class LabelPdf
                     $n++;
                 }
             } catch (\Throwable) {
-                $bad[] = $s;
+                $bad[] = $name;
             }
         }
         if (! $n) {
@@ -49,10 +52,10 @@ class LabelPdf
             $pdf->SetMargins(8, 8, 8);
             $pdf->SetXY(8, 10);
             $pdf->SetFont('Helvetica', 'B', 13);
-            $pdf->MultiCell(89, 6, self::latin(__('These labels could not be added. Print them again or open them in EasyParcel.')));
+            $pdf->MultiCell(89, 6, self::latin(__('These labels could not be added. Print them again or open them in EasyParcel or Shopee.')));
             $pdf->SetFont('Helvetica', '', 11);
             $pdf->Ln(3);
-            $pdf->MultiCell(89, 5, collect($bad)->map(fn ($s) => "#{$s->order->number} ($s->awb)")->implode(', '));
+            $pdf->MultiCell(89, 5, implode(', ', $bad));
         }
 
         return $pdf->Output('S');

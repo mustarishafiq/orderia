@@ -13,6 +13,7 @@
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
 - **Courier booking** through EasyParcel. Compare J&T, Pos Laju, Ninja Van, SPX and DHL prices for up to 100 orders at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
+- **Marketplace sync with Shopee.** Orders come in by themselves and follow Shopee's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to Shopee, up to 100 orders are arranged for pickup or drop-off at once, and the official Shopee labels print in one go. Cancellation requests are answered from the order page, and Shopee's real fees are taken off profit.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
@@ -21,13 +22,15 @@
 - **English and Malay**, chosen by each user. Malay is the default.
 - Works from 320px phones to tablets and desktops.
 
-Marketplace sync (Shopee, TikTok Shop, Lazada) is not built yet. Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
+TikTok Shop and Lazada are not built yet. Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
 
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
 
 ![Comparing courier prices](docs/courier.png)
+
+![Arranging Shopee orders](docs/marketplace.png)
 
 ![COD money owed by each courier](docs/cod.png)
 
@@ -74,6 +77,24 @@ For real bookings:
 If EasyParcel does not answer during a booking, the same request can be sent again safely for 22 hours: it carries an idempotency key, so it is not charged twice.
 
 The integration follows the [EasyParcel Open API](https://github.com/easyparcel/OpenAPI), version 2026-12. It has been tested against simulated answers, not yet with a live account.
+
+## Connect Shopee
+
+`SHOPEE_DEMO=true` in `.env` turns on trial mode: a sample shop with made-up orders, listings and labels, no account needed. It is ignored in production.
+
+For a real shop:
+
+1. Create an app at the [Shopee Open Platform](https://open.shopee.com) and wait for Shopee to approve it. Set its redirect URL to `APP_URL/market/callback` and its push URL to `APP_URL/webhooks/shopee`.
+2. Put the app's partner ID and key in `.env` as `SHOPEE_PARTNER_ID` and `SHOPEE_PARTNER_KEY`, and set `SHOPEE_DEMO=false`. One app serves every shop.
+3. Each shop's admin opens Marketplace, chooses Connect Shopee and logs in to Shopee. The first sync brings in orders that still have to be sent.
+4. Match the listings whose SKU is not in Orderia. Their orders wait until then.
+5. Check the stock counts before turning on Send stock. From then on Orderia's count replaces the one in Shopee.
+
+Run `php artisan schedule:run` every minute. `market:sync` then fetches changes every 5 minutes, even if a push message is missed.
+
+Buyers' names, phones and addresses arrive masked by Shopee. An order split into several parcels has to be arranged in Seller Centre. A shop with several Shopee warehouses should leave Send stock off.
+
+Requests and answers were checked against the API reference on the Shopee Open Platform in December 2026, except the push signature, which that reference does not cover. Everything has been tested against simulated answers, not yet with a live shop.
 
 ## Built with
 

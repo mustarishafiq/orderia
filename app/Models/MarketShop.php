@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTeam;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** Satu kedai di marketplace. Kekal selepas diputuskan, supaya order lama tak masuk dua kali kalau disambung semula. */
+class MarketShop extends Model
+{
+    use BelongsToTeam;
+
+    protected $guarded = ['id'];
+
+    protected $hidden = ['access_token', 'refresh_token'];
+
+    protected $attributes = ['demo' => false, 'push_stock' => false];
+
+    protected function casts(): array
+    {
+        return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean']
+            + array_fill_keys(['expires_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function listings(): HasMany
+    {
+        return $this->hasMany(Listing::class);
+    }
+
+    public function info(): array
+    {
+        return config("orderia.channels.$this->market");
+    }
+
+    /** Masih disambung, walaupun mungkin perlu log masuk semula. */
+    public function scopeOn(Builder $q): void
+    {
+        $q->whereNotNull('claim');
+    }
+
+    public function works(): bool
+    {
+        return $this->claim && ! $this->broken_at;
+    }
+}

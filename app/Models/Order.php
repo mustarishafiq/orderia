@@ -29,7 +29,7 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['stock_held' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', 'returned_at', ...array_values(self::STAMP)], 'datetime');
+        return ['stock_held' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', 'returned_at', 'ship_by', 'arranged_at', ...array_values(self::STAMP)], 'datetime');
     }
 
     public function items(): HasMany
@@ -45,6 +45,52 @@ class Order extends Model
     public function shipments(): HasMany
     {
         return $this->hasMany(Shipment::class)->orderByDesc('id');
+    }
+
+    /** Kedai marketplace asal order ni. */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(MarketShop::class, 'market_shop_id');
+    }
+
+    public function fromMarket(): bool
+    {
+        return $this->ext !== null;
+    }
+
+    /** Marketplace sembunyikan sebahagian nombor pembeli. */
+    public function canCall(): bool
+    {
+        return (bool) preg_match('/^\d{8,15}$/', $this->phone);
+    }
+
+    public function wantsCancel(): bool
+    {
+        return $this->ext_status === 'IN_CANCEL' && $this->isOpen();
+    }
+
+    /** Boleh diatur penghantarannya di marketplace sekarang. */
+    public function scopeToArrange(Builder $q): void
+    {
+        $q->whereNotNull('ext')->whereIn('ext_status', ['READY_TO_SHIP', 'RETRY_SHIP'])->whereIn('status', ['new', 'processing', 'ready'])->whereNull('hold');
+    }
+
+    /** Label rasmi courier dah boleh dicetak. */
+    public function hasLabel(): bool
+    {
+        return $this->fromMarket() ? $this->arranged_at && $this->tracking && $this->isOpen() : (bool) ($this->shipment?->label_url && $this->shipment->awb);
+    }
+
+    /** @return array{0:string,1:string} keadaan penghantaran marketplace dan warnanya */
+    public function marketStage(): array
+    {
+        return match (true) {
+            $this->wantsCancel() => [__('Buyer wants to cancel'), 's-out'],
+            ! $this->isOpen() => $this->ext_status === 'TO_RETURN' ? [__('Buyer asked for a return'), 's-low'] : ['', ''],
+            $this->ext_status === 'UNPAID' => [__('Buyer has not paid'), 's-low'],
+            $this->arranged_at === null => [__('Not arranged yet'), 's-low'],
+            default => $this->tracking ? [__('Shipment arranged'), 's-ok'] : [__('Waiting for tracking'), 's-low'],
+        };
     }
 
     /** Tempahan courier yang masih berjalan. */
@@ -75,7 +121,7 @@ class Order extends Model
 
     public static function holdNames(): array
     {
-        return ['address' => __('Incomplete address'), 'stock' => __('Not enough stock'), 'unpaid' => __('Payment not confirmed')];
+        return ['address' => __('Incomplete address'), 'stock' => __('Not enough stock'), 'unpaid' => __('Payment not confirmed'), 'link' => __('Product not matched')];
     }
 
     public static function shipNames(): array
@@ -120,6 +166,11 @@ class Order extends Model
 
     public function fullAddress(): string
     {
+        // Alamat marketplace dah lengkap dengan poskod dan negeri.
+        if ($this->fromMarket() && $this->address) {
+            return $this->address;
+        }
+
         return implode(', ', array_filter([$this->address, trim("$this->postcode $this->city"), $this->state]));
     }
 
@@ -128,10 +179,18 @@ class Order extends Model
     {
         match (true) {
             $tab === 'all' => null,
-            $tab === 'hold' => $q->where('status', 'new')->when($hold, fn ($w) => $w->where('hold', $hold), fn ($w) => $w->whereNotNull('hold')),
+            $tab === 'hold' && $hold === 'cancel' => $q->asking(),
+            $tab === 'hold' && ! $hold => $q->where(fn ($w) => $w->where(fn ($x) => $x->where('status', 'new')->whereNotNull('hold'))->orWhere(fn ($x) => $x->asking())),
+            $tab === 'hold' => $q->where('status', 'new')->where('hold', $hold),
             $tab === 'new' => $q->where('status', 'new')->whereNull('hold'),
             default => $q->where('status', $tab),
         };
+    }
+
+    /** Pembeli minta batal dan penjual belum jawab. */
+    public function scopeAsking(Builder $q): void
+    {
+        $q->where('ext_status', 'IN_CANCEL')->whereIn('status', ['new', 'processing', 'ready']);
     }
 
     public function scopeFilter(Builder $q, array $f): void
@@ -140,9 +199,9 @@ class Order extends Model
             empty($f[$k]) || $q->where($k, $f[$k]);
         }
         match ($f['ship'] ?? null) {
-            'none' => $q->whereDoesntHave('shipment'),
-            'booked' => $q->whereHas('shipment', fn ($s) => $s->whereNotNull('awb')),
-            'wait' => $q->whereHas('shipment', fn ($s) => $s->whereNull('awb')),
+            'none' => $q->whereDoesntHave('shipment')->whereNull('arranged_at'),
+            'booked' => $q->where(fn ($w) => $w->whereHas('shipment', fn ($s) => $s->whereNotNull('awb'))->orWhere(fn ($x) => $x->whereNotNull('arranged_at')->whereNotNull('tracking'))),
+            'wait' => $q->where(fn ($w) => $w->whereHas('shipment', fn ($s) => $s->whereNull('awb'))->orWhere(fn ($x) => $x->whereNotNull('arranged_at')->whereNull('tracking'))),
             default => null,
         };
         $s = trim((string) ($f['search'] ?? ''));
@@ -155,7 +214,7 @@ class Order extends Model
             return;
         }
         $n = telefon($s);
-        $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('tracking', "%$s%")
+        $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('tracking', "%$s%")->orWhereLike('ext', "$s%")
             ->when(strlen($n) > 6, fn ($p) => $p->orWhereLike('phone', "%$n%"))
             ->orWhereHas('items', fn ($i) => $i->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")));
     }

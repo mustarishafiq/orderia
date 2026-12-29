@@ -5,18 +5,28 @@
     $gerak = ['new' => ['main', __('Process order')], 'processing' => ['kotak', __('Mark as packed')], 'ready' => ['lori', __('Hand to courier')], 'shipped' => ['ok', __('Mark as delivered')]][$o->status] ?? null;
     $s = $o->shipment;
     $boleh = Gate::check('stock') && ! $s && ! $o->hold && $o->courier !== 'self' && in_array($o->status, ['new', 'processing', 'ready']);
+    $mp = $o->fromMarket();
+    $minta = $o->wantsCancel();
+    $boleh = $boleh && ! $mp;
+    $aturS = $mp && Gate::check('stock') && ! $o->hold && $o->isOpen() && in_array($o->ext_status, ['READY_TO_SHIP', 'RETRY_SHIP']);
+    // Order marketplace hanya boleh diserah selepas penghantarannya diatur, dan statusnya kemudian ikut courier.
+    $gerak = $mp && ($minta || ($o->status === 'ready' && ! $o->arranged_at) || $o->status === 'shipped') ? null : $gerak;
     $gagal = $s ? null : $o->shipments->firstWhere('status', 'failed');
     $mesej = __("Hi :name, your order #:n from :shop is :total. Thank you!", ['name' => $o->name, 'n' => $o->number, 'shop' => auth()->user()->team->name, 'total' => rm($o->total)]).($o->tracking ? ' '.__('Tracking: :t (:c)', ['t' => $o->tracking, 'c' => __($o->courierInfo()['name'])]) : '');
 @endphp
 <x-layout :title="__('Order #:n', ['n' => $o->number])" at="orders" :tab="$o->hold ? 'hold' : $o->status" :back="route('orders', ['tab' => $o->hold ? 'hold' : $o->status])">
-@if ($o->hold)
+@if ($minta)
+<section class="kd perlu"><i><x-ico n="silang" s="22" /></i><div><strong>{{ __('Buyer wants to cancel') }}</strong><p>{{ $o->events->firstWhere('kind', 'asked')?->note ?: __('Answer before you pack this order.') }}</p></div>
+    @can('sales')<form method="post" action="{{ route('market.answer', $o) }}" class="dua-b">@csrf<button class="bt m" name="yes" value="1"><x-ico n="ok" />{{ __('Accept') }}</button><button class="bt" name="yes" value="0"><x-ico n="lori" />{{ __('Still send it') }}</button></form>@endcan</section>
+@elseif ($o->hold)
 <section class="kd perlu">
-    <i><x-ico :n="['address' => 'pin', 'stock' => 'stok', 'unpaid' => 'bank'][$o->hold]" s="22" /></i>
-    <div><strong>{{ Order::holdNames()[$o->hold] }}</strong><p>{{ ['address' => __('Add the address, postcode and city before this order can be processed.'), 'stock' => __('This order will be ready by itself once stock is added.'), 'unpaid' => __('Check that the money is in your bank account, then confirm it.')][$o->hold] }}</p></div>
+    <i><x-ico :n="['address' => 'pin', 'stock' => 'stok', 'unpaid' => 'bank', 'link' => 'sambung'][$o->hold]" s="22" /></i>
+    <div><strong>{{ Order::holdNames()[$o->hold] }}</strong><p>{{ ['address' => __('Add the address, postcode and city before this order can be processed.'), 'stock' => __('This order will be ready by itself once stock is added.'), 'unpaid' => $mp ? __('It moves on by itself once the buyer pays at Shopee.') : __('Check that the money is in your bank account, then confirm it.'), 'link' => __('Match the Shopee listing with a product so its stock can be set aside.')][$o->hold] }}</p></div>
     @can('sales')
     @if ($o->hold === 'address')<button class="bt h" data-buka="p-ubah"><x-ico n="pin" />{{ __('Complete address') }}</button>
-    @elseif ($o->hold === 'unpaid')<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt h"><x-ico n="ok" />{{ __('Confirm payment') }}</button></form>@endif
+    @elseif ($o->hold === 'unpaid' && ! $mp)<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt h"><x-ico n="ok" />{{ __('Confirm payment') }}</button></form>@endif
     @endcan
+    @if ($o->hold === 'link' && Gate::check('admin'))<a class="bt h" href="{{ route('market.listings', ['show' => 'loose', 'shop' => $o->market_shop_id]) }}"><x-ico n="sambung" />{{ __('Match product') }}</a>@endif
     @if ($o->hold === 'stock')<a class="bt h" href="{{ route('stock', ['search' => $o->items->count() === 1 ? $o->items[0]->sku : null]) }}"><x-ico n="stok" />{{ __('View stock') }}</a>@endif
 </section>
 @endif
@@ -30,9 +40,10 @@
     @endif
     <div class="tindak">
         @if ($gerak && ! $o->hold)<form method="post" action="{{ route('orders.move') }}">@csrf<input type="hidden" name="from" value="{{ $o->status }}"><button class="bt h" name="one" value="{{ $o->id }}"><x-ico :n="$gerak[0]" />{{ $gerak[1] }}</button></form>@endif
+        @if ($aturS)<form method="post" action="{{ route('market.pick') }}">@csrf<button @class(['bt', 'h' => ! $gerak, 'l' => $gerak]) name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Arrange shipment') }}</button></form>@endif
         @if ($o->canReturn())<a class="bt" href="{{ route('returns.create', $o) }}"><x-ico n="pulang" />{{ __('Return') }}</a>@endif
         @if (! in_array($o->status, Order::VOID))<a class="bt" href="{{ route('orders.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Print label') }}</a>@endif
-        <a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode($mesej) }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>
+        @if ($o->canCall())<a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode($mesej) }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@endif
         @can('sales')@if ($o->isOpen())<button class="bt" data-buka="p-ubah"><x-ico n="ubah" />{{ __('Edit') }}</button><button class="bt x" data-buka="p-batal"><x-ico n="silang" />{{ __('Cancel order') }}</button>@endif @endcan
     </div>
 </section>
@@ -51,15 +62,27 @@
         <section class="kd"><h2>{{ __('Returns') }}</h2><div class="baris">@foreach ($o->returns as $r)<a class="pr" href="{{ route('returns.show', $r) }}"><i class="ikon-r r-{{ $r->reason }}"><x-ico :n="$r::REASONS[$r->reason]" /></i><div><strong>{{ $r->reasonName() }}</strong><span class="kelabu">{{ bila($r->created_at) }}@if ($r->refund), {{ rm($r->refund) }}@endif</span></div><span class="st r-{{ $r->status }}">{{ $r->statusName() }}</span></a>@endforeach</div></section>
         @endif
         <section class="kd"><h2>{{ __('Receiver') }}</h2>
-            <dl class="butir"><dt>{{ __('Name') }}</dt><dd>@if ($o->customer && Gate::check('sales'))<a class="ln" href="{{ route('customers.show', $o->customer) }}">{{ $o->name }}</a>@else{{ $o->name }}@endif</dd><dt>{{ __('Phone') }}</dt><dd><a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a></dd><dt>{{ __('Address') }}</dt><dd>{{ $o->fullAddress() ?: __('Not filled in yet') }}</dd>@if ($o->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $o->note }}</dd>@endif</dl>
+            <dl class="butir"><dt>{{ __('Name') }}</dt><dd>@if ($o->customer && Gate::check('sales'))<a class="ln" href="{{ route('customers.show', $o->customer) }}">{{ $o->name }}</a>@else{{ $o->name }}@endif</dd><dt>{{ __('Phone') }}</dt><dd>@if ($o->canCall())<a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a>@else{{ $o->phone ?: __('Hidden by Shopee') }}@endif</dd><dt>{{ __('Address') }}</dt><dd>{{ $o->fullAddress() ?: __('Not filled in yet') }}</dd>@if ($o->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $o->note }}</dd>@endif</dl>
         </section>
+        @if ($mp)
+        <section class="kd"><h2>{{ __('Marketplace') }}</h2>
+            <div class="du"><span class="nk"><x-tanda :c="$o->channelInfo()" s="34" /><strong>{{ $o->shop?->name ?? $o->channelInfo()['name'] }}</strong></span></div>
+            <dl class="butir jarak-a"><dt>{{ __('Shopee order') }}</dt><dd>{{ $o->ext }}</dd>@if ($o->ship_by && $o->isOpen())<dt>{{ __('Ship by') }}</dt><dd>{{ bila($o->ship_by) }}</dd>@endif @if ($o->market_fee !== null && Gate::check('admin'))<dt>{{ __('Shopee fees') }}</dt><dd>{{ rm($o->market_fee) }}</dd><dt>{{ __('You receive') }}</dt><dd>{{ rm($o->total - $o->returns->where('status', '!=', 'cancelled')->sum('refund') - $o->market_fee) }}</dd>@endif</dl>
+        </section>
+        @endif
         <section class="kd"><h2>{{ __('Payment') }}</h2>
             <div class="du"><span>{{ $o->pay === 'paid' && $o->paid_at ? bila($o->paid_at) : Order::payNames()[$o->pay] }}</span><span class="st b-{{ $o->paid_at ? 'ok' : ($o->pay === 'cod' ? 'cod' : 'low') }}">{{ $o->paid_at ? __('Paid') : ($o->pay === 'cod' ? __('Collect :rm', ['rm' => rm($o->total)]) : __('Not paid')) }}</span></div>
+            @if ($mp && $o->paid_at && $o->market_fee === null)<p class="kelabu">{{ __('Shopee keeps the money until the order is completed.') }}</p>@endif
             @if ($o->paid_at)@if ($o->pay !== 'paid')<p class="kelabu">{{ bila($o->paid_at) }}</p>@endif @if ($o->payout && Gate::check('sales'))<a class="ln" href="{{ route('cod.show', $o->payout) }}">{{ __('View courier payment') }}</a>@endif @elseif ($o->pay === 'cod' && in_array($o->status, ['shipped', 'done']) && Gate::check('sales'))<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt"><x-ico n="duit" />{{ __('COD money received') }}</button></form>@endif
         </section>
         <section class="kd"><h2>{{ __('Courier') }}</h2>
             <div class="du"><span class="nk"><x-tanda :c="$o->courierInfo()" s="34" /><strong>{{ __($o->courierInfo()['name']) }}</strong></span></div>
-            @if ($s)
+            @if ($mp)
+            @php([$mt, $mw] = $o->marketStage())
+            <div class="tempahan">@if ($mt)<div class="du"><span class="st {{ $mw }}">{{ $mt }}</span></div>@endif
+                <dl class="butir"><dt>{{ __('Tracking') }}</dt><dd>{{ $o->tracking ?: ($o->arranged_at ? __('The courier has not given it yet') : __('Given after you arrange the shipment')) }}</dd></dl></div>
+            <div class="tindak">@if ($o->hasLabel())<a class="bt l" href="{{ route('shipments.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Shopee label') }}</a>@endif<form method="post" action="{{ route('market.refresh', $o) }}">@csrf<button class="bt"><x-ico n="semula" />{{ __('Update') }}</button></form></div>
+            @elseif ($s)
             <div class="tempahan">
                 <div class="du"><span class="st {{ $s->tone() }}">{{ $s->stage() }}</span><strong>{{ rm($s->price) }}</strong></div>
                 @if ($s->track_text)<p>{{ $s->track_text }}<span class="kelabu">{{ bila($s->track_at) }}</span></p>@endif
@@ -78,22 +101,24 @@
             @if ($boleh && $linked)<form method="post" action="{{ route('shipments.pick') }}">@csrf<button class="bt h besar" name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Compare prices and book') }}</button></form>
             @elseif ($boleh && Gate::check('admin'))<a class="ln" href="{{ route('courier') }}"><x-ico n="sambung" s="17" /> {{ __('Connect EasyParcel to book couriers here') }}</a>@endif
             @endif
-            @if (! $s && ! in_array($o->status, Order::VOID))<form method="post" action="{{ route('orders.tracking', $o) }}" class="jejak">@csrf @method('put')<label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" autocapitalize="characters" autocomplete="off" value="{{ old('tracking', $o->tracking) }}"></label><button class="bt l"><x-ico n="ok" />{{ __('Save') }}</button></form>@endif
+            @if (! $mp && ! $s && ! in_array($o->status, Order::VOID))<form method="post" action="{{ route('orders.tracking', $o) }}" class="jejak">@csrf @method('put')<label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" autocapitalize="characters" autocomplete="off" value="{{ old('tracking', $o->tracking) }}"></label><button class="bt l"><x-ico n="ok" />{{ __('Save') }}</button></form>@endif
         </section>
     </div>
 </div>
 @can('sales')@if ($o->isOpen())
 <x-panel id="p-ubah" :title="__('Edit order')" wide><form method="post" action="{{ route('orders.update', $o) }}">@csrf @method('put')
     @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('A courier is booked. Only the packer note can change unless you cancel the booking.') }}</span></p>@endif
-    <div class="medan2"><x-alamat :c="$o" />
+    @if ($mp)<p class="kelabu">{{ __('The address and courier come from Shopee.') }}</p>@endif
+    <div class="medan2">@unless ($mp)<x-alamat :c="$o" />
         <label class="md">{{ __('Courier') }}<select name="courier">@foreach ($couriers as $k => $x)<option value="{{ $k }}" @selected(old('courier', $o->courier) === $k)>{{ __($x['name']) }}</option>@endforeach</select></label>
-        <label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" value="{{ old('tracking', $o->tracking) }}"></label>
+        <label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" value="{{ old('tracking', $o->tracking) }}"></label>@endunless
         <label class="md pj">{{ __('Note for the packer') }}<textarea name="note" rows="2" maxlength="500">{{ old('note', $o->note) }}</textarea></label></div>
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
 <x-panel id="p-batal" :title="__('Cancel order #:n?', ['n' => $o->number])"><form method="post" action="{{ route('orders.cancel', $o) }}">@csrf
     @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('Cancel the courier booking first, then try again.') }}</span></p>@endif
     <p>{{ __('The products go back to being available for other orders. This cannot be undone.') }}</p>
-    <label class="md"><span>{{ __('Reason') }} <small>{{ __('(optional)') }}</small></span><input name="why" maxlength="300"></label>
+    @if ($mp && $o->ext_status !== 'CANCELLED')<label class="md">{{ __('Reason sent to Shopee') }}<select name="why">@foreach (\App\Support\MarketDesk::reasons() as $k => $n)<option value="{{ $k }}">{{ $n }}</option>@endforeach</select></label>@else
+    <label class="md"><span>{{ __('Reason') }} <small>{{ __('(optional)') }}</small></span><input name="why" maxlength="300"></label>@endif
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep order') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Cancel order') }}</button></div></form></x-panel>
 @endif @endcan
 @if ($s && $s->status === 'booked')@can('stock')

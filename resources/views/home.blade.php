@@ -3,6 +3,9 @@
     $bil = \App\Support\Dashboard::counts();
     $tiles = [['new', 'order', 'a', __('New orders'), ['tab' => 'new']], ['processing', 'kotak', 'b', __('Processing'), ['tab' => 'processing']], ['ready', 'lori', 'c', __('Waiting pickup'), ['tab' => 'ready']],
         ['address', 'pin', 'e', __('Incomplete address'), ['tab' => 'hold', 'hold' => 'address']], ['stock', 'stok', 'e', __('Not enough stock'), ['tab' => 'hold', 'hold' => 'stock']], ['unpaid', 'bank', 'e', __('Payment not confirmed'), ['tab' => 'hold', 'hold' => 'unpaid']]];
+    foreach ([['link', 'sambung', __('Product not matched')], ['cancel', 'silang', __('Buyer wants to cancel')]] as [$k, $i, $n]) {
+        $bil[$k] && $tiles[] = [$k, $i, 'e', $n, ['tab' => 'hold', 'hold' => $k]];
+    }
     // Dua set graf, order dan jualan. Butang menukar yang mana satu nampak.
     $draw = function (string $k) use ($today, $h) {
         $a = array_column($today['hours'], $k); $b = array_column($today['before'], $k);

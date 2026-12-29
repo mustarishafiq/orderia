@@ -25,7 +25,7 @@ class Team extends Model
         $mine = $this->settings['couriers'] ?? null;
         $out = [];
         foreach (config('orderia.couriers') as $k => $c) {
-            if ($mine === null || isset($mine[$k])) {
+            if (empty($c['hidden']) && ($mine === null || isset($mine[$k]))) {
                 $out[$k] = ['fee' => $mine[$k] ?? $c['fee']] + $c;
             }
         }

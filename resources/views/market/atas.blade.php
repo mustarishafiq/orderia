@@ -1,0 +1,1 @@
+<nav class="tabs" aria-label="{{ __('Marketplace') }}"><a href="{{ route('market') }}" @if ($tab === 'shops') aria-current="page" @endif>{{ __('Shops') }}</a><a @class(['merah' => $loose]) href="{{ route('market.listings') }}" @if ($tab === 'listings') aria-current="page" @endif>{{ __('Match products') }}@if ($loose)<em>{{ number_format($loose) }}</em>@endif</a></nav>

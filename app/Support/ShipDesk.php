@@ -33,7 +33,7 @@ class ShipDesk
     /** Order yang boleh ditempah sekarang. */
     public static function ready(Collection|array $ids)
     {
-        return Order::whereIn('id', $ids)->whereIn('status', ['new', 'processing', 'ready'])->whereNull('hold')->where('courier', '!=', 'self')->whereDoesntHave('shipment');
+        return Order::whereIn('id', $ids)->whereIn('status', ['new', 'processing', 'ready'])->whereNull('hold')->whereNull('ext')->where('courier', '!=', 'self')->whereDoesntHave('shipment');
     }
 
     /** Nombor yang courier di Malaysia boleh hubungi. */

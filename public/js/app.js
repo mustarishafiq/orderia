@@ -142,17 +142,36 @@ if (chk) {
 /* ---------- tempah courier ---------- */
 const kur = $('[data-kurier]');
 if (kur) {
-  const rows = $$('[data-baris]', kur).filter(r => $('select', r)), all = $('[data-semua-k]', kur), go = $('[data-tempah]', kur), low = $('[data-kurang-baki]', kur), bal = $('[data-baki]', kur);
+  const rows = $$('[data-baris]', kur).map(r => ({ r, on: $('[data-hantar-ni]', r), o: $$('input[type=radio]', r) })).filter(x => x.o.length), all = $$('[data-semua-k]', kur), go = $('[data-tempah]', kur), low = $('[data-kurang-baki]', kur), bal = $('[data-baki]', kur), bil = $('[data-bil-k]', kur);
+  const least = o => o.reduce((a, b) => +b.dataset.rm < +a.dataset.rm ? b : a);
+  const want = (x, k) => k === 'low' ? least(x.o) : x.o.find(o => o.dataset.k === (k === 'own' ? x.r.dataset.asal : k));
   const show = () => {
-    let sum = 0, n = 0; const by = {};
-    rows.forEach(r => { const s = $('select', r), o = s.selectedOptions[0], k = o.dataset.k; r.classList.toggle('tak', !k); if (!k) return; n++; sum += +o.dataset.rm; by[k] = (by[k] || 0) + 1; const t = $('[data-kira="' + k + '"] .tanda', kur).cloneNode(true); t.style.setProperty('--s', '38px'); $('.kt .tanda', r).replaceWith(t); });
+    let sum = 0, n = 0; const by = {}, use = rows.filter(x => x.on.checked);
+    rows.forEach(x => { x.r.classList.toggle('tak', !x.on.checked); x.o.forEach(o => o.disabled = !x.on.checked); });
+    use.forEach(x => { const o = x.o.find(o => o.checked); if (!o) return; n++; sum += +o.dataset.rm; by[o.dataset.k] = (by[o.dataset.k] || 0) + 1; });
     $$('[data-kira]', kur).forEach(d => { d.hidden = !by[d.dataset.kira]; $('strong', d).textContent = by[d.dataset.kira] || ''; });
-    $('[data-jumlah-k]', kur).textContent = rm(sum); kur.elements.seen.value = sum; go.disabled = !n;
-    const t = $('span', go); t.textContent = t.dataset.kata.replace(':n', n); if (low) low.hidden = sum <= +bal.dataset.baki;
+    all.forEach(b => b.setAttribute('aria-pressed', use.length > 0 && use.every(x => (want(x, b.dataset.semuaK) || (b.dataset.semuaK === 'own' ? least(x.o) : {})).checked)));
+    $('[data-jumlah-k]', kur).textContent = rm(sum); kur.elements.seen.value = sum; go.disabled = !n; bil.textContent = bil.dataset.bilK.replace(':n', n);
+    if (low) low.hidden = sum <= +bal.dataset.baki;
   };
-  all?.addEventListener('change', () => { if (!all.value) return; rows.forEach(r => { const s = $('select', r), o = [...s.options].filter(x => x.dataset.k), want = all.value === 'own' ? r.dataset.asal : all.value, hit = all.value === 'low' ? o[0] : o.find(x => x.dataset.k === want); if (hit) s.value = hit.value; }); show(); });
-  kur.addEventListener('change', e => { if (e.target.name?.startsWith('service')) { all.value = ''; show(); } });
-  addEventListener('pageshow', show); show();
+  all.forEach(b => b.addEventListener('click', () => { rows.forEach(x => { const o = want(x, b.dataset.semuaK) || (b.dataset.semuaK === 'own' && least(x.o)); if (o) o.checked = true; }); show(); }));
+  kur.addEventListener('change', show); addEventListener('pageshow', show); show();
+}
+
+/* ---------- atur penghantaran marketplace ---------- */
+const atur = $('[data-atur]');
+if (atur) {
+  const out = $('[data-bil-a]', atur), day = $('[data-hari]', atur), show = () => { const n = $$('[name="ids[]"]:checked', atur).length; out.textContent = out.dataset.bilA.replace(':n', n); $('[data-hantar-a]', atur).disabled = !n; };
+  const how = () => { const k = $('[name=how]:checked', atur)?.value; if (!k) return; if (day) day.hidden = k === 'drop'; $$('[data-baris]', atur).forEach(r => { const i = $('input', r), can = !!r.dataset[k]; if (i.disabled !== !can) { i.disabled = !can; i.checked = can; } r.classList.toggle('tak', !can); }); show(); };
+  atur.addEventListener('change', e => e.target.name === 'how' ? how() : show()); addEventListener('pageshow', how); how();
+}
+
+/* ---------- padan iklan marketplace dengan produk ---------- */
+const padan = $('#p-padan');
+if (padan) {
+  const cari = $('[data-tapis-produk]', padan), saring = () => { const w = cari.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; $$('.pdn', padan).forEach(p => { p.hidden = !w.every(x => p.dataset.kata.includes(x)); n += !p.hidden; }); $('[data-tiada-p]', padan).hidden = n > 0; };
+  cari.addEventListener('input', saring); cari.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault());
+  document.addEventListener('click', e => { const b = e.target.closest('[data-padan]'); if (!b) return; const f = $('form', padan); f.action = b.dataset.padan; $('[data-iklan]', padan).textContent = b.dataset.nama; f.reset(); $$('[type=radio]', f).forEach(r => r.checked = r.value === b.dataset.kini); $('[data-lepas]', padan).hidden = !b.dataset.kini; saring(); open('p-padan'); cari.focus(); });
 }
 
 /* ---------- bayaran COD ---------- */

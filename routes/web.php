@@ -5,6 +5,8 @@ use App\Http\Controllers\CodController;
 use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MarketController;
+use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
@@ -71,6 +73,25 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('shipments/{batch}/give-up', [ShipmentController::class, 'giveUp'])->whereNumber('batch')->name('shipments.giveup');
         Route::post('shipments/refresh', [ShipmentController::class, 'refresh'])->middleware('throttle:20,1')->name('shipments.refresh');
         Route::post('shipments/{shipment}/cancel', [ShipmentController::class, 'cancel'])->whereNumber('shipment')->name('shipments.cancel');
+    });
+
+    Route::post('market/orders/{order}/refresh', [MarketShipController::class, 'refresh'])->middleware('throttle:30,1')->name('market.refresh');
+    Route::post('market/orders/{order}/answer', [MarketShipController::class, 'answer'])->middleware('can:sales')->name('market.answer');
+    Route::middleware('can:stock')->group(function () {
+        Route::post('market/ship/pick', [MarketShipController::class, 'pick'])->name('market.pick');
+        Route::get('market/ship', [MarketShipController::class, 'create'])->name('market.ship');
+        Route::post('market/ship', [MarketShipController::class, 'store']);
+    });
+    Route::middleware('can:admin')->group(function () {
+        Route::get('market', [MarketController::class, 'index'])->name('market');
+        Route::post('market/connect', [MarketController::class, 'connect'])->name('market.connect');
+        Route::get('market/callback', [MarketController::class, 'callback'])->name('market.callback');
+        Route::get('market/listings', [MarketController::class, 'listings'])->name('market.listings');
+        Route::post('market/listings/products', [MarketController::class, 'make'])->name('market.make');
+        Route::put('market/listings/{listing}', [MarketController::class, 'link'])->name('market.link');
+        Route::post('market/{shop}/sync', [MarketController::class, 'sync'])->middleware('throttle:20,1')->name('market.sync');
+        Route::put('market/{shop}/stock', [MarketController::class, 'stock'])->name('market.stock');
+        Route::delete('market/{shop}', [MarketController::class, 'disconnect'])->name('market.off');
     });
 
     Route::middleware('can:sales')->group(function () {

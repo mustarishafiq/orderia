@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Customer;
+use App\Models\Listing;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\Product;
@@ -67,6 +68,84 @@ class OrderDesk
     }
 
     /**
+     * Order dari marketplace. Pembeli tak dimasukkan dalam senarai pelanggan, sebab nombor dan namanya biasanya disembunyikan.
+     *
+     * @param  array<int,array{listing_id:int,product_id:?int,name:string,variant:?string,sku:string,price:int,qty:int}>  $lines
+     */
+    public static function take(array $d, array $lines, int $teamId): Order
+    {
+        return DB::transaction(function () use ($d, $lines, $teamId) {
+            $team = Team::lockForUpdate()->find($teamId);
+            $sub = array_sum(array_map(fn ($l) => $l['price'] * $l['qty'], $lines));
+            $o = Order::create($d + ['number' => $team->next_order, 'pay' => 'paid', 'subtotal' => $sub, 'shipping' => 0, 'discount' => 0, 'total' => $sub]);
+            $team->increment('next_order');
+            $cost = Product::whereIn('id', array_filter(array_column($lines, 'product_id')))->pluck('cost', 'id');
+            $o->items()->createMany(array_map(fn ($l) => $l + ['cost' => $cost[$l['product_id']] ?? 0], $lines));
+            self::log($o->id, null, 'created', $o->channelInfo()['name'].' '.$o->ext);
+            self::reserve($o);
+            self::check($o);
+
+            return $o;
+        }, 3);
+    }
+
+    /** Maklumat baharu daripada marketplace. */
+    public static function refresh(Order $o, array $d): void
+    {
+        DB::transaction(function () use ($o, $d) {
+            $o = self::lock($o);
+            $o->fill($d);
+            if ($o->isDirty()) {
+                $o->save();
+                self::check($o);
+            }
+        }, 3);
+    }
+
+    /** Marketplace batalkan sebahagian barang. @param array<int,int> $qty id iklan => bilangan yang tinggal */
+    public static function resize(Order $o, array $qty): void
+    {
+        DB::transaction(function () use ($o, $qty) {
+            $o = self::lock($o);
+            $was = $o->items()->pluck('qty', 'listing_id')->all();
+            ksort($was);
+            ksort($qty);
+            if (! $o->isOpen() || ! array_filter($qty) || $was == $qty || array_diff_key($was, $qty)) {
+                return;
+            }
+            self::release($o);
+            foreach ($o->items as $i) {
+                $qty[$i->listing_id] ? $i->update(['qty' => $qty[$i->listing_id]]) : $i->delete();
+            }
+            $sub = (int) $o->items()->sum(DB::raw('price * qty'));
+            $o->update(['stock_held' => false, 'subtotal' => $sub, 'total' => $sub]);
+            self::log($o->id, null, 'resized');
+            self::reserve($o);
+            self::check($o);
+        }, 3);
+    }
+
+    /** Iklan baru dipadankan, jadi order yang menunggunya boleh jalan. @return array<int,int> id order */
+    public static function linked(Listing $l): array
+    {
+        $ids = Order::where('status', 'new')->whereHas('items', fn ($q) => $q->where('listing_id', $l->id)->whereNull('product_id'))->orderBy('id')->pluck('id');
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($id, $l) {
+                $o = Order::lockForUpdate()->find($id);
+                if (! $o || $o->status !== 'new' || $o->stock_held) {
+                    return;
+                }
+                $o->items()->where('listing_id', $l->id)->whereNull('product_id')->update(['product_id' => $l->product_id, 'cost' => $l->product->cost]);
+                self::log($id, null, 'linked', trim($l->product->name.' '.$l->product->variant));
+                self::reserve($o);
+                self::check($o);
+            }, 3);
+        }
+
+        return $ids->all();
+    }
+
+    /**
      * Gerakkan order ke langkah seterusnya. Order yang dah bergerak atau ada masalah dilangkau,
      * jadi dua orang yang tekan serentak tak akan tolak stok dua kali.
      *
@@ -79,6 +158,12 @@ class OrderDesk
         foreach (collect($ids)->chunk(self::CHUNK) as $chunk) {
             $n += DB::transaction(function () use ($chunk, $from, $to, $by) {
                 $ok = Order::whereIn('id', $chunk)->where('status', $from)->when($from === 'new', fn ($q) => $q->whereNull('hold'))
+                    // Order marketplace: tunggu jawapan kalau pembeli minta batal, dan hanya bergerak keluar bila marketplace dah tahu.
+                    ->where(fn ($q) => $q->whereNull('ext')->orWhere(fn ($m) => match ($from) {
+                        'ready' => $m->whereIn('ext_status', ['PROCESSED', 'SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN']),
+                        'shipped' => $m->whereIn('ext_status', ['TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN']),
+                        default => $m->where('ext_status', '!=', 'IN_CANCEL'),
+                    }))
                     // Parcel yang sedang balik belum tentu sampai kepada pelanggan.
                     ->when($from === 'shipped', fn ($q) => $q->whereDoesntHave('returns', fn ($r) => $r->where('status', 'waiting')))
                     ->orderBy('id')->lockForUpdate()->pluck('id');
@@ -114,7 +199,7 @@ class OrderDesk
         StockMove::insert($moves);
     }
 
-    public static function cancel(Order $o, User $by, ?string $why = null): void
+    public static function cancel(Order $o, ?User $by, ?string $why = null): void
     {
         DB::transaction(function () use ($o, $by, $why) {
             $o = self::lock($o);
@@ -124,24 +209,19 @@ class OrderDesk
             if ($o->shipment()->exists()) {
                 throw ValidationException::withMessages(['status' => __('Cancel the courier booking first, then try again.')]);
             }
-            $freed = $o->stock_held;
-            if ($freed) {
-                foreach (self::need($o) as $id => $q) {
-                    Product::whereKey($id)->lockForUpdate()->first()->decrement('reserved', $q);
-                }
-            }
+            self::release($o);
             $o->update(['status' => 'cancelled', 'hold' => null, 'stock_held' => false, 'cancelled_at' => now()]);
             self::log($o->id, $by, 'cancelled', $why);
         }, 3);
         // Stok yang lepas mungkin cukup untuk order lain yang sedang menunggu.
-        self::fill($o->items()->pluck('product_id')->all());
+        self::fill($o->items()->whereNotNull('product_id')->pluck('product_id')->all());
     }
 
     public static function confirmPaid(Order $o, User $by): void
     {
         DB::transaction(function () use ($o, $by) {
             $o = self::lock($o);
-            if ($o->paid_at || in_array($o->status, Order::VOID, true)) {
+            if ($o->paid_at || $o->fromMarket() || in_array($o->status, Order::VOID, true)) {
                 return;
             }
             $o->update(['paid_at' => now()]);
@@ -157,6 +237,10 @@ class OrderDesk
             $o = self::lock($o);
             if (! $o->isOpen()) {
                 $d = array_intersect_key($d, ['tracking' => 1, 'note' => 1]);
+            }
+            // Alamat, courier dan tracking datang daripada marketplace.
+            if ($o->fromMarket()) {
+                $d = array_intersect_key($d, ['note' => 1]);
             }
             $o->fill($d);
             // Courier dah pegang alamat lama. Nota untuk staf packing masih boleh ditukar.
@@ -221,6 +305,9 @@ class OrderDesk
     /** Tempah semua barang, atau tiada langsung kalau satu pun tak cukup. */
     private static function reserve(Order $o): bool
     {
+        if ($o->items()->whereNull('product_id')->exists()) {
+            return false;
+        }
         $need = self::need($o);
         $products = Product::whereIn('id', array_keys($need))->orderBy('id')->lockForUpdate()->get();
         if ($products->contains(fn ($p) => $p->free() < $need[$p->id])) {
@@ -234,10 +321,17 @@ class OrderDesk
         return true;
     }
 
-    /** @return array<int,int> */
+    private static function release(Order $o): void
+    {
+        foreach ($o->stock_held ? self::need($o) : [] as $id => $q) {
+            Product::whereKey($id)->lockForUpdate()->first()->decrement('reserved', $q);
+        }
+    }
+
+    /** Dua iklan boleh menuju produk yang sama. @return array<int,int> */
     private static function need(Order $o): array
     {
-        return $o->items()->orderBy('product_id')->pluck('qty', 'product_id')->all();
+        return $o->items()->toBase()->whereNotNull('product_id')->groupBy('product_id')->orderBy('product_id')->selectRaw('product_id, sum(qty) as n')->pluck('n', 'product_id')->map(fn ($n) => (int) $n)->all();
     }
 
     private static function check(Order $o): void
@@ -246,6 +340,8 @@ class OrderDesk
             return;
         }
         $o->update(['hold' => match (true) {
+            $o->fromMarket() && $o->ext_status === 'UNPAID' => 'unpaid',
+            $o->fromMarket() => $o->stock_held ? null : ($o->items()->whereNull('product_id')->exists() ? 'link' : 'stock'),
             $o->courier !== 'self' && ! ($o->address && $o->postcode && $o->city) => 'address',
             ! $o->stock_held => 'stock',
             $o->pay === 'bank' && ! $o->paid_at => 'unpaid',
