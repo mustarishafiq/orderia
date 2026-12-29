@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Product;
+use App\Models\StockMove;
+use App\Support\OrderDesk;
+use App\Support\Photos;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class ProductController extends Controller
+{
+    public function index(Request $r)
+    {
+        return view('products.index', $this->rows($r));
+    }
+
+    public function stock(Request $r)
+    {
+        return view('products.stock', $this->rows($r));
+    }
+
+    private function rows(Request $r): array
+    {
+        $tab = in_array($r->input('tab'), ['low', 'out', 'off'], true) ? $r->input('tab') : 'all';
+        $q = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
+        $live = fn () => Product::where('active', true);
+
+        return [
+            'tab' => $tab, 'search' => $q,
+            'products' => Product::where('active', $tab !== 'off')->level($tab)->search($q)->orderBy('name')->orderBy('variant')->paginate(30)->withQueryString(),
+            'tabs' => ['all' => [__('All'), $live()->count()], 'low' => [__('Low stock'), $live()->level('low')->count()], 'out' => [__('Out of stock'), $live()->level('out')->count()]]
+                + ($r->user()->isAdmin() ? ['off' => [__('Not sold'), Product::where('active', false)->count()]] : []),
+        ];
+    }
+
+    public function history(Request $r)
+    {
+        $p = $r->integer('product') ? Product::find($r->integer('product')) : null;
+
+        return view('products.history', ['p' => $p, 'moves' => StockMove::with(['product', 'user', 'order'])->when($p, fn ($q) => $q->where('product_id', $p->id))->orderByDesc('id')->simplePaginate(40)->withQueryString()]);
+    }
+
+    public function store(Request $r)
+    {
+        $d = $this->fields($r) + $r->validate(['on_hand' => 'nullable|integer|min:0|max:9999999']);
+        $n = (int) ($d['on_hand'] ?? 0);
+        unset($d['on_hand']);
+        $d['photo'] = Photos::store($r->file('photo'), 640);
+        $p = DB::transaction(function () use ($d, $n, $r) {
+            $p = Product::create($d);
+            $n && OrderDesk::adjust($p, $n, false, $r->user(), __('Opening stock'));
+
+            return $p;
+        });
+
+        return redirect()->route('products')->with('ok', __(':p added.', ['p' => $p->name]));
+    }
+
+    public function update(Request $r, Product $product)
+    {
+        $d = $this->fields($r, $product) + ['active' => $r->boolean('active')];
+        unset($d['photo']);
+        $old = $product->photo;
+        if ($new = Photos::store($r->file('photo'), 640)) {
+            $d['photo'] = $new;
+        }
+        $product->update($d);
+        $new && Photos::drop($old);
+
+        return back()->with('ok', __('Saved.'));
+    }
+
+    public function adjust(Request $r, Product $product)
+    {
+        $d = $r->validate(['kind' => 'required|in:in,out,count', 'qty' => ['required', 'integer', $r->input('kind') === 'count' ? 'min:0' : 'min:1', 'max:9999999'], 'note' => 'nullable|string|max:200']);
+        $n = (int) $d['qty'];
+        $freed = OrderDesk::adjust($product, $d['kind'] === 'out' ? -$n : $n, $d['kind'] === 'count', $r->user(), $d['note'] ?? null);
+        $say = __('Stock for :p is now :n.', ['p' => $product->name, 'n' => number_format($product->fresh()->on_hand)]);
+
+        return back()->with('ok', $freed ? $say.' '.__(':n waiting orders now have enough stock.', ['n' => number_format($freed)]) : $say);
+    }
+
+    private function fields(Request $r, ?Product $p = null): array
+    {
+        $r->merge(['sku' => Str::upper(Str::squish((string) $r->input('sku')))]);
+        $d = $r->validate([
+            'name' => 'required|string|max:120', 'variant' => 'nullable|string|max:60',
+            'sku' => ['required', 'string', 'max:60', Rule::unique('products')->where('team_id', $r->user()->team_id)->ignore($p?->id)],
+            'price' => 'required|numeric|min:0|max:999999', 'cost' => 'nullable|numeric|min:0|max:999999',
+            'low_at' => 'nullable|integer|min:0|max:9999999', 'photo' => Photos::RULES,
+        ], ['sku.unique' => __('This SKU is already used by another product.')]);
+
+        return ['price' => sen($d['price']), 'cost' => sen($d['cost'] ?? 0), 'low_at' => (int) ($d['low_at'] ?? 0)] + $d;
+    }
+}

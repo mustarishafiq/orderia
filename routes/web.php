@@ -1,0 +1,68 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\SettingController;
+use App\Support\Photos;
+use Illuminate\Support\Facades\Route;
+
+Route::post('language/{locale}', [SettingController::class, 'language'])->middleware('throttle:60,1')->name('language');
+Route::middleware('guest')->group(function () {
+    Route::get('login', [AuthController::class, 'login'])->name('login');
+    Route::post('login', [AuthController::class, 'enter'])->middleware('throttle:masuk');
+    Route::get('register', [AuthController::class, 'register'])->name('register');
+    Route::post('register', [AuthController::class, 'signUp'])->middleware('throttle:daftar');
+    Route::get('forgot-password', [AuthController::class, 'forgot'])->name('password.request');
+    Route::post('forgot-password', [AuthController::class, 'sendReset'])->middleware('throttle:daftar');
+    Route::get('password/{token}', [AuthController::class, 'reset'])->name('password.reset');
+    Route::post('password', [AuthController::class, 'saveReset'])->middleware('throttle:masuk')->name('password.save');
+});
+Route::get('invite/{token}', [AuthController::class, 'invite'])->middleware('throttle:masuk')->name('invite');
+Route::post('invite/{token}', [AuthController::class, 'accept'])->middleware('throttle:masuk');
+
+Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
+    Route::post('logout', [AuthController::class, 'leave'])->name('logout');
+    Route::get('/', HomeController::class)->name('home');
+    Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');
+
+    Route::get('orders', [OrderController::class, 'index'])->name('orders');
+    Route::match(['get', 'post'], 'orders/labels', [OrderController::class, 'labels'])->name('orders.labels');
+    Route::post('orders/move', [OrderController::class, 'move'])->name('orders.move');
+    Route::get('orders/{order}', [OrderController::class, 'show'])->whereNumber('order')->name('orders.show');
+    Route::put('orders/{order}/tracking', [OrderController::class, 'tracking'])->name('orders.tracking');
+    Route::middleware('can:sales')->group(function () {
+        Route::get('orders/new', [OrderController::class, 'create'])->name('orders.create');
+        Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::get('orders/export.csv', [OrderController::class, 'csv'])->middleware('throttle:10,1')->name('orders.csv');
+        Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+        Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
+        Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+
+        Route::get('customers', [CustomerController::class, 'index'])->name('customers');
+        Route::get('customers/find', [CustomerController::class, 'find'])->middleware('throttle:120,1')->name('customers.find');
+        Route::get('customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
+        Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+    });
+
+    Route::get('products', [ProductController::class, 'index'])->name('products');
+    Route::get('stock', [ProductController::class, 'stock'])->name('stock');
+    Route::get('stock/history', [ProductController::class, 'history'])->name('stock.history');
+    Route::post('stock/{product}', [ProductController::class, 'adjust'])->middleware('can:stock')->name('stock.adjust');
+    Route::middleware('can:admin')->group(function () {
+        Route::post('products', [ProductController::class, 'store'])->name('products.store');
+        Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
+        Route::get('settings', [SettingController::class, 'index'])->name('settings');
+        Route::put('settings', [SettingController::class, 'save']);
+        Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
+        Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
+        Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');
+    });
+    Route::get('account', [SettingController::class, 'account'])->name('account');
+    Route::put('account', [SettingController::class, 'saveAccount']);
+});
+
+// Supaya halaman 404 pun ikut bahasa pilihan.
+Route::fallback(fn () => abort(404));

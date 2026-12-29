@@ -1,0 +1,106 @@
+@php
+    $s = $today['sum']; $h = $today['hour'];
+    $bil = \App\Support\Dashboard::counts();
+    $tiles = [['new', 'order', 'a', __('New orders'), ['tab' => 'new']], ['processing', 'kotak', 'b', __('Processing'), ['tab' => 'processing']], ['ready', 'lori', 'c', __('Waiting pickup'), ['tab' => 'ready']],
+        ['address', 'pin', 'e', __('Incomplete address'), ['tab' => 'hold', 'hold' => 'address']], ['stock', 'stok', 'e', __('Not enough stock'), ['tab' => 'hold', 'hold' => 'stock']], ['unpaid', 'bank', 'e', __('Payment not confirmed'), ['tab' => 'hold', 'hold' => 'unpaid']]];
+    // Dua set graf, order dan jualan. Butang menukar yang mana satu nampak.
+    $draw = function (string $k) use ($today, $h) {
+        $a = array_column($today['hours'], $k); $b = array_column($today['before'], $k);
+        $max = max(1, max($a), max($b)); $div = $k === 'rm' ? 100 : 1; $v = $max / $div;
+        // Puncak paksi sentiasa boleh dibahagi empat, supaya tak keluar 2.5 order.
+        $e = 10 ** max(0, floor(log10($v)));
+        $top = $v <= 4 ? 4 : ($v <= 8 ? 8 : 12);
+        foreach ($e >= 10 ? [1.2, 1.6, 2, 4, 6, 8, 12] : [] as $m) {
+            if ($v <= ($top = $m * $e)) {
+                break;
+            }
+        }
+        $pt = fn ($i, $n) => round($i / 23 * 1000, 1).','.round(200 - $n / $div / $top * 200, 1);
+        $line = fn ($r, $to) => implode(' ', array_map(fn ($i) => $pt($i, $r[$i]), range(0, $to)));
+        return ['a' => $line($a, $h), 'b' => $line($b, 23), 'fill' => "0,200 ".$line($a, $h).' '.round($h / 23 * 1000, 1).',200', 'x' => $h / 23 * 100, 'y' => 100 - $a[$h] / $div / $top * 100,
+            'ticks' => array_map(fn ($f) => number_format($top * $f), [1, .75, .5, .25, 0]), 'av' => $a, 'bv' => $b];
+    };
+    $g = ['n' => $draw('n'), 'rm' => $draw('rm')];
+@endphp
+<x-layout :title="__('Dashboard')" at="home">
+@unless ($hasProduct)
+<section class="kd mula"><img src="{{ asset('img/logo-tanda.svg') }}" alt="" width="64" height="64"><div><h2>{{ __('Welcome to Orderia') }}</h2><p>{{ __('Start by adding the products you sell. After that you can create your first order.') }}</p></div>@can('admin')<a class="bt h" href="{{ route('products') }}#p-baru"><x-ico n="tambah" />{{ __('Add product') }}</a>@endcan</section>
+@endunless
+<section class="kd">
+    <h2>{{ __('To do') }}</h2>
+    <div class="tugas">
+        @foreach ($tiles as [$k, $i, $w, $n, $q])
+        <a class="t{{ $bil[$k] || $w !== 'e' ? $w : 'f' }}" href="{{ route('orders', $q) }}"><i><x-ico :n="$i" s="21" /></i><b>{{ number_format($bil[$k]) }}</b><span>{{ $n }}</span></a>
+        @endforeach
+    </div>
+</section>
+<div class="g2">
+    <section class="kd" data-graf>
+        <div class="kh"><h2>{{ __('Sales today') }}</h2><span class="kelabu">{{ __(':d, until :t', ['d' => tarikh(now()), 't' => now()->format('H:i')]) }}</span></div>
+        <div class="mt">
+            @foreach ([['n', __('Orders'), number_format($s['n'])], ['rm', __('Sales'), rm($s['rm'])], ['avg', __('Average order'), rm($s['avg'])]] as [$k, $n, $v])
+            <{{ $k === 'avg' ? 'div' : 'button type=button' }} class="m-{{ $k }}" @if ($k !== 'avg') data-pilih-graf="{{ $k }}" aria-pressed="{{ $k === 'n' ? 'true' : 'false' }}" @endif><span>{{ $n }}</span><b>{{ $v }}</b><small>@if (($u = $today['up'][$k]) === null){{ __('No orders at this time yesterday') }}@else<strong @class(['naik' => $u >= 0, 'turun' => $u < 0])>{{ $u >= 0 ? '+' : '' }}{{ $u }}%</strong> {{ __('from yesterday') }}@endif</small></{{ $k === 'avg' ? 'div' : 'button' }}>
+            @endforeach
+        </div>
+        <div class="petunjuk"><span><i class="p1"></i>{{ __('Today') }}</span><span><i class="p2"></i>{{ __('Yesterday') }}</span></div>
+        @foreach ($g as $k => $x)
+        <div class="graf" data-graf-{{ $k }} @if ($k !== 'n') hidden @endif role="img" aria-label="{{ $k === 'n' ? __('Orders per hour, today against yesterday') : __('Sales per hour in RM, today against yesterday') }}">
+            <div class="gy">@foreach ($x['ticks'] as $t)<span>{{ $t }}</span>@endforeach</div>
+            <div class="gk">
+                <svg viewBox="0 0 1000 200" preserveAspectRatio="none"><defs><linearGradient id="g{{ $k }}" x2="0" y2="1"><stop stop-color="#0d9486" stop-opacity=".34"/><stop offset="1" stop-color="#0d9486" stop-opacity=".02"/></linearGradient></defs>
+                    @foreach ([0, 50, 100, 150, 200] as $y)<path class="grid" d="M0 {{ $y }}H1000"/>@endforeach
+                    <polygon points="{{ $x['fill'] }}" fill="url(#g{{ $k }})"/><polyline class="lb" points="{{ $x['b'] }}"/><polyline class="la" points="{{ $x['a'] }}"/></svg>
+                <i class="titik" style="left: {{ $x['x'] }}%; top: {{ $x['y'] }}%"></i>
+                <div class="hv">@for ($i = 0; $i < 24; $i++)<span tabindex="-1"><em @class(['kanan' => $i > 15])><b>{{ sprintf('%02d:00', $i) }}</b>@if ($i <= $h)<span>{{ __('Today') }} {{ $k === 'rm' ? rm($x['av'][$i]) : $x['av'][$i] }}</span>@endif<span>{{ __('Yesterday') }} {{ $k === 'rm' ? rm($x['bv'][$i]) : $x['bv'][$i] }}</span></em></span>@endfor</div>
+            </div>
+            <div class="gx"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+        </div>
+        @endforeach
+    </section>
+    <section class="kd">
+        <h2>{{ __('Sales by channel') }}</h2>
+        @if ($today['channels']->isEmpty())
+        <p class="kosong"><x-ico n="order" s="30" />{{ __('No orders yet today.') }}</p>
+        @else
+        <div class="susun" aria-hidden="true">@foreach ($today['channels'] as $c)<i style="flex: {{ max(1, $c['rm']) }}; background: {{ $c['color'] }}"></i>@endforeach</div>
+        <div class="baris">
+            @foreach ($today['channels'] as $c)
+            <a class="sal" href="{{ route('orders', ['tab' => 'all', 'channel' => $c['key']]) }}"><x-tanda :c="$c" s="36" /><div><div class="du"><strong>{{ $c['name'] }}</strong><strong>{{ rm($c['rm']) }}</strong></div><div class="bar"><i style="width: {{ $c['pct'] }}%; background: {{ $c['color'] }}"></i></div><div class="du kelabu"><span>{{ __(':n orders', ['n' => number_format($c['n'])]) }}</span><span>{{ $c['pct'] }}%</span></div></div></a>
+            @endforeach
+        </div>
+        @endif
+    </section>
+</div>
+<div class="g3">
+    <section class="kd">
+        <div class="kh"><h2>{{ __('Best sellers') }}</h2><span class="kelabu">{{ __('Last 7 days') }}</span></div>
+        <div class="baris">
+            @forelse ($best as $p)
+            <div class="pr"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant ? $p->variant.', ' : '' }}{{ __(':n units', ['n' => number_format($p->qty)]) }}</span></div><strong>{{ rm($p->rm) }}</strong></div>
+            @empty
+            <p class="kosong"><x-ico n="kotak" s="30" />{{ __('No sales in the last 7 days.') }}</p>
+            @endforelse
+        </div>
+    </section>
+    <section class="kd">
+        <h2>{{ __('Parcels by courier') }}</h2>
+        <div class="baris">
+            @forelse ($pickup as $c)
+            <a class="sal" href="{{ route('orders', ['tab' => 'ready', 'courier' => $c['key']]) }}"><x-tanda :c="$c" s="38" /><div><div class="du"><strong>{{ __($c['name']) }}</strong><span>{{ __(':a of :b packed', ['a' => number_format($c['ready']), 'b' => number_format($c['n'])]) }}</span></div><div class="bar"><i style="width: {{ $c['n'] ? $c['ready'] / $c['n'] * 100 : 0 }}%; background: {{ $c['color'] }}"></i></div></div></a>
+            @empty
+            <p class="kosong"><x-ico n="lori" s="30" />{{ __('No parcels to send.') }}</p>
+            @endforelse
+        </div>
+    </section>
+    <section class="kd">
+        <div class="kh"><h2>{{ __('Stock to top up') }}</h2><a class="ln" href="{{ route('stock') }}">{{ __('View stock') }}<x-ico n="kanan" s="16" /></a></div>
+        <div class="baris">
+            @forelse ($low as $p)
+            <a class="pr" href="{{ route('stock', ['search' => $p->sku]) }}"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ __(':a left, minimum :b', ['a' => number_format($p->free()), 'b' => number_format($p->low_at)]) }}</span><div class="bar"><i class="b-{{ $p->level() }}" style="width: {{ $p->low_at ? max(3, min(100, $p->free() / $p->low_at * 100)) : 3 }}%"></i></div></div><span class="st s-{{ $p->level() }}">{{ $p->levelName() }}</span></a>
+            @empty
+            <p class="kosong"><x-ico n="ok" s="30" />{{ __('All products have enough stock.') }}</p>
+            @endforelse
+        </div>
+    </section>
+</div>
+</x-layout>

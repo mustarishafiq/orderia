@@ -1,0 +1,2 @@
+@props(['h', 'p'])
+<!doctype html><html lang="{{ app()->getLocale() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ $h }}</title><link rel="stylesheet" href="{{ asset('css/app.css') }}"></head><body><main class="ralat"><img src="{{ asset('img/logo-tanda.svg') }}" alt="" width="72" height="72"><h1>{{ $h }}</h1><p>{{ $p }}</p><a class="bt h" href="{{ url('/') }}"><x-ico n="utama" />{{ __('Go to the dashboard') }}</a></main></body></html>

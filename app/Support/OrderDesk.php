@@ -1,0 +1,256 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\OrderEvent;
+use App\Models\Product;
+use App\Models\StockMove;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Semua perubahan order dan stok melalui kelas ni.
+ *
+ * Stok ditempah (reserved) sebaik order dibuat, dan hanya keluar dari rak (on_hand)
+ * bila parcel diserah kepada courier. Kunci diambil ikut susunan sama setiap kali,
+ * order dulu kemudian produk ikut id, supaya dua orang yang kerja serentak tak tersangkut.
+ */
+class OrderDesk
+{
+    private const CHUNK = 200;
+
+    /** @param array<int,int> $qty id produk => bilangan */
+    public static function create(array $d, array $qty, User $by): Order
+    {
+        $old = fn () => empty($d['token']) ? null : Order::where('token', $d['token'])->first();
+
+        return $old() ?? DB::transaction(function () use ($d, $qty, $by, $old) {
+            $team = Team::lockForUpdate()->find($by->team_id);
+            if ($o = $old()) {
+                return $o;
+            }
+            $products = Product::where('active', true)->whereIn('id', array_keys($qty))->orderBy('id')->get();
+            if ($products->isEmpty() || $products->count() !== count($qty)) {
+                throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Choose again.')]);
+            }
+            $sub = $products->sum(fn ($p) => $p->price * $qty[$p->id]);
+            if ($d['discount'] > $sub + $d['shipping']) {
+                throw ValidationException::withMessages(['discount' => __('The discount is more than the order total.')]);
+            }
+            $address = array_intersect_key($d, array_flip(['address', 'postcode', 'city', 'state']));
+            $c = Customer::firstOrNew(['phone' => $d['phone']]);
+            $c->fill(['name' => $d['name']] + (array_filter($address) ? $address : []))->save();
+
+            $o = Order::create($address + [
+                'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
+                'customer_id' => $c->id, 'user_id' => $by->id, 'name' => $d['name'], 'phone' => $d['phone'],
+                'courier' => $d['courier'], 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
+                'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $d['discount'],
+                'total' => $sub + $d['shipping'] - $d['discount'], 'note' => $d['note'] ?? null,
+            ]);
+            $team->increment('next_order');
+            $o->items()->createMany($products->map(fn ($p) => [
+                'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
+                'price' => $p->price, 'cost' => $p->cost, 'qty' => $qty[$p->id],
+            ]));
+            self::log($o->id, $by, 'created');
+            self::reserve($o);
+            self::check($o);
+
+            return $o;
+        }, 3);
+    }
+
+    /**
+     * Gerakkan order ke langkah seterusnya. Order yang dah bergerak atau ada masalah dilangkau,
+     * jadi dua orang yang tekan serentak tak akan tolak stok dua kali.
+     *
+     * @return int bilangan order yang betul-betul bergerak
+     */
+    public static function advance(Collection|array $ids, string $from, User $by): int
+    {
+        $to = Order::NEXT[$from] ?? throw new \LogicException("Tiada langkah selepas $from.");
+        $n = 0;
+        foreach (collect($ids)->chunk(self::CHUNK) as $chunk) {
+            $n += DB::transaction(function () use ($chunk, $from, $to, $by) {
+                $ok = Order::whereIn('id', $chunk)->where('status', $from)->when($from === 'new', fn ($q) => $q->whereNull('hold'))
+                    ->orderBy('id')->lockForUpdate()->pluck('id');
+                if ($ok->isEmpty()) {
+                    return 0;
+                }
+                if ($to === 'shipped') {
+                    self::takeOut($ok, $by);
+                }
+                Order::whereIn('id', $ok)->update(['status' => $to, Order::STAMP[$to] => now()]);
+                OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by->id, 'kind' => $to, 'created_at' => now()])->all());
+
+                return $ok->count();
+            }, 3);
+        }
+
+        return $n;
+    }
+
+    /** Barang keluar dari rak: on_hand dan reserved turun sama banyak. */
+    private static function takeOut(Collection $orderIds, User $by): void
+    {
+        $rows = DB::table('order_items')->whereIn('order_id', $orderIds)->orderBy('order_id')->get(['order_id', 'product_id', 'qty']);
+        $products = Product::whereIn('id', $rows->pluck('product_id')->unique())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $moves = [];
+        foreach ($rows as $r) {
+            $p = $products[$r->product_id];
+            $p->on_hand -= $r->qty;
+            $p->reserved -= $r->qty;
+            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'user_id' => $by->id, 'order_id' => $r->order_id, 'kind' => 'ship', 'qty' => -$r->qty, 'balance' => $p->on_hand, 'created_at' => now()];
+        }
+        $products->each->save();
+        StockMove::insert($moves);
+    }
+
+    public static function cancel(Order $o, User $by, ?string $why = null): void
+    {
+        DB::transaction(function () use ($o, $by, $why) {
+            $o = self::lock($o);
+            if (! $o->isOpen()) {
+                throw ValidationException::withMessages(['status' => __('This order has already left the shop, so it cannot be cancelled.')]);
+            }
+            $freed = $o->stock_held;
+            if ($freed) {
+                foreach (self::need($o) as $id => $q) {
+                    Product::whereKey($id)->lockForUpdate()->first()->decrement('reserved', $q);
+                }
+            }
+            $o->update(['status' => 'cancelled', 'hold' => null, 'stock_held' => false, 'cancelled_at' => now()]);
+            self::log($o->id, $by, 'cancelled', $why);
+        }, 3);
+        // Stok yang lepas mungkin cukup untuk order lain yang sedang menunggu.
+        self::fill($o->items()->pluck('product_id')->all());
+    }
+
+    public static function confirmPaid(Order $o, User $by): void
+    {
+        DB::transaction(function () use ($o, $by) {
+            $o = self::lock($o);
+            if ($o->paid_at || $o->status === 'cancelled') {
+                return;
+            }
+            $o->update(['paid_at' => now()]);
+            self::log($o->id, $by, 'paid');
+            self::check($o);
+        }, 3);
+    }
+
+    /** Alamat, courier, tracking dan nota. Barang tak boleh diubah selepas order dibuat. */
+    public static function edit(Order $o, array $d, User $by): void
+    {
+        DB::transaction(function () use ($o, $d, $by) {
+            $o = self::lock($o);
+            if (! $o->isOpen()) {
+                $d = array_intersect_key($d, ['tracking' => 1, 'note' => 1]);
+            }
+            $o->fill($d);
+            if (! $o->isDirty()) {
+                return;
+            }
+            $o->save();
+            self::log($o->id, $by, 'edited');
+            self::check($o);
+        }, 3);
+    }
+
+    /** Ubah stok di rak. $count bermaksud nombor sebenar hasil kiraan, bukan tambah atau tolak. */
+    public static function adjust(Product $p, int $n, bool $count, User $by, ?string $note = null): int
+    {
+        $move = DB::transaction(function () use ($p, $n, $count, $by, $note) {
+            $p = Product::lockForUpdate()->findOrFail($p->id);
+            $to = $count ? $n : $p->on_hand + $n;
+            if ($to < $p->reserved) {
+                throw ValidationException::withMessages(['qty' => __(':n units are already promised to orders, so stock cannot go below that. Cancel those orders first.', ['n' => $p->reserved])]);
+            }
+            if ($to > 9999999) {
+                throw ValidationException::withMessages(['qty' => __('That number is too large.')]);
+            }
+            $diff = $to - $p->on_hand;
+            if ($diff === 0 && ! $count) {
+                return 0;
+            }
+            $p->update(['on_hand' => $to]);
+            StockMove::create(['product_id' => $p->id, 'user_id' => $by->id, 'kind' => $count ? 'count' : ($diff > 0 ? 'in' : 'out'), 'qty' => $diff, 'balance' => $to, 'note' => $note]);
+
+            return $diff;
+        }, 3);
+
+        return $move > 0 ? self::fill([$p->id]) : 0;
+    }
+
+    /** Order yang menunggu stok, paling lama dulu. Setiap order dalam transaksi sendiri. */
+    public static function fill(array $productIds): int
+    {
+        $n = 0;
+        $ids = Order::where('status', 'new')->where('stock_held', false)->whereHas('items', fn ($q) => $q->whereIn('product_id', $productIds))->orderBy('id')->limit(1000)->pluck('id');
+        foreach ($ids as $id) {
+            $n += (int) DB::transaction(function () use ($id) {
+                $o = Order::lockForUpdate()->find($id);
+                if (! $o || $o->status !== 'new' || $o->stock_held || ! self::reserve($o)) {
+                    return false;
+                }
+                self::log($o->id, null, 'stocked');
+                self::check($o);
+
+                return true;
+            }, 3);
+        }
+
+        return $n;
+    }
+
+    /** Tempah semua barang, atau tiada langsung kalau satu pun tak cukup. */
+    private static function reserve(Order $o): bool
+    {
+        $need = self::need($o);
+        $products = Product::whereIn('id', array_keys($need))->orderBy('id')->lockForUpdate()->get();
+        if ($products->contains(fn ($p) => $p->free() < $need[$p->id])) {
+            return false;
+        }
+        foreach ($products as $p) {
+            $p->increment('reserved', $need[$p->id]);
+        }
+        $o->update(['stock_held' => true]);
+
+        return true;
+    }
+
+    /** @return array<int,int> */
+    private static function need(Order $o): array
+    {
+        return $o->items()->orderBy('product_id')->pluck('qty', 'product_id')->all();
+    }
+
+    private static function check(Order $o): void
+    {
+        if ($o->status !== 'new') {
+            return;
+        }
+        $o->update(['hold' => match (true) {
+            $o->courier !== 'self' && ! ($o->address && $o->postcode && $o->city) => 'address',
+            ! $o->stock_held => 'stock',
+            $o->pay === 'bank' && ! $o->paid_at => 'unpaid',
+            default => null,
+        }]);
+    }
+
+    private static function lock(Order $o): Order
+    {
+        return Order::lockForUpdate()->findOrFail($o->id);
+    }
+
+    private static function log(int $order, ?User $by, string $kind, ?string $note = null): void
+    {
+        OrderEvent::create(['order_id' => $order, 'user_id' => $by?->id, 'kind' => $kind, 'note' => $note]);
+    }
+}

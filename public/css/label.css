@@ -1,0 +1,15 @@
+@font-face { font-family: Figtree; src: url(../font/figtree.woff2) format('woff2'); font-weight: 300 900 }
+@page { size: 105mm 148mm; margin: 0 }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font: 3.4mm/1.35 Figtree, sans-serif; color: #000; background: #dcebe8; padding-bottom: 20px; overflow-wrap: anywhere }
+.bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 12px 20px; background: #fff; font-size: 15px; border-bottom: 1px solid #c8d6d5 } .bar strong { font-size: 18px } .bar span { flex: 1; min-width: 120px }
+.bar button { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 10px; background: #0a7d72; color: #fff; font: 600 15px Figtree, sans-serif; cursor: pointer }
+.label { width: 105mm; height: 148mm; margin: 20px auto 0; padding: 5mm; background: #fff; display: flex; flex-direction: column; overflow: hidden }
+header { display: flex; justify-content: space-between; align-items: center; gap: 4mm; border-bottom: .5mm solid; padding-bottom: 3mm } header strong { display: block; font-size: 6.4mm; line-height: 1.1 } header span { font-size: 4.2mm; font-weight: 600 } header em { font: 800 6mm Figtree, sans-serif; border: .6mm solid; border-radius: 2mm; padding: 1.500mm 2.500mm }
+.cod { display: flex; justify-content: space-between; align-items: center; background: #000; color: #fff; border-radius: 1.500mm; padding: 2mm 3mm; margin-top: 3mm; font-size: 4.4mm; font-weight: 600; print-color-adjust: exact; -webkit-print-color-adjust: exact } .cod b { font-size: 6.4mm }
+.ke { padding: 3mm 0; border-bottom: .3mm solid; font-size: 4.3mm } .ke h1 { font-size: 5.8mm; line-height: 1.2 }
+small { font-size: 3.2mm }
+.isi { flex: 1; min-height: 0; overflow: hidden; padding: 2.500mm 0; font-size: 3.7mm } .isi ul { list-style: none } .nota { margin-top: 1.500mm; border: .3mm dashed; border-radius: 1mm; padding: 1mm 2mm }
+footer { display: flex; gap: 4mm; align-items: center; border-top: .5mm solid; padding-top: 3mm } footer svg { width: 21mm; height: 21mm; flex: none } footer b { font-size: 6mm } footer span, footer strong, footer small { display: block } .dari { margin-left: auto; text-align: right; max-width: 42mm }
+@media print { body { background: none; padding: 0 } .bar { display: none } .label { margin: 0; break-after: page } .label:last-child { break-after: auto } }
+@media screen and (max-width: 420px) { .label { width: 100%; height: auto; min-height: 480px } }

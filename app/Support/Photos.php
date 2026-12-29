@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class Photos
+{
+    public const RULES = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:15360', 'dimensions:max_width=9000,max_height=9000'];
+
+    /** Lukis semula gambar supaya data lokasi EXIF dan kandungan lain tidak ikut tersimpan. */
+    public static function store(?UploadedFile $file, int $max = 1280): ?string
+    {
+        if (! $file) {
+            return null;
+        }
+        ini_set('memory_limit', '768M');
+        $img = @imagecreatefromstring($file->getContent());
+        if (! $img) {
+            throw ValidationException::withMessages(['photo' => __('This photo cannot be read. Try another one.')]);
+        }
+        $turn = function_exists('exif_read_data') && $file->getMimeType() === 'image/jpeg'
+            ? (@exif_read_data($file->getRealPath())['Orientation'] ?? 1) : 1;
+        $img = match ($turn) {
+            3 => imagerotate($img, 180, 0),
+            6 => imagerotate($img, -90, 0),
+            8 => imagerotate($img, 90, 0),
+            default => $img,
+        };
+        $w = imagesx($img);
+        $h = imagesy($img);
+        $r = min(1, $max / max($w, $h));
+        $nw = max(1, (int) round($w * $r));
+        $nh = max(1, (int) round($h * $r));
+        $out = imagecreatetruecolor($nw, $nh);
+        imagealphablending($out, false);
+        imagesavealpha($out, true);
+        imagecopyresampled($out, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        ob_start();
+        imagewebp($out, null, 82);
+        $path = app(Tenant::class)->id.'/'.Str::random(32).'.webp';
+        Storage::disk('local')->put('photos/'.$path, ob_get_clean());
+
+        return $path;
+    }
+
+    public static function drop(?string $path): void
+    {
+        if ($path) {
+            Storage::disk('local')->delete('photos/'.$path);
+        }
+    }
+
+    public static function respond(string $path)
+    {
+        abort_unless(preg_match('#^(\d+)/[A-Za-z0-9]+\.webp$#', $path, $m) && (int) $m[1] === app(Tenant::class)->id, 404);
+        abort_unless(Storage::disk('local')->exists('photos/'.$path), 404);
+
+        return Storage::disk('local')->response('photos/'.$path, null, [
+            'Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=604800', 'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+}

@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Middleware\SetLocale;
+use App\Models\User;
+use App\Support\Photos;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class SettingController extends Controller
+{
+    public function index(Request $r)
+    {
+        return view('settings', ['team' => $r->user()->team, 'staff' => User::ours()->orderByDesc('active')->orderBy('name')->get()]);
+    }
+
+    public function save(Request $r)
+    {
+        $r->merge(['phone' => telefon($r->input('phone')) ?: null]);
+        $all = config('orderia.couriers');
+        $d = $r->validate([
+            'name' => 'required|string|max:80', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'], 'address' => 'nullable|string|max:300',
+            'couriers' => 'required|array', 'couriers.*' => ['string', Rule::in(array_keys($all))], 'fee' => 'array', 'fee.*' => 'nullable|numeric|min:0|max:9999',
+        ], ['couriers.required' => __('Choose at least one courier.')]);
+        $mine = [];
+        foreach ($d['couriers'] as $k) {
+            $mine[$k] = isset($d['fee'][$k]) ? sen($d['fee'][$k]) : $all[$k]['fee'];
+        }
+        $team = $r->user()->team;
+        $team->update(['name' => $d['name'], 'phone' => $d['phone'] ?? null, 'address' => $d['address'] ?? null, 'settings' => ['couriers' => $mine] + ($team->settings ?? [])]);
+
+        return back()->with('ok', __('Saved.'));
+    }
+
+    public function addStaff(Request $r)
+    {
+        $d = $r->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(User::ROLES)]]);
+        $u = User::create($d + ['team_id' => $r->user()->team_id, 'locale' => app()->getLocale()]);
+
+        return redirect(route('settings').'#staff')->with('invite', ['name' => $u->name, 'url' => $u->newInvite()]);
+    }
+
+    public function saveStaff(Request $r, User $user)
+    {
+        $d = $r->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(User::ROLES)]]) + ['active' => $r->boolean('active')];
+        if ($user->is($r->user()) && (! $d['active'] || $d['role'] !== 'admin')) {
+            throw ValidationException::withMessages(['role' => __('You cannot remove your own admin access. Ask another admin.')]);
+        }
+        $user->update($d);
+
+        return redirect(route('settings').'#staff')->with('ok', __('Saved.'));
+    }
+
+    public function invite(User $user)
+    {
+        abort_unless($user->active, 404);
+
+        return redirect(route('settings').'#staff')->with('invite', ['name' => $user->name, 'url' => $user->newInvite()]);
+    }
+
+    public function account(Request $r)
+    {
+        return view('account', ['me' => $r->user()]);
+    }
+
+    public function saveAccount(Request $r)
+    {
+        $d = $r->validate(['name' => 'required|string|max:80', 'photo' => Photos::RULES, 'password' => 'nullable|string|min:8|max:200', 'current' => 'required_with:password|nullable|string']);
+        $me = $r->user();
+        if (($d['password'] ?? null) && ! Hash::check((string) $d['current'], (string) $me->password)) {
+            throw ValidationException::withMessages(['current' => __('The current password is wrong.')]);
+        }
+        $old = $me->photo;
+        $new = Photos::store($r->file('photo'), 480);
+        $me->update(array_filter(['name' => $d['name'], 'password' => $d['password'] ?? null, 'photo' => $new]));
+        $new && Photos::drop($old);
+
+        return back()->with('ok', __('Saved.'));
+    }
+
+    /** Boleh ditukar sebelum log masuk. */
+    public function language(Request $r, string $locale)
+    {
+        abort_unless(isset(config('app.locales')[$locale]), 404);
+        $r->user()?->update(['locale' => $locale]);
+        cookie()->queue(cookie()->forever(SetLocale::COOKIE, $locale));
+
+        return back();
+    }
+}

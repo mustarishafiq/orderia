@@ -1,0 +1,112 @@
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const ms = document.documentElement.lang === 'ms', MS = {
+  'Copied': 'Dah disalin', 'Copy this link:': 'Salin pautan ni:', 'This photo cannot be read. Choose another one.': 'Gambar ni tak boleh dibaca. Pilih yang lain.',
+  ':n orders ticked': ':n order ditanda', '1 order ticked': '1 order ditanda', 'All :n orders chosen': 'Semua :n order dipilih', 'Choose products first.': 'Pilih produk dulu.',
+};
+const T = (s, v = {}) => (ms && MS[s] || s).replace(/:(\w+)/g, (m, k) => v[k] ?? m);
+const rm = sen => (sen < 0 ? '-RM' : 'RM') + (Math.abs(sen) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const sen = v => Math.round((parseFloat(v) || 0) * 100);
+
+/* ---------- panel dan menu ---------- */
+const open = id => { const d = document.getElementById(id); if (d?.showModal && !d.open) d.showModal(); return d; };
+const menu = on => { document.body.classList.toggle('buka', on); $$('[data-menu][aria-controls]').forEach(b => b.setAttribute('aria-expanded', on)); if (on) $('#menu a').focus(); };
+document.addEventListener('click', async e => {
+  const at = s => e.target.closest(s); let b;
+  if ((b = at('[data-buka]'))) open(b.dataset.buka);
+  if (at('[data-tutup]')) at('dialog').close();
+  if (e.target.matches('dialog.panel')) { const r = e.target.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) e.target.close(); }
+  if (at('[data-menu]')) menu(!document.body.classList.contains('buka'));
+  if (at('[data-buang]')) at('.mesej').remove();
+  if (at('[data-cetak]')) print();
+  if ((b = at('[data-tunjuk]'))) { const i = document.getElementById(b.dataset.tunjuk), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); }
+  if ((b = at('[data-buka-tapis]'))) b.setAttribute('aria-expanded', b.closest('.tapis').classList.toggle('buka-t'));
+  if ((b = at('[data-pilih-graf]'))) { const k = b.dataset.pilihGraf, box = b.closest('[data-graf]'); $$('[data-pilih-graf]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); $('[data-graf-n]', box).hidden = k !== 'n'; $('[data-graf-rm]', box).hidden = k !== 'rm'; }
+  if ((b = at('[data-laras]'))) stock(b.dataset.laras, b.dataset);
+  if ((b = at('[data-salin]'))) { const t = $('span', b), old = t.textContent; try { await navigator.clipboard.writeText(b.dataset.salin); t.textContent = T('Copied'); } catch { prompt(T('Copy this link:'), b.dataset.salin); } setTimeout(() => t.textContent = old, 2000); }
+});
+addEventListener('keydown', e => e.key === 'Escape' && document.body.classList.contains('buka') && menu(false));
+function stock(kind, d) {
+  const p = $('#p-laras'), f = $('form', p); f.action = f.dataset.url.replace('__', d.id); f.dataset.id = d.id; f.dataset.nama = d.nama; f.dataset.ada = d.ada;
+  $('p [data-nama]', p).textContent = d.nama; $('p [data-ada]', p).textContent = d.ada; $(`[value=${kind}]`, f).checked = true; f.qty.value = d.qty || ''; open('p-laras'); f.qty.focus();
+}
+
+/* Kalau borang dalam panel ditolak, buka semula panel itu bersama mesejnya. */
+const KEY = 'panel-akhir', bad = $('.mesej.salah'), last = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY);
+const fromHash = () => /^#p-[\w-]+$/.test(location.hash) && open(location.hash.slice(1));
+addEventListener('hashchange', fromHash);
+if (bad && last?.path === location.pathname && document.getElementById(last.id)) {
+  last.stok ? stock(last.stok.kind, last.stok) : open(last.id);
+  $('.panel-atas', document.getElementById(last.id)).after(bad);
+} else fromHash();
+document.addEventListener('submit', e => {
+  const f = e.target, d = f.closest('dialog');
+  if (f.method !== 'post' || e.submitter?.formTarget === '_blank') return;
+  if (f.dataset.sent) return e.preventDefault();
+  if (d) sessionStorage.setItem(KEY, JSON.stringify({ id: d.id, path: location.pathname, stok: d.id === 'p-laras' ? { ...f.dataset, qty: f.qty.value, kind: f.kind.value } : null }));
+  f.dataset.sent = 1;
+});
+addEventListener('pageshow', e => e.persisted && $$('form[data-sent]').forEach(f => delete f.dataset.sent));
+$('.pil [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+/* ---------- gambar: kecilkan dalam telefon dulu supaya muat naik laju ---------- */
+document.addEventListener('change', async e => {
+  const i = e.target; if (!i.matches('[data-foto]') || !i.files[0]) return;
+  const box = i.closest('.foto');
+  try {
+    const bmp = await createImageBitmap(i.files[0], { imageOrientation: 'from-image' }), r = Math.min(1, 1280 / Math.max(bmp.width, bmp.height)), c = el('canvas');
+    c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, i.files[0].type === 'image/jpeg' ? 'image/jpeg' : 'image/webp', .85));
+    if (blob && (r < 1 || blob.size < i.files[0].size)) { const t = new DataTransfer(); t.items.add(new File([blob], 'gambar.' + blob.type.split('/')[1], { type: blob.type })); i.files = t.files; }
+    const old = $('[data-lihat]', box), im = el('img', old.className); im.alt = ''; im.dataset.lihat = ''; im.style.cssText = '--s: 72px'; im.src = URL.createObjectURL(i.files[0]); old.replaceWith(im);
+  } catch { i.value = ''; $('small', box).textContent = T('This photo cannot be read. Choose another one.'); }
+});
+
+/* ---------- tanda banyak order ---------- */
+const bulk = $('[data-pukal]');
+if (bulk && $('.pukal', bulk)) {
+  const all = $('[data-semua]', bulk), rows = $$('[name="ids[]"]', bulk), take = $('[data-ambil]', bulk), total = +bulk.dataset.jumlah;
+  const sync = () => {
+    const n = rows.filter(r => r.checked).length, every = bulk.elements.all.value === '1';
+    if (n < rows.length) bulk.elements.all.value = '';
+    const w = n === rows.length && every;
+    all.checked = n === rows.length; all.indeterminate = n > 0 && n < rows.length;
+    $('.pukal', bulk).classList.toggle('ada', n > 0);
+    $('[data-tiada]', bulk).hidden = n > 0; const t = $('[data-ada]', bulk); t.hidden = !n;
+    t.textContent = w ? T('All :n orders chosen', { n: total.toLocaleString('en') }) : n === 1 ? T('1 order ticked') : T(':n orders ticked', { n });
+    if (take) take.hidden = n < rows.length || w;
+    $$('[data-perlu]', bulk).forEach(b => b.disabled = !n);
+  };
+  all.addEventListener('change', () => { rows.forEach(r => r.checked = all.checked); sync(); });
+  rows.forEach(r => r.addEventListener('change', sync));
+  take?.addEventListener('click', () => { bulk.elements.all.value = '1'; sync(); });
+  addEventListener('pageshow', sync); sync();
+}
+
+/* ---------- order manual ---------- */
+const man = $('[data-manual]');
+if (man) {
+  const items = $$('[data-produk]', man), cart = $('[data-troli]', man);
+  let touched = $('.mesej.salah') !== null;
+  const sum = () => {
+    let sub = 0; cart.replaceChildren();
+    items.forEach(p => { const n = Math.max(0, parseInt($('.bil input', p).value) || 0); if (!n) return; const v = n * p.dataset.harga; sub += v; const d = el('div', 'du'); d.append(el('span', '', `${n} x ${p.dataset.nama}`), el('span', '', rm(v))); cart.append(d); });
+    if (!sub && !cart.children.length) cart.append(el('p', 'kelabu', T('Choose products first.')));
+    $('[data-sub]', man).textContent = rm(sub); $('[data-total]', man).textContent = rm(sub + sen(man.shipping.value) - sen(man.discount.value));
+  };
+  man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (!b) return; const i = $('input', b.parentNode); i.value = Math.min(9999, Math.max(0, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); sum(); });
+  man.addEventListener('input', e => { if (e.target === man.shipping) touched = true; sum(); });
+  man.addEventListener('change', e => { if (e.target.name === 'courier' && !touched) { man.shipping.value = (e.target.dataset.caj / 100).toFixed(2); sum(); } });
+  man.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select());
+  man.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('input:not([type=radio])') && e.preventDefault());
+  $('[data-cari-produk]', man)?.addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let n = 0; items.forEach(p => { p.hidden = !p.dataset.kata.includes(q); n += !p.hidden; }); $('[data-tiada-produk]', man).hidden = n > 0; });
+  let seen = man.phone.value;
+  man.phone.addEventListener('change', async () => {
+    if (man.phone.value === seen) return; seen = man.phone.value; const known = $('[data-kenal]', man); known.hidden = true;
+    try { const c = await (await fetch(`${man.dataset.cariPelanggan}?phone=${encodeURIComponent(seen)}`, { headers: { Accept: 'application/json' } })).json(); if (!c.name || seen !== man.phone.value) return; ['name', 'address', 'postcode', 'city', 'state'].forEach(k => { if (!man.elements[k].value && c[k]) man.elements[k].value = c[k]; }); known.hidden = false; } catch { /* borang masih boleh diisi sendiri */ }
+  });
+  addEventListener('pageshow', sum); sum();
+}
+})();

@@ -1,0 +1,53 @@
+@props(['title', 'at' => null, 'back' => null])
+@php
+    $me = auth()->user();
+    $bil = \App\Support\Dashboard::counts();
+    $tab = request('tab', 'new');
+    $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
+@endphp
+<!doctype html>
+<html lang="{{ app()->getLocale() }}">
+<head><x-head :title="$title" /></head>
+<body class="app">
+<a class="langkau" href="#isi">{{ __('Skip to content') }}</a>
+<nav class="sisi" id="menu" aria-label="{{ __('Main menu') }}">
+    <a class="jenama" href="{{ route('home') }}"><img src="{{ asset('img/logo.svg') }}" alt="{{ config('app.name') }}" class="penuh"><img src="{{ asset('img/logo-tanda.svg') }}" alt="" class="kecil"></a>
+    <a href="{{ route('home') }}" @if ($at === 'home') aria-current="page" @endif><x-ico n="utama" /><span>{{ __('Dashboard') }}</span></a>
+    <p>{{ __('Sales') }}</p>
+    <a href="{{ route('orders') }}" @class(['induk' => $at === 'orders'])><x-ico n="order" /><span>{{ __('Orders') }}</span></a>
+    <div class="anak">
+        @foreach ($sub as $k => [$n, $w])
+        <a href="{{ route('orders', ['tab' => $k]) }}" @if ($at === 'orders' && $tab === $k) aria-current="page" @endif><span>{{ $n }}</span><em class="k{{ $w }}">{{ number_format($bil[$k]) }}</em></a>
+        @endforeach
+    </div>
+    @can('sales')
+    <a href="{{ route('orders.create') }}" @if ($at === 'create') aria-current="page" @endif><x-ico n="tambah" /><span>{{ __('Manual order') }}</span></a>
+    <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>
+    @endcan
+    <p>{{ __('Goods') }}</p>
+    <a href="{{ route('products') }}" @if ($at === 'products') aria-current="page" @endif><x-ico n="kotak" /><span>{{ __('Products') }}</span></a>
+    <a href="{{ route('stock') }}" @if ($at === 'stock') aria-current="page" @endif><x-ico n="stok" /><span>{{ __('Stock') }}</span></a>
+    @can('admin')
+    <p>{{ __('System') }}</p>
+    <a href="{{ route('settings') }}" @if ($at === 'settings') aria-current="page" @endif><x-ico n="tetapan" /><span>{{ __('Settings') }}</span></a>
+    @endcan
+</nav>
+<button class="tabir" data-menu aria-label="{{ __('Close menu') }}" tabindex="-1"></button>
+<div class="badan">
+    <header class="atas">
+        @if ($back)<a class="bulat" href="{{ $back }}" aria-label="{{ __('Back') }}"><x-ico n="kiri" /></a>@else<button class="bulat ham" data-menu aria-label="{{ __('Menu') }}" aria-controls="menu" aria-expanded="false"><x-ico n="menu" /></button>@endif
+        <h1>{{ $title }}</h1>
+        {{ $actions ?? '' }}
+        <a class="saya" href="{{ route('account') }}" aria-label="{{ __('My account') }}" @if ($at === 'account') aria-current="page" @endif><x-muka :u="$me" /><span><strong>{{ $me->name }}</strong><small>{{ $me->team->name }}</small></span></a>
+    </header>
+    <main id="isi"><x-mesej />{{ $slot }}</main>
+</div>
+<nav class="dok" aria-label="{{ __('Tabs') }}">
+    <a href="{{ route('home') }}" @if ($at === 'home') aria-current="page" @endif><x-ico n="utama" s="22" />{{ __('Home') }}</a>
+    <a href="{{ route('orders') }}" @if ($at === 'orders') aria-current="page" @endif><x-ico n="order" s="22" />{{ __('Orders') }}</a>
+    @can('sales')<a href="{{ route('orders.create') }}" @if ($at === 'create') aria-current="page" @endif><x-ico n="tambah" s="22" />{{ __('New') }}</a>@endcan
+    <a href="{{ route('stock') }}" @if ($at === 'stock') aria-current="page" @endif><x-ico n="stok" s="22" />{{ __('Stock') }}</a>
+    <button type="button" data-menu aria-controls="menu"><x-ico n="menu" s="22" />{{ __('Menu') }}</button>
+</nav>
+</body>
+</html>

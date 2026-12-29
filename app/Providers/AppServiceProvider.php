@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Providers;
+
+use App\Http\Middleware\SetLocale;
+use App\Support\Tenant;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->scoped(Tenant::class);
+    }
+
+    public function boot(): void
+    {
+        Model::preventLazyLoading(! $this->app->isProduction());
+        if ($p = config('app.trusted_proxies')) {
+            TrustProxies::at($p === '*' ? '*' : array_map('trim', explode(',', $p)));
+        }
+        ResetPassword::toMailUsing(fn ($user, string $token) => (new MailMessage)
+            ->subject(__('Change your :config password', ['config' => config('app.name')]))->greeting(__('Hi :user', ['user' => $user->name]))
+            ->line(__('Press the button below to set a new password. The link expires in one hour.'))
+            ->action(__('Change password'), route('password.reset', ['token' => $token, 'email' => $user->email]))
+            ->line(__('If you did not ask for this, ignore this e-mail.'))->salutation(config('app.name')));
+        // Bahasa yang baru dipilih di skrin log masuk jadi pilihan akaun. Pilihan lama dalam browser
+        // hanya dipakai untuk akaun yang belum memilih, sebab browser tu mungkin dikongsi.
+        Event::listen(function (Login $e) {
+            $new = session()->pull(SetLocale::COOKIE) ?? $e->user->locale ?? SetLocale::chosen(request());
+            $new === $e->user->locale || $e->user->forceFill(['locale' => $new])->save();
+        });
+        Gate::define('admin', fn ($user) => $user->isAdmin());
+        Gate::define('sales', fn ($user) => in_array($user->role, ['admin', 'sales'], true));
+        Gate::define('stock', fn ($user) => in_array($user->role, ['admin', 'store'], true));
+        RateLimiter::for('masuk', fn (Request $r) => [
+            Limit::perMinute(6)->by(Str::lower((string) $r->input('email')).'|'.$r->ip()),
+            Limit::perMinute(30)->by($r->ip()),
+        ]);
+        RateLimiter::for('daftar', fn (Request $r) => Limit::perHour(10)->by($r->ip()));
+    }
+}

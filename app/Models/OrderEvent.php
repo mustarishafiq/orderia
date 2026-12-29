@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class OrderEvent extends Model
+{
+    public const UPDATED_AT = null;
+
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['created_at' => 'datetime'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function text(): string
+    {
+        return [
+            'created' => __('Order created'), 'processing' => __('Moved to processing'), 'ready' => __('Packed, waiting for pickup'),
+            'shipped' => __('Handed to the courier'), 'done' => __('Delivered'), 'cancelled' => __('Order cancelled'),
+            'paid' => __('Payment confirmed'), 'edited' => __('Details changed'), 'stocked' => __('Stock is enough now'),
+        ][$this->kind] ?? $this->kind;
+    }
+}

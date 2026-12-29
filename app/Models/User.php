@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Models;
+
+use App\Support\Tenant;
+use Illuminate\Contracts\Translation\HasLocalePreference;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
+
+class User extends Authenticatable implements HasLocalePreference
+{
+    use Notifiable;
+
+    /** Admin buat semua. Jualan urus order dan pelanggan. Stor pack dan jaga stok. */
+    public const ROLES = ['admin', 'sales', 'store'];
+
+    protected $guarded = ['id'];
+
+    protected $attributes = ['active' => true, 'role' => 'sales'];
+
+    protected $hidden = ['password', 'remember_token', 'invite_hash'];
+
+    protected function casts(): array
+    {
+        return ['password' => 'hashed', 'active' => 'boolean', 'invite_expires_at' => 'datetime'];
+    }
+
+    public function preferredLocale(): string
+    {
+        return $this->locale ?? config('app.locale');
+    }
+
+    /** Model ini tiada skop automatik kerana log masuk berlaku sebelum syarikat diketahui. */
+    public function scopeOurs(Builder $q): void
+    {
+        $q->where('team_id', app(Tenant::class)->id ?? 0);
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return static::ours()->whereKey($value)->firstOrFail();
+    }
+
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(Team::class);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function roleName(): string
+    {
+        return ['admin' => __('Admin'), 'sales' => __('Sales'), 'store' => __('Store')][$this->role];
+    }
+
+    /** Pautan sekali guna untuk tetapkan e-mel dan kata laluan. */
+    public function newInvite(): string
+    {
+        $token = Str::random(40);
+        $this->forceFill(['invite_hash' => hash('sha256', $token), 'invite_expires_at' => now()->addDays(7)])->save();
+
+        return route('invite', $token);
+    }
+
+    public function initials(): string
+    {
+        return inisial($this->name);
+    }
+}

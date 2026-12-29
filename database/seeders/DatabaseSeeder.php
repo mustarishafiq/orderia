@@ -1,0 +1,102 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Team;
+use App\Models\User;
+use App\Support\OrderDesk;
+use App\Support\Tenant;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+
+/** Data contoh, sama gaya dengan mockup. Semua nama dan nombor direka. Jangan jalankan di server sebenar. */
+class DatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (app()->isProduction()) {
+            $this->command?->error('Demo data cannot be added in production.');
+
+            return;
+        }
+        mt_srand(7);
+        $team = Team::create(['name' => 'Kedai Rasa Kampung', 'phone' => '60100000000', 'address' => '1, Jalan Contoh 1, 43000 Kajang, Selangor']);
+        app(Tenant::class)->id = $team->id;
+        $img = function (string $f) use ($team) {
+            $p = "{$team->id}/demo".str_replace('-', '', $f).'.webp';
+            Storage::disk('local')->put("photos/$p", file_get_contents(database_path("demo/$f.webp")));
+
+            return $p;
+        };
+        $u = [];
+        foreach ([['nadia', 'Nadia Rahman', 'admin'], ['aisyah', 'Aisyah Karim', 'sales'], ['hakim', 'Hakim Yusof', 'store'], ['rosli', 'Rosli Ahmad', 'store']] as [$k, $n, $role]) {
+            $u[$k] = User::create(['team_id' => $team->id, 'name' => $n, 'role' => $role, 'email' => "$k@example.test", 'password' => 'password', 'photo' => $img("m-$k")]);
+        }
+        $end = now();
+        Carbon::setTestNow($end->copy()->subDays(9)->setTime(7, 30));
+        $p = [];
+        foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 640, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 520, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 760, 60],
+            ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 430, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 460, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 560, 50],
+            ['Set Hadiah Kampung', '5 item', 'SH-005', 8900, 5200, 'kotak', 45, 20]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
+            $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'photo' => $img($f)]);
+            OrderDesk::adjust($x, $ada, false, $u['hakim'], 'Stok awal');
+        }
+        $names = ['Siti Hajar', 'Amir Hamzah', 'Tan Mei Yee', 'Kavitha Raman', 'Nurul Izzah', 'Farid Zainal', 'Lim Wei Jie', 'Zulaikha Omar', 'Harith Danial', 'Chong Kah Mun', 'Suresh Kumar', 'Puteri Balqis', 'Azman Idris', 'Rohana Salleh', 'Ng Siew Ling', 'Irfan Hakimi', 'Marlia Yusuf', 'Daniel Raj', 'Salmah Bakar', 'Yap Chee Keong', 'Hidayah Latif', 'Iskandar Musa', 'Anita Devi', 'Rashid Noor', 'Wong Pui San', 'Khairul Anuar', 'Fatin Najwa', 'Joseph Anak Ujang', 'Maisarah Halim', 'Teoh Boon Hock'];
+        $place = [['43000', 'Kajang', 'Selangor'], ['80100', 'Johor Bahru', 'Johor'], ['11900', 'Bayan Lepas', 'Pulau Pinang'], ['31400', 'Ipoh', 'Perak'], ['15200', 'Kota Bharu', 'Kelantan'], ['20000', 'Kuala Terengganu', 'Terengganu'], ['88300', 'Kota Kinabalu', 'Sabah'], ['93050', 'Kuching', 'Sarawak'], ['75450', 'Ayer Keroh', 'Melaka'], ['50480', 'Mont Kiara', 'Kuala Lumpur']];
+        $pick = fn (array $w) => (function () use ($w) {
+            $r = mt_rand(1, array_sum($w));
+            foreach ($w as $k => $n) {
+                if (($r -= $n) <= 0) {
+                    return $k;
+                }
+            }
+        })();
+        $hours = [8 => 3, 9 => 6, 10 => 8, 11 => 9, 12 => 7, 13 => 6, 14 => 7, 15 => 6, 16 => 7, 17 => 6, 18 => 4, 19 => 5, 20 => 8, 21 => 9, 22 => 5];
+        for ($d = 8; $d >= 0; $d--) {
+            $times = [];
+            for ($n = 0; $n < ($d === 0 ? 62 : 38 + mt_rand(0, 14)); $n++) {
+                $t = $end->copy()->subDays($d)->setTime($pick($hours), mt_rand(0, 59), mt_rand(0, 59));
+                $times[] = $t->gt($end) ? $end->copy()->subMinutes(mt_rand(2, max(3, min(400, $end->hour * 60)))) : $t;
+            }
+            sort($times);
+            foreach ($times as $t) {
+                Carbon::setTestNow($t);
+                $c = mt_rand(0, count($names) - 1);
+                [$pc, $city, $state] = $place[$c % 10];
+                $qty = [];
+                for ($k = mt_rand(1, 2); $k; $k--) {
+                    $qty[$p[$pick([28, 18, 20, 11, 11, 12, 3])]->id] = mt_rand(1, 3);
+                }
+                $old = $d > 1;
+                $bad = ! $old && mt_rand(1, 14) === 1;
+                $pay = $pick($old ? ['cod' => 45, 'paid' => 55] : ['cod' => 42, 'bank' => 7, 'paid' => 51]);
+                $co = $pick(['jt' => 42, 'poslaju' => 24, 'ninja' => 16, 'spx' => 14, 'self' => 4]);
+                OrderDesk::create(['channel' => $pick(['whatsapp' => 44, 'facebook' => 20, 'instagram' => 14, 'website' => 16, 'walkin' => 6]), 'token' => null, 'pay' => $pay,
+                    'name' => $names[$c], 'phone' => '6011000'.sprintf('%05d', 1000 + $c), 'address' => $bad ? null : ($c + 3).', Jalan Contoh '.($c % 7 + 1), 'postcode' => $bad ? null : $pc, 'city' => $bad ? null : $city, 'state' => $bad ? null : $state,
+                    'courier' => $co, 'shipping' => config("orderia.couriers.$co.fee"), 'discount' => mt_rand(1, 9) === 1 ? 500 : 0, 'note' => mt_rand(1, 16) === 1 ? 'Tolong balut elok-elok, hadiah.' : null], $qty, $u['aisyah']);
+            }
+            // Petang: pack dan serah. Hari ini sebahagian sahaja siap.
+            Carbon::setTestNow($d ? $end->copy()->subDays($d)->setTime(23, 10) : $end);
+            $ready = fn ($s) => Order::where('status', $s)->whereNull('hold')->orderBy('id')->pluck('id');
+            $by = $u['hakim'];
+            if ($d) {
+                OrderDesk::advance($ready('new'), 'new', $by);
+                OrderDesk::advance($ready('processing'), 'processing', $by);
+                foreach ($ready('ready') as $id) {
+                    Order::whereKey($id)->update(['tracking' => 'DEMO'.sprintf('%08d', $id * 7919 % 99999999)]);
+                }
+                OrderDesk::advance($ready('ready'), 'ready', $by);
+                OrderDesk::advance(Order::where('status', 'shipped')->where('shipped_at', '<', now()->subDays(2))->pluck('id'), 'shipped', $by);
+            } else {
+                OrderDesk::advance($ready('new')->take(24), 'new', $by);
+                OrderDesk::advance($ready('processing')->take(13), 'processing', $by);
+            }
+        }
+        Order::where('status', 'done')->where('pay', 'cod')->whereNull('paid_at')->limit(120)->update(['paid_at' => $end]);
+        Carbon::setTestNow();
+        $this->command?->info('Log in with nadia@example.test and the password "password".');
+    }
+}
