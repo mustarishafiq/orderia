@@ -122,14 +122,14 @@ class ShopeeDemo
         return 'DEMOSP'.sprintf('%010d', crc32($sn));
     }
 
-    private static function label(array $sn): string
+    public static function label(array $sn, string $title = 'Shopee'): string
     {
         $p = new FPDF('P', 'mm', [100, 150]);
         $p->SetMargins(7, 7, 7);
         $p->SetAutoPageBreak(false);
         foreach (Order::with('items')->whereIn('ext', $sn)->orderBy('id')->get() as $o) {
             $p->AddPage();
-            foreach ([['Shopee', 18, 'B'], [$o->tracking, 14, 'B'], ['CONTOH SAHAJA. Label ni tak sah untuk courier.', 9, ''], ['', 6, ''], [$o->name, 13, 'B'], [$o->fullAddress(), 11, ''], ['', 6, ''], ["$o->ext\nOrder #$o->number", 11, ''], [$o->items->map(fn ($i) => "$i->qty x $i->name")->implode("\n"), 10, '']] as [$t, $size, $w]) {
+            foreach ([[$title, 18, 'B'], [$o->tracking, 14, 'B'], ['CONTOH SAHAJA. Label ni tak sah untuk courier.', 9, ''], ['', 6, ''], [$o->name, 13, 'B'], [$o->fullAddress(), 11, ''], ['', 6, ''], ["$o->ext\nOrder #$o->number", 11, ''], [$o->items->map(fn ($i) => "$i->qty x $i->name")->implode("\n"), 10, '']] as [$t, $size, $w]) {
                 $p->SetFont('Helvetica', $w, $size);
                 $p->MultiCell(0, $size * .5, mb_convert_encoding((string) $t, 'ISO-8859-1', 'UTF-8'));
             }

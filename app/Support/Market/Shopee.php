@@ -2,14 +2,13 @@
 
 namespace App\Support\Market;
 
-use App\Models\MarketShop;
+use App\Models\Order;
 use Closure;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -18,28 +17,15 @@ use Illuminate\Support\Str;
  *
  * HTTP 200 tak bermaksud berjaya: medan error dalam jawapan yang menentukan.
  */
-class Shopee
+class Shopee extends Client
 {
+    public const MARKET = 'shopee';
+
     private const LIVE = ['https://partner.shopeemobile.com', 'https://open.shopee.com/auth'];
 
     private const SANDBOX = ['https://openplatform.sandbox.test-stable.shopee.sg', 'https://open.sandbox.test-stable.shopee.com/auth'];
 
     private const DETAIL = 'buyer_username,recipient_address,item_list,pay_time,buyer_cancel_reason,cancel_by,cancel_reason,package_list,shipping_carrier,payment_method,total_amount';
-
-    private const POOL = 10;
-
-    public function __construct(private MarketShop $shop)
-    {
-        if (! $shop->works()) {
-            throw new MarketError(self::expired());
-        }
-    }
-
-    /** Mod cuba: kedai contoh dengan order rekaan. Tak pernah hidup di server sebenar. */
-    public static function demo(): bool
-    {
-        return config('services.shopee.demo') && ! app()->isProduction();
-    }
 
     public static function configured(): bool
     {
@@ -51,62 +37,133 @@ class Shopee
         return self::host(1).'?'.http_build_query(['partner_id' => config('services.shopee.id'), 'auth_type' => 'seller', 'redirect_uri' => route('market.callback'), 'response_type' => 'code', 'state' => $state]);
     }
 
-    /** @return array{access_token:string,refresh_token:string,expires_at:Carbon} */
-    public static function exchange(string $code, int $shop): array
+    public static function connect(string $code, array $query, Closure $free): array
     {
-        return self::token('auth/token/get', ['code' => $code, 'shop_id' => $shop]);
+        $id = $query['shop_id'] ?? null;
+        if (! is_string($id) || ! preg_match('/^\d{1,20}$/', $id)) {
+            throw new MarketError(__('Connect with the seller account of one shop, not a main account.'));
+        }
+        $free($id);
+        $t = self::token('auth/token/get', ['code' => $code, 'shop_id' => (int) $id]);
+        try {
+            $path = '/api/v2/shop/get_shop_info';
+            $time = time();
+            $r = Http::acceptJson()->withoutRedirecting()->connectTimeout(8)->timeout(20)->get(self::host(0).$path, ['partner_id' => config('services.shopee.id'), 'timestamp' => $time, 'access_token' => $t['access_token'], 'shop_id' => $id, 'sign' => self::sign($path, $time, $t['access_token'].$id)]);
+            $name = self::text($r->json('shop_name') ?? $r->json('response.shop_name'), 110);
+        } catch (ConnectionException) {
+            $name = null;
+        }
+
+        return [$id => $t + ['name' => $name ?? "Shopee $id"]];
     }
 
-    public function name(): string
-    {
-        $r = $this->call('get', 'shop/get_shop_info');
-
-        return (string) ($r['shop_name'] ?? $r['response']['shop_name'] ?? '');
-    }
-
-    /** @return array{0:array<int,string>,1:?string} nombor order dan penanda halaman seterusnya */
     public function orders(string $field, int $from, int $to, ?string $status, string $cursor = ''): array
     {
+        if ($status === 'ON_HOLD') {
+            return [[], null];
+        }
         $r = $this->call('get', 'order/get_order_list', array_filter(['time_range_field' => $field, 'time_from' => $from, 'time_to' => $to, 'page_size' => 100, 'cursor' => $cursor, 'order_status' => $status]))['response'] ?? [];
 
         return [array_column($r['order_list'] ?? [], 'order_sn'), ($r['more'] ?? false) ? (string) $r['next_cursor'] : null];
     }
 
-    /** @param array<int,string> $sn paling banyak 50 */
     public function details(array $sn): array
     {
-        return $this->call('get', 'order/get_order_detail', ['order_sn_list' => implode(',', $sn), 'response_optional_fields' => self::DETAIL], 45)['response']['order_list'] ?? [];
+        return array_map(self::order(...), $this->call('get', 'order/get_order_detail', ['order_sn_list' => implode(',', $sn), 'response_optional_fields' => self::DETAIL], 45)['response']['order_list'] ?? []);
     }
 
-    /**
-     * @param  array<int|string,array>  $of  kunci => order_sn dan package_number
-     * @return array<int|string,array|string> jawapan, atau sebab gagal
-     */
-    public function shipOptions(array $of): array
+    /** Satu order dalam bentuk yang MarketDesk faham. */
+    public static function order(array $d): array
     {
-        return $this->many('get', 'logistics/get_shipping_parameter', $of);
+        $a = $d['recipient_address'] ?? [];
+        $p = $d['package_list'][0] ?? [];
+
+        return ['sn' => (string) ($d['order_sn'] ?? ''), 'status' => (string) ($d['order_status'] ?? ''), 'at' => (int) ($d['create_time'] ?? 0), 'paid' => (int) ($d['pay_time'] ?? 0), 'due' => (int) ($d['ship_by_date'] ?? 0),
+            'name' => self::text($a['name'] ?? null, 100) ?? $d['buyer_username'] ?? null, 'phone' => $a['phone'] ?? null, 'address' => $a['full_address'] ?? null, 'postcode' => $a['zipcode'] ?? null, 'city' => $a['city'] ?? null, 'state' => $a['state'] ?? null,
+            'carrier' => ($d['shipping_carrier'] ?? '') ?: ($p['shipping_carrier'] ?? null), 'package' => $p['package_number'] ?? null, 'note' => $d['message_to_seller'] ?? null, 'asked' => $d['buyer_cancel_reason'] ?? null, 'why' => $d['cancel_reason'] ?? null,
+            'items' => array_map(fn ($i) => ['item_id' => $i['item_id'] ?? 0, 'model_id' => $i['model_id'] ?? 0, 'name' => $i['item_name'] ?? null, 'variant' => $i['model_name'] ?? null, 'sku' => ($i['model_sku'] ?? '') ?: ($i['item_sku'] ?? null),
+                'photo' => $i['image_info']['image_url'] ?? null, 'price' => sen($i['model_original_price'] ?? 0), 'paid' => sen(($i['model_discounted_price'] ?? 0) ?: ($i['model_original_price'] ?? 0)),
+                'qty' => max(0, (int) ($i['active_qty'] ?? $i['model_quantity_purchased'] ?? 0)), 'grams' => (int) round((float) ($i['weight'] ?? 0) * 1000)], $d['item_list'] ?? [])];
     }
 
-    public function ship(array $of): array
+    /** @return array<int,array> kunci id order => order_sn dan package_number */
+    private static function refs(Collection $orders): array
     {
-        return $this->many('post', 'logistics/ship_order', $of);
+        return $orders->mapWithKeys(fn ($o) => [$o->id => array_filter(['order_sn' => $o->ext, 'package_number' => $o->ext_package])])->all();
     }
 
-    public function tracking(array $of): array
+    public function ways(Collection $orders): array
     {
-        return $this->many('get', 'logistics/get_tracking_number', $of);
+        return array_map(fn ($r) => self::way(is_array($r) ? ($r['response'] ?? []) : $r), $this->many('get', 'logistics/get_shipping_parameter', self::refs($orders)));
+    }
+
+    private static function way(array|string $r): array
+    {
+        if (is_string($r)) {
+            return ['pickup' => null, 'drop' => false, 'fixed' => false, 'why' => $r];
+        }
+        $need = $r['info_needed'] ?? [];
+        $list = $r['pickup']['address_list'] ?? [];
+        $a = collect($list)->first(fn ($x) => in_array('pickup_address', $x['address_flag'] ?? [], true)) ?? $list[0] ?? null;
+        $pickup = null;
+        if (isset($need['pickup']) && $a && ! array_diff($need['pickup'], ['address_id', 'pickup_time_id'])) {
+            $at = ['address_id' => (int) $a['address_id']];
+            $slots = [];
+            foreach ($a['time_slot_list'] ?? [] as $t) {
+                $day = Carbon::createFromTimestamp((int) ($t['date'] ?? 0), config('app.timezone'))->toDateString();
+                if (! isset($slots[$day]) || in_array('recommended', $t['flags'] ?? [], true)) {
+                    $slots[$day] = ['pickup' => $at + ['pickup_time_id' => (string) $t['pickup_time_id']]];
+                }
+            }
+            $pickup = ['slots' => $slots, 'any' => $slots ? null : ['pickup' => $at]];
+        }
+        // Sesetengah courier minta pilih cawangan atau nombor tracking sendiri. Itu masih perlu dibuat di Seller Centre.
+        $drop = isset($need['dropoff']) && ! $need['dropoff'] ? ['dropoff' => []] : false;
+
+        return ['pickup' => $pickup, 'drop' => $drop, 'fixed' => false, 'why' => $pickup || $drop ? null : __('Arrange this one in :m.', ['m' => 'Shopee Seller Centre'])];
+    }
+
+    public function ship(Collection $orders, array $send): array
+    {
+        $of = [];
+        foreach (self::refs($orders) as $id => $ref) {
+            // Shopee mahu objek kosong, bukan senarai kosong.
+            $of[$id] = $ref + (isset($send[$id]['dropoff']) ? ['dropoff' => (object) []] : $send[$id]);
+        }
+
+        return array_map(fn ($r) => is_string($r) ? $r : null, $this->many('post', 'logistics/ship_order', $of));
+    }
+
+    public function tracking(Collection $orders): array
+    {
+        return array_filter(array_map(fn ($r) => is_array($r) ? (string) ($r['response']['tracking_number'] ?? '') : '', $this->many('get', 'logistics/get_tracking_number', self::refs($orders))));
     }
 
     /**
      * Label rasmi. Order yang Shopee tak dapat sediakan dipulangkan sebagai gagal, yang lain tetap dicetak.
-     *
-     * @param  array<int,array{order_sn:string,package_number:?string,tracking:?string}>  $orders  paling banyak 50
-     * @return array{0:array<int,string>,1:array<int,string>} fail PDF dan nombor order yang gagal
+     * Shopee hanya terima satu courier dan 50 order bagi setiap fail.
      */
-    public function labels(array $orders): array
+    public function labels(Collection $orders): array
     {
-        $of = collect($orders)->keyBy('order_sn');
-        $ref = fn (string $sn) => array_filter(['order_sn' => $sn, 'package_number' => $of[$sn]['package_number']]);
+        $files = $miss = [];
+        foreach ($orders->groupBy('courier')->flatMap(fn ($g) => $g->chunk(50)) as $part) {
+            try {
+                [$got, $bad] = $this->print($part);
+            } catch (MarketError $e) {
+                report($e);
+                [$got, $bad] = [[], $part->pluck('ext')->all()];
+            }
+            array_push($files, ...$got);
+            array_push($miss, ...$bad);
+        }
+
+        return [$files, $miss];
+    }
+
+    private function print(Collection $orders): array
+    {
+        $of = $orders->keyBy('ext');
+        $ref = fn (string $sn) => array_filter(['order_sn' => $sn, 'package_number' => $of[$sn]->ext_package]);
         // Tak semua courier ada label termal, jadi tanya dulu jenis yang ada.
         $types = collect($this->call('post', 'logistics/get_shipping_document_parameter', ['order_list' => $of->keys()->map($ref)->all()], 45)['response']['result_list'] ?? [])
             ->mapWithKeys(fn ($r) => [(string) ($r['order_sn'] ?? '') => in_array('THERMAL_AIR_WAYBILL', $r['selectable_shipping_document_type'] ?? [], true) ? 'THERMAL_AIR_WAYBILL' : ($r['suggest_shipping_document_type'] ?? null)])
@@ -114,7 +171,7 @@ class Shopee
         $files = $done = [];
         foreach ($types->keys()->groupBy(fn ($sn) => $types[$sn]) as $type => $sns) {
             $doc = ['shipping_document_type' => $type];
-            $this->call('post', 'logistics/create_shipping_document', ['order_list' => $sns->map(fn ($sn) => $ref($sn) + array_filter(['tracking_number' => $of[$sn]['tracking']]) + $doc)->all()], 45);
+            $this->call('post', 'logistics/create_shipping_document', ['order_list' => $sns->map(fn ($sn) => $ref($sn) + array_filter(['tracking_number' => $of[$sn]->tracking]) + $doc)->all()], 45);
             [$wait, $ready] = [$sns, collect()];
             for ($i = 0; $i < 8 && $wait->isNotEmpty(); $i++) {
                 $i && ! $this->shop->demo && usleep(700_000);
@@ -126,9 +183,9 @@ class Shopee
                 continue;
             }
             $ask = fn ($part) => $doc + ['order_list' => $part->map($ref)->values()->all()];
-            $got = $this->many('post', 'logistics/download_shipping_document', [$ask($ready)], 60, false)[0];
+            $got = $this->many('post', 'logistics/download_shipping_document', [$ask($ready)], 60)[0];
             // Courier yang berlainan tak boleh dalam satu fail, jadi ambil satu-satu.
-            $got = isset($got['file']) || $ready->count() === 1 ? [$ready->join(',') => $got] : $this->many('post', 'logistics/download_shipping_document', $ready->mapWithKeys(fn ($sn) => [$sn => $ask(collect([$sn]))])->all(), 60, false);
+            $got = isset($got['file']) || $ready->count() === 1 ? [$ready->join(',') => $got] : $this->many('post', 'logistics/download_shipping_document', $ready->mapWithKeys(fn ($sn) => [$sn => $ask(collect([$sn]))])->all(), 60);
             foreach ($got as $sn => $r) {
                 if (isset($r['file'])) {
                     $files[] = $r['file'];
@@ -140,47 +197,67 @@ class Shopee
         return [$files, $of->keys()->map(strval(...))->diff($done)->values()->all()];
     }
 
-    public function cancel(string $sn, string $why, array $items): void
+    public static function reasons(Order $o): array
     {
-        $this->call('post', 'order/cancel_order', ['order_sn' => $sn, 'cancel_reason' => $why] + ($why === 'OUT_OF_STOCK' ? ['item_list' => $items] : []));
+        return ['OUT_OF_STOCK' => __('Out of stock'), 'CUSTOMER_REQUEST' => __('The buyer asked for it'), 'UNDELIVERABLE_AREA' => __('Cannot deliver to this area')];
     }
 
-    public function answerCancel(string $sn, bool $yes): void
+    public function cancel(Order $o, string $why, Collection $listings): void
     {
-        $this->call('post', 'order/handle_buyer_cancellation', ['order_sn' => $sn, 'operation' => $yes ? 'ACCEPT' : 'REJECT']);
+        $this->call('post', 'order/cancel_order', ['order_sn' => $o->ext, 'cancel_reason' => $why] + ($why === 'OUT_OF_STOCK' ? ['item_list' => $listings->map(fn ($l) => ['item_id' => $l->item_id, 'model_id' => $l->model_id])->all()] : []));
     }
 
-    /** @return array<string,int> nombor order => duit yang penjual terima, dalam sen */
+    public function answerCancel(Order $o, bool $yes): void
+    {
+        $this->call('post', 'order/handle_buyer_cancellation', ['order_sn' => $o->ext, 'operation' => $yes ? 'ACCEPT' : 'REJECT']);
+    }
+
     public function payouts(array $sn): array
     {
-        $r = $this->call('post', 'payment/get_escrow_detail_batch', ['order_sn_list' => $sn], 45)['response'] ?? [];
+        $out = [];
+        foreach (array_chunk($sn, 20) as $part) {
+            $r = $this->call('post', 'payment/get_escrow_detail_batch', ['order_sn_list' => $part], 45)['response'] ?? [];
+            $out += collect($r)->pluck('escrow_detail')->filter(fn ($d) => isset($d['order_sn'], $d['order_income']['escrow_amount']))->mapWithKeys(fn ($d) => [$d['order_sn'] => sen($d['order_income']['escrow_amount'])])->all();
+        }
 
-        return collect($r)->pluck('escrow_detail')->filter(fn ($d) => isset($d['order_sn'], $d['order_income']['escrow_amount']))->mapWithKeys(fn ($d) => [$d['order_sn'] => sen($d['order_income']['escrow_amount'])])->all();
+        return $out;
     }
 
-    /** @return array{0:array<int,int>,1:?int} id iklan dan offset seterusnya */
-    public function items(int $offset, string $status): array
+    /** Penanda halaman: status, kemudian offset. */
+    public function items(string $cursor): array
     {
-        $r = $this->call('get', 'product/get_item_list', ['offset' => $offset, 'page_size' => 100, 'item_status' => $status])['response'] ?? [];
+        [$status, $at] = explode('|', $cursor ?: 'NORMAL|0');
+        $r = $this->call('get', 'product/get_item_list', ['offset' => (int) $at, 'page_size' => 100, 'item_status' => $status])['response'] ?? [];
 
-        return [array_column($r['item'] ?? [], 'item_id'), ($r['has_next_page'] ?? false) ? (int) $r['next_offset'] : null];
+        return [array_column($r['item'] ?? [], 'item_id'), ($r['has_next_page'] ?? false) ? "$status|{$r['next_offset']}" : ($status === 'NORMAL' ? 'UNLIST|0' : null)];
     }
 
-    /** @param array<int,int> $ids paling banyak 50 */
-    public function itemInfo(array $ids): array
+    public function products(array $ids): array
     {
-        return $this->call('get', 'product/get_item_base_info', ['item_id_list' => implode(',', $ids)], 45)['response']['item_list'] ?? [];
+        $info = collect($this->call('get', 'product/get_item_base_info', ['item_id_list' => implode(',', $ids)], 45)['response']['item_list'] ?? [])->reject(fn ($i) => $i['is_fulfillment_by_shopee'] ?? false)->keyBy('item_id');
+        $models = $this->many('get', 'product/get_model_list', $info->where('has_model', true)->map(fn ($i) => ['item_id' => $i['item_id']])->all());
+        $out = [];
+        foreach ($info as $id => $i) {
+            if (is_string($got = $models[$id] ?? null)) {
+                throw new MarketError($got);
+            }
+            $got = $got['response'] ?? null;
+            foreach ($got === null ? [$i + ['model_id' => 0]] : collect($got['model'] ?? [])->reject(fn ($m) => $m['is_fulfillment_by_shopee'] ?? false) as $m) {
+                $opt = collect($m['tier_index'] ?? [])->map(fn ($n, $t) => $got['tier_variation'][$t]['option_list'][$n] ?? []);
+                $out[] = ['item_id' => $id, 'model_id' => $m['model_id'], 'name' => $i['item_name'] ?? null, 'variant' => $opt->pluck('option')->implode(', '), 'sku' => ($m['model_sku'] ?? '') ?: ($i['item_sku'] ?? null),
+                    'photo' => $opt->pluck('image.image_url')->filter()->first() ?? $i['image']['image_url_list'][0] ?? null, 'price' => sen($m['price_info'][0]['original_price'] ?? 0),
+                    'stock' => max(0, (int) ($m['stock_info_v2']['summary_info']['total_available_stock'] ?? 0)), 'grams' => (int) round((float) (($m['weight'] ?? 0) ?: ($i['weight'] ?? 0)) * 1000)];
+            }
+        }
+
+        return $out;
     }
 
-    public function models(array $of): array
+    public function stock(array $sets): array
     {
-        return $this->many('get', 'product/get_model_list', $of);
-    }
+        $got = $this->many('post', 'product/update_stock', array_map(fn ($g) => ['item_id' => $g->first()->item_id, 'stock_list' => $g->map(fn ($l) => ['model_id' => $l->model_id, 'seller_stock' => [['stock' => $l->target()]]])->values()->all()], $sets));
 
-    /** @param array<int,int> $stock id variasi => bilangan */
-    public function stock(array $of): array
-    {
-        return $this->many('post', 'product/update_stock', array_map(fn ($x) => ['item_id' => $x['item_id'], 'stock_list' => array_map(fn ($m, $n) => ['model_id' => $m, 'seller_stock' => [['stock' => $n]]], array_keys($x['stock']), $x['stock'])], $of));
+        return array_map(fn ($r) => is_string($r) ? $r : array_column($r['response']['failure_list'] ?? [], 'failed_reason', 'model_id'), $got);
     }
 
     /** Tandatangan berita yang Shopee hantar kepada kita. */
@@ -191,40 +268,17 @@ class Shopee
         return $key !== '' && hash_equals(hash_hmac('sha256', "$url|$body", $key), strtolower($sign));
     }
 
-    private function call(string $method, string $path, array $data = [], int $wait = 20): array
+    protected function pretend(string $path, array $data): array
     {
-        $r = $this->many($method, $path, [$data], $wait, false)[0];
-
-        return is_array($r) ? $r : throw new MarketError($r);
+        return ShopeeDemo::answer($path, $data, $this->shop);
     }
 
-    /** Banyak permintaan serentak. $inner bermaksud hanya medan response dipulangkan. */
-    private function many(string $method, string $path, array $of, int $wait = 20, bool $inner = true): array
+    protected function renew(Closure $refused): array
     {
-        $out = [];
-        foreach (array_chunk($of, self::POOL, true) as $part) {
-            $got = $this->shop->demo ? $this->pretend($path, $part) : $this->send($method, $path, $part, $wait);
-            $dead = array_filter($got, fn ($x) => $x === false);
-            if ($dead) {
-                $this->fresh($this->shop->access_token);
-                $got = array_replace($got, $this->send($method, $path, array_intersect_key($part, $dead), $wait));
-                array_filter($got, fn ($x) => $x === false) && $this->giveUp();
-            }
-            $out += array_map(fn ($x) => $inner && is_array($x) ? ($x['response'] ?? []) : $x, $got);
-        }
-
-        return $out;
+        return self::token('auth/access_token/get', ['refresh_token' => $this->shop->refresh_token, 'shop_id' => (int) $this->shop->ext], $refused);
     }
 
-    private function pretend(string $path, array $part): array
-    {
-        app()->isProduction() && throw new MarketError(self::expired());
-
-        return array_map(fn ($d) => ShopeeDemo::answer($path, $d, $this->shop), $part);
-    }
-
-    /** @return array<int|string,array|string|false> false bermaksud token ditolak */
-    private function send(string $method, string $path, array $part, int $wait): array
+    protected function send(string $method, string $path, array $part, int $wait): array
     {
         $token = $this->fresh();
         $path = "/api/v2/$path";
@@ -260,37 +314,10 @@ class Shopee
             return self::silent();
         }
         if ($r->status() === 429 || str_contains($code, 'rate_limit')) {
-            return __('Too many requests to Shopee. Try again in a minute.');
+            return self::busy();
         }
 
-        return $code === '' ? $j : __('Shopee: :why', ['why' => Str::limit((string) ($j['message'] ?? '') ?: $code, 220)]);
-    }
-
-    /** Token yang masih hidup. $dead ialah token yang baru ditolak. Token pembaharuan hanya boleh dipakai sekali, jadi satu proses sahaja boleh menukarnya. */
-    private function fresh(?string $dead = null): string
-    {
-        $ok = fn () => $this->shop->access_token && $this->shop->access_token !== $dead && $this->shop->expires_at?->gt(now()->addMinutes(3));
-        if (! $ok()) {
-            try {
-                Cache::lock("shopee-token-{$this->shop->id}", 40)->block(20, function () use ($ok) {
-                    $this->shop->refresh();
-                    if (! $ok()) {
-                        $this->shop->refresh_token || $this->giveUp();
-                        $this->shop->update(self::token('auth/access_token/get', ['refresh_token' => $this->shop->refresh_token, 'shop_id' => (int) $this->shop->ext], fn () => $this->giveUp()));
-                    }
-                });
-            } catch (LockTimeoutException) {
-                throw new MarketError(self::silent());
-            }
-        }
-
-        return $this->shop->access_token;
-    }
-
-    private function giveUp(): never
-    {
-        $this->shop->update(['broken_at' => now()]);
-        throw new MarketError(self::expired());
+        return $code === '' ? $j : self::said((string) ($j['message'] ?? '') ?: $code);
     }
 
     private static function token(string $path, array $body, ?Closure $refused = null): array
@@ -309,7 +336,7 @@ class Shopee
         if ($r->json('error') || ! is_string($r->json('access_token')) || ! is_string($r->json('refresh_token'))) {
             // Hanya token yang ditolak bermaksud kena log masuk semula. Kunci server yang salah bukan salah kedai.
             $refused && preg_match('/refresh|token|auth_expire/i', $r->json('error').' '.$r->json('message')) && ! str_contains(Str::lower((string) $r->json('message')), 'sign') && $refused();
-            throw new MarketError(__('Shopee refused the connection. Try connecting again.'));
+            throw self::refusedLogin();
         }
 
         return ['access_token' => $r->json('access_token'), 'refresh_token' => $r->json('refresh_token'), 'expires_at' => now()->addSeconds((int) $r->json('expire_in', 14400))];
@@ -323,15 +350,5 @@ class Shopee
     private static function host(int $i): string
     {
         return (config('services.shopee.sandbox') ? self::SANDBOX : self::LIVE)[$i];
-    }
-
-    private static function silent(): string
-    {
-        return __('Shopee did not answer. Try again in a moment.');
-    }
-
-    private static function expired(): string
-    {
-        return __('The Shopee connection has expired. Ask an admin to connect it again.');
     }
 }

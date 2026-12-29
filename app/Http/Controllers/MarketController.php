@@ -5,19 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Listing;
 use App\Models\MarketShop;
 use App\Models\Product;
+use App\Support\Market\Client;
 use App\Support\Market\MarketError;
-use App\Support\Market\Shopee;
 use App\Support\MarketDesk;
 use App\Support\OrderDesk;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /** Kedai marketplace yang disambung, dan padanan iklannya dengan produk. */
 class MarketController extends Controller
 {
-    private const STATE = 'shopee';
+    private const STATE = 'marketplace';
 
     public function index()
     {
@@ -34,51 +35,51 @@ class MarketController extends Controller
 
     public function connect(Request $r)
     {
-        abort_unless(Shopee::configured(), 404);
-        if (Shopee::demo()) {
-            $s = $this->keep($r, 'demo-'.$r->user()->team_id, ['name' => $r->user()->team->name, 'access_token' => 'demo', 'demo' => true]);
+        $m = $r->validate(['market' => ['required', Rule::in(array_keys(Client::ALL))]])['market'];
+        $api = Client::ALL[$m];
+        abort_unless($api::configured(), 404);
+        if ($api::demo()) {
+            $s = $this->keep($r, $m, 'demo-'.$r->user()->team_id, ['name' => $r->user()->team->name, 'access_token' => 'demo', 'demo' => true]);
 
             return $this->pull($s, __('Trial mode is on. The orders are made up.'));
         }
-        $r->session()->put(self::STATE, $state = Str::random(40));
+        $r->session()->put(self::STATE, [$m, $state = Str::random(40)]);
 
-        return redirect()->away(Shopee::loginUrl($state));
+        return redirect()->away($api::loginUrl($state));
     }
 
-    /** Shopee hantar admin balik ke sini. $state pastikan admin ni sendiri yang mula. */
+    /** Marketplace hantar admin balik ke sini. $state pastikan admin ni sendiri yang mula. */
     public function callback(Request $r)
     {
-        $state = $r->session()->pull(self::STATE);
+        [$m, $state] = $r->session()->pull(self::STATE) ?? [null, null];
         $code = $r->query('code');
-        $id = $r->query('shop_id');
         $fail = fn (string $why) => redirect()->route('market')->withErrors(['market' => $why]);
-        if (! $state || ! is_string($r->query('state')) || ! hash_equals($state, $r->query('state')) || ! is_string($code) || strlen($code) > 2000) {
+        if (! $state || ! is_string($r->query('state')) || ! hash_equals($state, $r->query('state')) || ! is_string($code) || in_array($code, ['', 'null'], true) || strlen($code) > 2000) {
             return $fail(__('The connection was not finished. Try connecting again.'));
         }
-        if (! is_string($id) || ! preg_match('/^\d{1,20}$/', $id)) {
-            return $fail(__('Connect with the seller account of one shop, not a main account.'));
-        }
-        if (MarketShop::withoutGlobalScope('team')->where('claim', "shopee:$id")->where('team_id', '!=', $r->user()->team_id)->exists()) {
-            return $fail(__('This Shopee shop is already connected to another company in Orderia.'));
-        }
+        $free = fn (string $id) => MarketShop::withoutGlobalScope('team')->where('claim', "$m:$id")->where('team_id', '!=', $r->user()->team_id)->exists()
+            && throw new MarketError(__('This :m shop is already connected to another company in Orderia.', ['m' => Client::ALL[$m]::title()]));
         try {
-            $s = $this->keep($r, $id, Shopee::exchange($code, (int) $id) + ['name' => "Shopee $id", 'demo' => false]);
-            $s->update(['name' => Str::limit((new Shopee($s))->name(), 110) ?: $s->name]);
+            // Satu log masuk TikTok Shop boleh membuka beberapa kedai.
+            $shops = collect(Client::ALL[$m]::connect($code, $r->query(), $free))->map(fn ($d, $id) => $this->keep($r, $m, (string) $id, $d + ['demo' => false]))->values();
         } catch (MarketError $e) {
             return $fail($e->getMessage());
         }
         // Kedai besar ambil masa, jadi pusingan pertama jalan selepas halaman dihantar.
-        app()->terminating(function () use ($s) {
-            app(Tenant::class)->id = $s->team_id;
-            try {
-                set_time_limit(600);
-                MarketDesk::sync($s, true);
-            } catch (MarketError) {
-                // Sebabnya disimpan pada kedai dan ditunjuk di halaman.
+        app()->terminating(function () use ($shops) {
+            app(Tenant::class)->id = $shops[0]->team_id;
+            set_time_limit(600);
+            foreach ($shops as $s) {
+                try {
+                    $s->api()->listen();
+                    MarketDesk::sync($s, true);
+                } catch (MarketError) {
+                    // Sebabnya disimpan pada kedai dan ditunjuk di halaman.
+                }
             }
         });
 
-        return redirect()->route('market')->with('ok', __(':n is connected. Orders and products are on their way in.', ['n' => $s->name]));
+        return redirect()->route('market')->with('ok', __(':n is connected. Orders and products are on their way in.', ['n' => $shops->pluck('name')->join(', ')]));
     }
 
     public function sync(MarketShop $shop)
@@ -129,7 +130,7 @@ class MarketController extends Controller
         $d = $r->validate(['id' => 'nullable|integer']);
         $made = 0;
         foreach (Listing::shown()->with('shop')->whereNull('product_id')->when($d['id'] ?? null, fn ($q, $id) => $q->whereKey($id))->orderBy('id')->limit(500)->get() as $l) {
-            $sku = Str::upper(Str::squish(Str::limit((string) $l->sku, 57, ''))) ?: 'SP-'.($l->model_id ?: $l->item_id);
+            $sku = Str::upper(Str::squish(Str::limit((string) $l->sku, 57, ''))) ?: ($l->shop->market === 'shopee' ? 'SP-' : 'TT-').($l->model_id ?: $l->item_id);
             $p = Product::firstWhere('sku', $sku);
             $p ??= DB::transaction(function () use ($l, $sku, $r) {
                 $p = Product::create(['name' => Str::limit($l->name, 117), 'variant' => $l->variant ? Str::limit($l->variant, 57) : null, 'sku' => $sku, 'price' => $l->price, 'cost' => 0, 'low_at' => 0, 'grams' => min(30000, $l->grams)]);
@@ -164,10 +165,10 @@ class MarketController extends Controller
         return redirect()->route('market')->with('ok', trim($say.' '.($n ? trans_choice(':n order updated.|:n orders updated.', $n, ['n' => number_format($n)]) : __('Everything is up to date.'))));
     }
 
-    private function keep(Request $r, string $ext, array $d): MarketShop
+    private function keep(Request $r, string $market, string $ext, array $d): MarketShop
     {
-        $s = MarketShop::firstOrNew(['market' => 'shopee', 'ext' => $ext]);
-        $s->fill($d + ['user_id' => $r->user()->id, 'claim' => "shopee:$ext", 'broken_at' => null, 'error' => null]);
+        $s = MarketShop::firstOrNew(['market' => $market, 'ext' => $ext]);
+        $s->fill($d + ['user_id' => $r->user()->id, 'claim' => "$market:$ext", 'broken_at' => null, 'error' => null]);
         $s->since ??= now();
         $s->save();
 

@@ -31,6 +31,12 @@ class Listing extends Model
         return $this->belongsTo(Product::class);
     }
 
+    /** Bilangan yang patut ditawarkan di marketplace. */
+    public function target(): int
+    {
+        return max(0, $this->product->free());
+    }
+
     /** Iklan yang masih dijual di kedai yang masih disambung. */
     public function scopeShown(Builder $q): void
     {

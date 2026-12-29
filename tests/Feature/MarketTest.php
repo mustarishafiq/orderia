@@ -57,7 +57,7 @@ class MarketTest extends TestCase
     {
         $this->in($s->team);
 
-        return MarketDesk::take($s->m, $d);
+        return MarketDesk::take($s->m, Shopee::order($d));
     }
 
     public function test_order_masuk_dengan_stok_harga_dan_tanpa_pelanggan(): void
@@ -234,18 +234,18 @@ class MarketTest extends TestCase
     {
         $s = $this->shop();
         $this->api(['auth/token/get' => fn () => Http::response(['error' => '', 'access_token' => 'a', 'refresh_token' => 'r', 'expire_in' => 14400]), 'shop/get_shop_info' => fn () => Http::response(['error' => '', 'shop_name' => 'Kedai Sebenar'])]);
-        $to = $this->actingAs($s->admin)->post('/market/connect')->headers->get('Location');
+        $to = $this->actingAs($s->admin)->post('/market/connect', ['market' => 'shopee'])->headers->get('Location');
         parse_str(parse_url($to, PHP_URL_QUERY), $q);
         $this->assertStringStartsWith('https://open.shopee.com/auth?', $to);
         $this->get('/market/callback?code=x&shop_id=77&state=palsu')->assertSessionHasErrors('market');
         $this->assertSame(0, MarketShop::count());
-        $to = $this->post('/market/connect')->headers->get('Location');
+        $to = $this->post('/market/connect', ['market' => 'shopee'])->headers->get('Location');
         parse_str(parse_url($to, PHP_URL_QUERY), $q);
         $this->get("/market/callback?code=x&shop_id=77&state={$q['state']}")->assertSessionHasNoErrors();
         $this->assertSame(['Kedai Sebenar', 'shopee:77'], [MarketShop::first()->name, MarketShop::first()->claim]);
         // Syarikat lain tak boleh rampas kedai yang sama.
         $b = $this->shop('B');
-        $to = $this->actingAs($b->admin)->post('/market/connect')->headers->get('Location');
+        $to = $this->actingAs($b->admin)->post('/market/connect', ['market' => 'shopee'])->headers->get('Location');
         parse_str(parse_url($to, PHP_URL_QUERY), $q);
         $this->get("/market/callback?code=x&shop_id=77&state={$q['state']}")->assertSessionHasErrors('market');
         $this->assertSame(1, MarketShop::withoutGlobalScope('team')->count());
@@ -447,7 +447,7 @@ class MarketTest extends TestCase
     {
         config(['services.shopee' => ['demo' => true]]);
         $s = $this->shop(stock: 200);
-        $this->actingAs($s->admin)->post('/market/connect')->assertSessionHasNoErrors();
+        $this->actingAs($s->admin)->post('/market/connect', ['market' => 'shopee'])->assertSessionHasNoErrors();
         $this->assertGreaterThan(5, Order::whereNotNull('ext')->count());
         $this->post('/market/listings/products')->assertSessionHasNoErrors();
         $this->assertSame(0, Order::where('hold', 'link')->count());

@@ -8,8 +8,8 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\Market\Client;
 use App\Support\Market\MarketError;
-use App\Support\Market\Shopee;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,7 +27,7 @@ class MarketDesk
     /** Had satu kali atur penghantaran. Setiap order perlukan dua permintaan. */
     public const MAX = 100;
 
-    private const OPEN = ['UNPAID', 'READY_TO_SHIP', 'RETRY_SHIP', 'PROCESSED', 'IN_CANCEL'];
+    private const OPEN = ['UNPAID', 'ON_HOLD', 'READY_TO_SHIP', 'RETRY_SHIP', 'PROCESSED', 'IN_CANCEL'];
 
     private const DONE = ['TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN'];
 
@@ -66,7 +66,7 @@ class MarketDesk
     /** Order yang berubah sejak pusingan lepas. Kali pertama, hanya order yang masih terbuka. */
     private static function orders(MarketShop $s): int
     {
-        $api = new Shopee($s);
+        $api = $s->api();
         $now = now();
         $n = 0;
         $each = function (string $field, Carbon $from, Carbon $to, ?string $status) use ($api, $s, &$n) {
@@ -76,7 +76,7 @@ class MarketDesk
                 $n += self::load($s, $sn, $api);
             } while ($cursor !== null && $cursor !== '');
         };
-        // Shopee hadkan 15 hari bagi setiap permintaan.
+        // Marketplace hadkan tempoh bagi setiap permintaan, Shopee paling pendek dengan 15 hari.
         if (! $s->synced_at) {
             foreach (self::OPEN as $status) {
                 $each('create_time', $now->copy()->subDays(14), $now, $status);
@@ -87,18 +87,23 @@ class MarketDesk
                 $each('update_time', $a, $b, null);
             }
         }
+        // Masa tunggu yang tamat dan permintaan batal tak semestinya mengubah tarikh kemas kini order.
+        if (($ask = $api->asking()) !== null) {
+            $mine = Order::where('market_shop_id', $s->id)->whereIn('ext_status', ['ON_HOLD', 'IN_CANCEL'])->whereIn('status', ['new', 'processing', 'ready'])->pluck('ext_status', 'ext');
+            $n += self::load($s, [...$mine->filter(fn ($e, $sn) => $e === 'ON_HOLD' || ! in_array((string) $sn, $ask, true))->keys()->map(strval(...)), ...array_filter($ask, fn ($sn) => ($mine[$sn] ?? '') !== 'IN_CANCEL')], $api);
+        }
         $s->update(['synced_at' => $now]);
 
         return $n;
     }
 
-    /** Ambil order tertentu, contohnya selepas berita daripada Shopee. */
+    /** Ambil order tertentu, contohnya selepas berita daripada marketplace. */
     public static function fetch(MarketShop $s, array $sn): int
     {
-        return self::alone($s, fn () => self::load($s, $sn, new Shopee($s)));
+        return self::alone($s, fn () => self::load($s, $sn, $s->api()));
     }
 
-    private static function load(MarketShop $s, array $sn, Shopee $api): int
+    private static function load(MarketShop $s, array $sn, Client $api): int
     {
         $n = 0;
         foreach (array_chunk(array_values(array_unique($sn)), 50) as $part) {
@@ -110,34 +115,34 @@ class MarketDesk
         return $n;
     }
 
-    /** Simpan atau kemas kini satu order Shopee. */
+    /** Simpan atau kemas kini satu order. Bentuk $d ada dalam Shopee::order() dan TikTok::order(). */
     public static function take(MarketShop $s, array $d): ?Order
     {
-        $sn = (string) ($d['order_sn'] ?? '');
-        $status = Str::limit((string) ($d['order_status'] ?? ''), 24, '');
-        $items = self::lines($s, $d['item_list'] ?? []);
+        $sn = $d['sn'];
+        $status = Str::limit($d['status'], 24, '');
+        $items = self::lines($s, $d['items']);
         if ($sn === '' || $status === '') {
             return null;
         }
         $o = Order::where('market_shop_id', $s->id)->where('ext', $sn)->first();
-        $made = Carbon::createFromTimestamp((int) ($d['create_time'] ?? time()), config('app.timezone'));
+        $made = Carbon::createFromTimestamp($d['at'] ?: time(), config('app.timezone'));
         if (! $o) {
             // Order lama yang dah keluar sebelum kedai disambung tak patut kurangkan stok sekarang.
             if (! $items || $status === 'CANCELLED' || (! in_array($status, self::OPEN, true) && $made->lt($s->since ?? $s->created_at))) {
                 return null;
             }
-            $o = OrderDesk::take(self::fields($d, $status) + ['market_shop_id' => $s->id, 'ext' => $sn, 'channel' => $s->market, 'created_at' => $made], array_values($items), $s->team_id);
+            $o = OrderDesk::take(self::fields($s, $d, $status) + ['market_shop_id' => $s->id, 'ext' => $sn, 'channel' => $s->market, 'created_at' => $made], array_values($items), $s->team_id);
         } else {
             $old = $o->ext_status;
-            OrderDesk::refresh($o, self::fields($d, $status, $o));
+            OrderDesk::refresh($o, self::fields($s, $d, $status, $o));
             $old === $status || match ($status) {
-                'IN_CANCEL' => OrderDesk::log($o->id, null, 'asked', Str::limit((string) ($d['buyer_cancel_reason'] ?? ''), 200) ?: null),
+                'IN_CANCEL' => OrderDesk::log($o->id, null, 'asked', Str::limit((string) $d['asked'], 200) ?: null),
                 'TO_RETURN' => OrderDesk::log($o->id, null, 'askback'),
                 default => null,
             };
             $items && $o->isOpen() && $status !== 'CANCELLED' && OrderDesk::resize($o, array_map(fn ($l) => $l['qty'], $items));
         }
-        self::follow($o->refresh(), $s, self::text($d['cancel_reason'] ?? null, 200));
+        self::follow($o->refresh(), $s, self::text($d['why'], 200));
 
         return $o->refresh();
     }
@@ -163,25 +168,22 @@ class MarketDesk
         in_array($e, self::DONE, true) && OrderDesk::advance([$o->id], 'shipped', null);
     }
 
-    private static function fields(array $d, string $status, ?Order $o = null): array
+    private static function fields(MarketShop $s, array $d, string $status, ?Order $o = null): array
     {
-        $a = $d['recipient_address'] ?? [];
-        $p = $d['package_list'][0] ?? [];
-        $carrier = (string) (($d['shipping_carrier'] ?? '') ?: ($p['shipping_carrier'] ?? ''));
-        $word = preg_replace('/[^a-z]/', '', Str::lower($carrier));
-        $phone = (string) ($a['phone'] ?? '');
+        $word = preg_replace('/[^a-z]/', '', Str::lower((string) $d['carrier']));
+        $phone = (string) $d['phone'];
         $at = fn ($k) => empty($d[$k]) ? null : Carbon::createFromTimestamp((int) $d[$k], config('app.timezone'));
         $arranged = in_array($status, ['PROCESSED', 'SHIPPED', ...self::DONE], true);
 
         return array_filter([
-            'name' => self::text($a['name'] ?? null, 100) ?? self::text($d['buyer_username'] ?? null, 100) ?? $o?->name ?? __('Shopee buyer'),
+            'name' => self::text($d['name'], 100) ?? $o?->name ?? __(':m buyer', ['m' => $s->info()['name']]),
             'phone' => str_contains($phone, '*') || $phone === '' ? (Str::limit($phone, 20, '') ?: ($o?->phone ?? '')) : Str::limit(telefon($phone), 20, ''),
-            'address' => self::text($a['full_address'] ?? null, 300), 'postcode' => self::text($a['zipcode'] ?? null, 10), 'city' => self::text($a['city'] ?? null, 60), 'state' => self::text($a['state'] ?? null, 40),
+            'address' => self::text($d['address'], 300), 'postcode' => self::text($d['postcode'], 10), 'city' => self::text($d['city'], 60), 'state' => self::text($d['state'], 40),
             'courier' => array_find_key(config('orderia.courier_words'), fn ($w) => $word !== '' && Str::contains($word, $w)) ?? 'market',
-            'ext_status' => $status, 'ext_package' => self::text($p['package_number'] ?? null, 40), 'ship_by' => $at('ship_by_date'),
+            'ext_status' => $status, 'ext_package' => self::text($d['package'], 40), 'ship_by' => $at('due'),
             'arranged_at' => $arranged ? ($o?->arranged_at ?? now()) : null,
-            'paid_at' => $status === 'UNPAID' ? null : ($o?->paid_at ?? $at('pay_time') ?? now()),
-        ], fn ($v) => $v !== null) + ($status === 'UNPAID' ? ['paid_at' => null] : []) + ($o ? [] : ['note' => self::text($d['message_to_seller'] ?? null, 500)]);
+            'paid_at' => $status === 'UNPAID' ? null : ($o?->paid_at ?? $at('paid') ?? now()),
+        ], fn ($v) => $v !== null) + ($status === 'UNPAID' ? ['paid_at' => null] : []) + ($d['package'] === '' ? ['ext_package' => null] : []) + ($o ? [] : ['note' => self::text($d['note'], 500)]);
     }
 
     private static function text(mixed $v, int $max): ?string
@@ -196,15 +198,13 @@ class MarketDesk
     {
         $by = [];
         foreach ($items as $i) {
-            $qty = max(0, (int) ($i['active_qty'] ?? $i['model_quantity_purchased'] ?? 0));
             if (empty($i['item_id'])) {
                 continue;
             }
-            $price = sen(($i['model_discounted_price'] ?? 0) ?: ($i['model_original_price'] ?? 0));
-            $k = $i['item_id'].'-'.($i['model_id'] ?? 0);
+            $k = "{$i['item_id']}-{$i['model_id']}";
             $by[$k] ??= ['i' => $i, 'qty' => 0, 'rm' => 0];
-            $by[$k]['qty'] += $qty;
-            $by[$k]['rm'] += $qty * $price;
+            $by[$k]['qty'] += $i['qty'];
+            $by[$k]['rm'] += $i['qty'] * $i['paid'];
         }
         $out = [];
         foreach ($by as $x) {
@@ -218,20 +218,23 @@ class MarketDesk
 
     private static function listing(MarketShop $s, array $i): Listing
     {
-        $l = Listing::firstOrNew(['market_shop_id' => $s->id, 'item_id' => (int) $i['item_id'], 'model_id' => (int) ($i['model_id'] ?? 0)]);
+        $l = Listing::firstOrNew(['market_shop_id' => $s->id, 'item_id' => (int) $i['item_id'], 'model_id' => (int) $i['model_id']]);
         if (! $l->exists) {
-            $sku = self::text($i['model_sku'] ?? null, 100) ?? self::text($i['item_sku'] ?? null, 100);
-            $l->fill(['name' => self::text($i['item_name'] ?? null, 255) ?? '-', 'variant' => self::text($i['model_name'] ?? null, 150), 'sku' => $sku, 'photo' => self::photo($i['image_info']['image_url'] ?? null),
-                'price' => sen($i['model_original_price'] ?? 0), 'grams' => (int) round((float) ($i['weight'] ?? 0) * 1000), 'product_id' => self::match($sku)])->save();
+            $l->fill(self::shape($i) + ['product_id' => self::match($i['sku'])])->save();
         }
 
         return $l;
     }
 
-    /** Padan sendiri bila SKU betul-betul sama. */
-    private static function match(?string $sku): ?int
+    private static function shape(array $i): array
     {
-        return $sku ? Product::where('sku', Str::upper(Str::squish($sku)))->value('id') : null;
+        return ['name' => self::text($i['name'], 255) ?? '-', 'variant' => self::text($i['variant'], 150), 'sku' => self::text($i['sku'], 100), 'photo' => self::photo($i['photo']), 'price' => $i['price'], 'grams' => $i['grams']];
+    }
+
+    /** Padan sendiri bila SKU betul-betul sama. */
+    private static function match(mixed $sku): ?int
+    {
+        return ($sku = self::text($sku, 100)) ? Product::where('sku', Str::upper(Str::squish($sku)))->value('id') : null;
     }
 
     private static function photo(mixed $u): ?string
@@ -242,17 +245,15 @@ class MarketDesk
     /** Senarai iklan, variasi, harga dan stok. */
     private static function listings(MarketShop $s): void
     {
-        $api = new Shopee($s);
+        $api = $s->api();
         $seen = [];
-        foreach (['NORMAL', 'UNLIST'] as $status) {
-            $at = 0;
-            do {
-                [$ids, $at] = $api->items($at, $status);
-                foreach (array_chunk($ids, 50) as $part) {
-                    array_push($seen, ...self::keep($s, $api, $part));
-                }
-            } while ($at !== null);
-        }
+        $at = '';
+        do {
+            [$ids, $at] = $api->items($at);
+            foreach (array_chunk($ids, 50) as $part) {
+                array_push($seen, ...self::keep($s, $api->products($part)));
+            }
+        } while ($at !== null);
         $gone = $s->listings()->where('live', true)->pluck('id')->diff($seen);
         foreach ($gone->chunk(500) as $part) {
             Listing::whereIn('id', $part)->update(['live' => false]);
@@ -261,30 +262,17 @@ class MarketDesk
     }
 
     /** @return array<int,int> id iklan yang disimpan */
-    private static function keep(MarketShop $s, Shopee $api, array $ids): array
+    private static function keep(MarketShop $s, array $rows): array
     {
-        $info = collect($api->itemInfo($ids))->reject(fn ($i) => $i['is_fulfillment_by_shopee'] ?? false)->keyBy('item_id');
-        $models = $api->models($info->where('has_model', true)->map(fn ($i) => ['item_id' => $i['item_id']])->all());
-        $old = $s->listings()->whereIn('item_id', $info->keys())->get()->keyBy(fn ($l) => "$l->item_id-$l->model_id");
+        $old = $s->listings()->whereIn('item_id', array_unique(array_column($rows, 'item_id')))->get()->keyBy(fn ($l) => "$l->item_id-$l->model_id");
         $done = [];
-        foreach ($info as $id => $i) {
-            if (is_string($got = $models[$id] ?? null)) {
-                throw new MarketError($got);
-            }
-            $photo = $i['image']['image_url_list'][0] ?? null;
-            $rows = $got === null ? [$i + ['model_id' => 0, 'model_sku' => $i['item_sku'] ?? null]] : collect($got['model'] ?? [])->reject(fn ($m) => $m['is_fulfillment_by_shopee'] ?? false);
-            foreach ($rows as $m) {
-                $opt = collect($m['tier_index'] ?? [])->map(fn ($n, $t) => $got['tier_variation'][$t]['option_list'][$n] ?? []);
-                $sku = self::text($m['model_sku'] ?? null, 100) ?? self::text($i['item_sku'] ?? null, 100);
-                $l = $old["$id-{$m['model_id']}"] ?? new Listing(['market_shop_id' => $s->id, 'item_id' => $id, 'model_id' => $m['model_id']]);
-                $l->fill(['name' => self::text($i['item_name'] ?? null, 255) ?? '-', 'variant' => self::text($opt->pluck('option')->implode(', '), 150), 'sku' => $sku, 'photo' => self::photo($opt->pluck('image.image_url')->filter()->first() ?? $photo),
-                    'price' => sen($m['price_info'][0]['original_price'] ?? 0), 'stock' => max(0, (int) ($m['stock_info_v2']['summary_info']['total_available_stock'] ?? 0)),
-                    'grams' => (int) round((float) (($m['weight'] ?? 0) ?: ($i['weight'] ?? 0)) * 1000), 'live' => true]);
-                $new = ! $l->product_id && $l->product_id = self::match($sku);
-                $l->save();
-                $new && self::released($l, $s);
-                $done[] = $l->id;
-            }
+        foreach ($rows as $i) {
+            $l = $old["{$i['item_id']}-{$i['model_id']}"] ?? new Listing(['market_shop_id' => $s->id, 'item_id' => (int) $i['item_id'], 'model_id' => (int) $i['model_id']]);
+            $l->fill(self::shape($i) + ['stock' => $i['stock'], 'warehouse' => $i['warehouse'] ?? null, 'live' => true]);
+            $new = ! $l->product_id && $l->product_id = self::match($i['sku']);
+            $l->save();
+            $new && self::released($l, $s);
+            $done[] = $l->id;
         }
 
         return $done;
@@ -314,13 +302,11 @@ class MarketDesk
         $rows = $s->listings()->stale()->with('product')->orderBy('id')->limit(2000)->get();
         // Satu iklan satu permintaan, paling banyak 50 variasi.
         $sets = $rows->groupBy('item_id')->flatMap(fn ($g) => $g->chunk(50))->values();
-        $got = (new Shopee($s))->stock($sets->map(fn ($g) => ['item_id' => $g->first()->item_id, 'stock' => $g->mapWithKeys(fn ($l) => [$l->model_id => max(0, $l->product->free())])->all()])->all());
+        $got = $s->api()->stock($sets->all());
         foreach ($sets as $k => $g) {
-            $r = $got[$k];
-            $bad = is_array($r) ? collect($r['failure_list'] ?? [])->pluck('failed_reason', 'model_id') : null;
             foreach ($g as $l) {
-                $why = $bad === null ? $r : ($bad[$l->model_id] ?? null);
-                $l->update($why ? ['error' => Str::limit($why, 290)] : ['stock' => max(0, $l->product->free()), 'error' => null]);
+                $why = is_string($got[$k]) ? $got[$k] : ($got[$k][$l->model_id] ?? null);
+                $l->update($why ? ['error' => Str::limit($why, 290)] : ['stock' => $l->target(), 'error' => null]);
                 $n += (int) ! $why;
             }
         }
@@ -332,17 +318,19 @@ class MarketDesk
     private static function tracking(MarketShop $s): void
     {
         $wait = Order::where('market_shop_id', $s->id)->whereNotNull('arranged_at')->whereNull('tracking')->whereIn('status', ['new', 'processing', 'ready', 'shipped'])->latest('id')->limit(200)->get()->keyBy('id');
-        foreach ((new Shopee($s))->tracking($wait->map(self::ref(...))->all()) as $id => $r) {
-            if (is_array($r) && $t = self::text($r['tracking_number'] ?? null, 60)) {
-                $wait[$id]->update(['tracking' => $t]);
-            }
+        foreach ($wait->isEmpty() ? [] : $s->api()->tracking($wait) as $id => $t) {
+            ($t = self::text($t, 60)) && $wait[$id]->update(['tracking' => $t]);
         }
     }
 
     /** Caj sebenar marketplace, selepas order selesai. */
     private static function fees(MarketShop $s): void
     {
-        $api = new Shopee($s);
+        $api = $s->api();
+        // TikTok Shop perlukan satu permintaan bagi setiap order, jadi jangan tanya setiap lima minit.
+        if ($api::FEE_GAP && ! Cache::add("caj-$s->id", 1, $api::FEE_GAP)) {
+            return;
+        }
         $all = Order::where('market_shop_id', $s->id)->where('ext_status', 'COMPLETED')->where('status', 'done')->whereNull('market_fee')->withSum(['returns as back' => fn ($q) => $q->where('status', '!=', 'cancelled')], 'refund')->latest('id')->limit(200)->get();
         foreach ($all->chunk(20) as $part) {
             $paid = $api->payouts($part->pluck('ext')->values()->all());
@@ -352,54 +340,20 @@ class MarketDesk
         }
     }
 
-    private static function ref(Order $o): array
-    {
-        return array_filter(['order_sn' => $o->ext, 'package_number' => $o->ext_package]);
-    }
-
-    /**
-     * Cara setiap order boleh diserah: courier datang ambil, atau hantar sendiri ke cawangan.
-     *
-     * @return array<int,array{pickup:?array{address:int,slots:array<string,string>},drop:bool,why:?string}>
-     */
+    /** Cara setiap order boleh diserah: courier datang ambil, atau hantar sendiri ke cawangan. Lihat Client::ways(). */
     public static function ways(Collection $orders): array
     {
         $key = fn (Order $o) => "cara-$o->id";
         $out = $orders->mapWithKeys(fn ($o) => [$o->id => Cache::get($key($o))])->filter()->all();
         foreach ($orders->reject(fn ($o) => isset($out[$o->id]))->groupBy('market_shop_id') as $part) {
             $part = $part->keyBy('id');
-            foreach ((new Shopee($part->first()->shop ?? throw new MarketError(__('This shop is no longer connected.'))))->shipOptions($part->map(self::ref(...))->all()) as $id => $r) {
-                $out[$id] = self::way($r);
-                $out[$id]['why'] || Cache::put($key($part[$id]), $out[$id], 600);
+            foreach (Client::for($part->first()->shop)->ways($part) as $id => $w) {
+                $out[$id] = $w;
+                $w['why'] || Cache::put($key($part[$id]), $w, 600);
             }
         }
 
         return $out;
-    }
-
-    private static function way(array|string $r): array
-    {
-        if (is_string($r)) {
-            return ['pickup' => null, 'drop' => false, 'why' => $r];
-        }
-        $need = $r['info_needed'] ?? [];
-        $list = $r['pickup']['address_list'] ?? [];
-        $a = collect($list)->first(fn ($x) => in_array('pickup_address', $x['address_flag'] ?? [], true)) ?? $list[0] ?? null;
-        $pickup = null;
-        if (isset($need['pickup']) && $a && ! array_diff($need['pickup'], ['address_id', 'pickup_time_id'])) {
-            $slots = [];
-            foreach ($a['time_slot_list'] ?? [] as $t) {
-                $day = Carbon::createFromTimestamp((int) ($t['date'] ?? 0), config('app.timezone'))->toDateString();
-                if (! isset($slots[$day]) || in_array('recommended', $t['flags'] ?? [], true)) {
-                    $slots[$day] = (string) $t['pickup_time_id'];
-                }
-            }
-            $pickup = ['address' => (int) $a['address_id'], 'slots' => $slots];
-        }
-        // Sesetengah courier minta pilih cawangan atau nombor tracking sendiri. Itu masih perlu dibuat di Seller Centre.
-        $drop = isset($need['dropoff']) && ! $need['dropoff'];
-
-        return ['pickup' => $pickup, 'drop' => $drop, 'why' => $pickup || $drop ? null : __('Arrange this one in Shopee Seller Centre.')];
     }
 
     /** @return array<int,string> id order => sebab gagal. Yang lain berjaya. */
@@ -411,29 +365,31 @@ class MarketDesk
             $w = $ways[$o->id];
             if ($w['why']) {
                 $bad[$o->id] = $w['why'];
-            } elseif ($how === 'drop') {
-                $w['drop'] ? $send[$o->id] = ['dropoff' => (object) []] : $bad[$o->id] = __('This courier only collects. Choose pickup.');
+            } elseif ($how === 'drop' || (! $w['pickup'] && $w['fixed'])) {
+                // Bila marketplace yang tentukan cara, pilihan di sini tak patut menghalang order.
+                $go = $w['drop'] ?: ($w['fixed'] ? reset($w['pickup']['slots']) : false);
+                $go ? $send[$o->id] = $go : $bad[$o->id] = __('This courier only collects. Choose pickup.');
             } elseif (! $w['pickup']) {
                 $bad[$o->id] = __('This courier does not collect. Choose drop off.');
-            } elseif ($w['pickup']['slots'] && ! isset($w['pickup']['slots'][$day])) {
+            } elseif (! $w['fixed'] && $w['pickup']['slots'] && ! isset($w['pickup']['slots'][$day])) {
                 $bad[$o->id] = __('No pickup on this date. Choose another one.');
             } else {
-                $send[$o->id] = ['pickup' => array_filter(['address_id' => $w['pickup']['address'], 'pickup_time_id' => $w['pickup']['slots'][$day] ?? null])];
+                $send[$o->id] = $w['pickup']['slots'][$day] ?? $w['pickup']['any'] ?? reset($w['pickup']['slots']);
             }
         }
         foreach ($orders->whereIn('id', array_keys($send))->groupBy('market_shop_id') as $part) {
             $part = $part->keyBy('id');
             $s = $part->first()->shop;
-            foreach ((new Shopee($s))->ship($part->map(fn ($o) => self::ref($o) + $send[$o->id])->all()) as $id => $r) {
+            foreach ($s->api()->ship($part, $send) as $id => $r) {
                 Cache::forget("cara-$id");
-                if (is_string($r)) {
-                    // Kalau jawapan hilang tapi Shopee dah terima, pusingan seterusnya akan betulkan status order ni.
+                if ($r !== null) {
+                    // Kalau jawapan hilang tapi marketplace dah terima, pusingan seterusnya akan betulkan status order ni.
                     $bad[$id] = $r;
 
                     continue;
                 }
                 Order::whereKey($id)->whereIn('ext_status', ['READY_TO_SHIP', 'RETRY_SHIP'])->update(['ext_status' => 'PROCESSED', 'arranged_at' => now()]);
-                OrderDesk::log($id, $by, 'arranged', $how === 'drop' ? __('Drop off') : ($day ? __('Pickup on :d', ['d' => tarikh(Carbon::parse($day))]) : __('Pickup')));
+                OrderDesk::log($id, $by, 'arranged', $ways[$id]['fixed'] ? null : ($how === 'drop' ? __('Drop off') : ($day ? __('Pickup on :d', ['d' => tarikh(Carbon::parse($day))]) : __('Pickup'))));
             }
             self::tracking($s);
         }
@@ -445,11 +401,9 @@ class MarketDesk
     public static function labels(Collection $orders): array
     {
         $files = $bad = [];
-        // Shopee hanya terima satu courier dan 50 order bagi setiap fail.
-        foreach ($orders->loadMissing('shop')->groupBy(fn ($o) => "$o->market_shop_id-$o->courier")->flatMap(fn ($g) => $g->chunk(50)) as $part) {
+        foreach ($orders->loadMissing('shop')->groupBy('market_shop_id') as $part) {
             try {
-                $s = $part->first()->shop ?? throw new MarketError(__('This shop is no longer connected.'));
-                [$got, $miss] = (new Shopee($s))->labels($part->map(fn ($o) => ['order_sn' => $o->ext, 'package_number' => $o->ext_package, 'tracking' => $o->tracking])->values()->all());
+                [$got, $miss] = Client::for($part->first()->shop)->labels($part);
                 array_push($files, ...$got);
                 $fail = $part->whereIn('ext', $miss);
             } catch (MarketError $e) {
@@ -462,27 +416,27 @@ class MarketDesk
         return [$files, $bad];
     }
 
-    /** Batal daripada pihak penjual. Shopee mesti setuju dulu. */
+    /** Batal daripada pihak penjual. Marketplace mesti setuju dulu. */
     public static function cancel(Order $o, string $why, User $by): void
     {
-        $s = $o->shop ?? throw new MarketError(__('This shop is no longer connected.'));
+        $api = Client::for($o->shop);
         $o->isOpen() || throw new MarketError(__('This order has already left the shop, so it cannot be cancelled.'));
-        $items = Listing::whereIn('id', $o->items()->pluck('listing_id'))->get()->map(fn ($l) => ['item_id' => $l->item_id, 'model_id' => $l->model_id])->all();
-        (new Shopee($s))->cancel($o->ext, $why, $items);
+        $say = $api::reasons($o)[$why];
+        $api->cancel($o, $why, Listing::whereIn('id', $o->items()->pluck('listing_id'))->get());
         $o->update(['ext_status' => 'CANCELLED']);
-        OrderDesk::cancel($o, $by, self::reasons()[$why]);
+        OrderDesk::cancel($o, $by, $say);
     }
 
-    public static function reasons(): array
+    /** Sebab batal yang marketplace order ni terima. */
+    public static function reasons(Order $o): array
     {
-        return ['OUT_OF_STOCK' => __('Out of stock'), 'CUSTOMER_REQUEST' => __('The buyer asked for it'), 'UNDELIVERABLE_AREA' => __('Cannot deliver to this area')];
+        return Client::ALL[$o->channel]::reasons($o);
     }
 
     /** Jawab permintaan batal daripada pembeli. */
     public static function answer(Order $o, bool $yes, User $by): void
     {
-        $s = $o->shop ?? throw new MarketError(__('This shop is no longer connected.'));
-        (new Shopee($s))->answerCancel($o->ext, $yes);
+        Client::for($o->shop)->answerCancel($o, $yes);
         if ($yes) {
             $o->update(['ext_status' => 'CANCELLED']);
             OrderDesk::cancel($o, $by, __('The buyer asked for it'));
@@ -496,7 +450,7 @@ class MarketDesk
     /** Putuskan sambungan. Order dan padanan kekal. */
     public static function off(MarketShop $s): void
     {
-        $s->update(['claim' => null, 'access_token' => null, 'refresh_token' => null, 'expires_at' => null, 'push_stock' => false, 'error' => null]);
+        $s->update(['claim' => null, 'access_token' => null, 'refresh_token' => null, 'cipher' => null, 'expires_at' => null, 'push_stock' => false, 'error' => null]);
     }
 
     private static function person(MarketShop $s): ?User

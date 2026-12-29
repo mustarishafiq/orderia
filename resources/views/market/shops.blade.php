@@ -1,7 +1,5 @@
 @php
-    use App\Support\Market\Shopee;
-    $demo = Shopee::demo();
-    $ada = $demo && $shops->contains('demo', true);
+    use App\Support\Market\Client;
 @endphp
 <x-layout :title="__('Marketplace')" at="market">
 <section class="kd jadual-kd">@include('market.atas', ['tab' => 'shops'])
@@ -18,27 +16,29 @@
             <button type="button" data-buka="p-stok{{ $s->id }}"><i class="f3"><x-ico n="stok" /></i><span>{{ __('Send stock') }}<small @class(['turun' => $s->failed])>{{ $s->push_stock ? ($s->failed ? trans_choice(':n listing refused|:n listings refused', $s->failed, ['n' => number_format($s->failed)]) : __('On, follows Orderia')) : __('Off') }}</small></span><x-ico n="kanan" s="17" /></button>
         </div>
         <div class="tindak">
-            @if ($s->broken_at)@if (Shopee::configured())<form method="post" action="{{ route('market.connect') }}">@csrf<button class="bt h"><x-ico n="sambung" />{{ __('Connect again') }}</button></form>@endif
+            @if ($s->broken_at)@if (Client::ALL[$s->market]::configured())<form method="post" action="{{ route('market.connect') }}">@csrf<input type="hidden" name="market" value="{{ $s->market }}"><button class="bt h"><x-ico n="sambung" />{{ __('Connect again') }}</button></form>@endif
             @else<form method="post" action="{{ route('market.sync', $s) }}">@csrf<button class="bt h"><x-ico n="semula" />{{ __('Update now') }}</button></form>@endif
             <button type="button" class="bt x" data-buka="p-putus{{ $s->id }}"><x-ico n="silang" />{{ __('Disconnect') }}</button></div>
     </div>
 @endforeach
-    @unless ($ada)
-    <div class="kedai baru-k"><div class="kedai-t"><x-tanda :c="config('orderia.channels.shopee')" s="48" /><div><h2>{{ $shops->isEmpty() ? __('Connect your Shopee shop') : __('Add another Shopee shop') }}</h2><span class="kelabu">{{ $demo ? __('Trial mode adds a sample shop with made-up orders.') : (Shopee::configured() ? __('You will log in at Shopee, then come back here.') : __('The Shopee app keys are not set on this server yet. See the README.')) }}</span></div>
-        @if (Shopee::configured())<form method="post" action="{{ route('market.connect') }}">@csrf<button class="bt {{ $shops->isEmpty() ? 'h' : 'l' }}"><x-ico n="sambung" />{{ $demo ? __('Start trial mode') : __('Connect Shopee') }}</button></form>@endif</div></div>
-    @endunless
+@foreach (Client::ALL as $k => $api)
+    @php [$m, $demo, $ada] = [config("orderia.channels.$k"), $api::demo(), $shops->where('market', $k)]; @endphp
+    @continue($demo && $ada->contains('demo', true))
+    <div class="kedai baru-k"><div class="kedai-t"><x-tanda :c="$m" s="48" /><div><h2>{{ $ada->isEmpty() ? __('Connect your :m shop', ['m' => $m['name']]) : __('Add another :m shop', ['m' => $m['name']]) }}</h2><span class="kelabu">{{ $demo ? __('Trial mode adds a sample shop with made-up orders.') : ($api::configured() ? __('You will log in at :m, then come back here.', ['m' => $m['name']]) : __('The :m app keys are not set on this server yet. See the README.', ['m' => $m['name']])) }}</span></div>
+        @if ($api::configured())<form method="post" action="{{ route('market.connect') }}">@csrf<input type="hidden" name="market" value="{{ $k }}"><button class="bt {{ $shops->isEmpty() ? 'h' : 'l' }}"><x-ico n="sambung" />{{ $demo ? __('Start trial mode') : __('Connect :m', ['m' => $m['name']]) }}</button></form>@endif</div></div>
+@endforeach
 </section>
 <section class="kd"><h2>{{ __('How it works') }}</h2>
     <ol class="cara empat-c">
-        <li><i><x-ico n="turun" /></i><div><strong>{{ __('Orders come in') }}</strong><span class="kelabu">{{ __('Every 5 minutes, or right away when Shopee sends news.') }}</span></div></li>
+        <li><i><x-ico n="turun" /></i><div><strong>{{ __('Orders come in') }}</strong><span class="kelabu">{{ __('Every 5 minutes, or right away when the marketplace sends news.') }}</span></div></li>
         <li><i><x-ico n="kotak" /></i><div><strong>{{ __('Products are matched by SKU') }}</strong><span class="kelabu">{{ __('Match the rest once. Orders wait until their products are matched.') }}</span></div></li>
-        <li><i><x-ico n="lori" /></i><div><strong>{{ __('Arrange and print') }}</strong><span class="kelabu">{{ __('Arrange up to 100 orders at once and print Shopee\'s own labels.') }}</span></div></li>
+        <li><i><x-ico n="lori" /></i><div><strong>{{ __('Arrange and print') }}</strong><span class="kelabu">{{ __('Arrange up to 100 orders at once and print the official labels.') }}</span></div></li>
         <li><i><x-ico n="stok" /></i><div><strong>{{ __('Stock follows Orderia') }}</strong><span class="kelabu">{{ __('One count for manual orders and every shop, if you turn it on.') }}</span></div></li>
     </ol>
 </section>
 @foreach ($shops as $s)
 <x-panel :id="'p-stok'.$s->id" :title="$s->push_stock ? __('Stop sending stock?') : __('Send stock to :n?', ['n' => $s->name])"><form method="post" action="{{ route('market.stock', $s) }}">@csrf @method('put')
-    @if ($s->push_stock)<p>{{ __('Orderia stops changing the stock at Shopee. The numbers there stay as they are now.') }}</p>
+    @if ($s->push_stock)<p>{{ __('Orderia stops changing the stock at :m. The numbers there stay as they are now.', ['m' => $s->info()['name']]) }}</p>
     @else
     <p>{{ __('Orderia replaces the stock on every matched listing with what can still be sold here, and keeps it that way.') }}</p>
     <dl class="ubah-s"><div><dt>{{ __('Listings that change now') }}</dt><dd>{{ number_format($push[$s->id]['n']) }}</dd></div><div><dt>{{ __('Go to 0 and stop selling') }}</dt><dd @class(['turun' => $push[$s->id]['zero']])>{{ number_format($push[$s->id]['zero']) }}</dd></div></dl>

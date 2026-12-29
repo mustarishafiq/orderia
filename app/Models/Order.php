@@ -88,6 +88,7 @@ class Order extends Model
             $this->wantsCancel() => [__('Buyer wants to cancel'), 's-out'],
             ! $this->isOpen() => $this->ext_status === 'TO_RETURN' ? [__('Buyer asked for a return'), 's-low'] : ['', ''],
             $this->ext_status === 'UNPAID' => [__('Buyer has not paid'), 's-low'],
+            $this->ext_status === 'ON_HOLD' => [__('Buyer can still cancel'), 's-low'],
             $this->arranged_at === null => [__('Not arranged yet'), 's-low'],
             default => $this->tracking ? [__('Shipment arranged'), 's-ok'] : [__('Waiting for tracking'), 's-low'],
         };

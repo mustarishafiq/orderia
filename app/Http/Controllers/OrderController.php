@@ -30,7 +30,7 @@ class OrderController extends Controller
             return redirect($orders->url($orders->lastPage()));
         }
 
-        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'market' => MarketShop::on()->exists()]);
+        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'market' => MarketShop::on()->distinct()->pluck('market')->all()]);
     }
 
     public function show(Order $order)
@@ -98,7 +98,7 @@ class OrderController extends Controller
     public function cancel(Request $r, Order $order)
     {
         if ($order->fromMarket() && $order->ext_status !== 'CANCELLED') {
-            $why = $r->validate(['why' => ['required', Rule::in(array_keys(MarketDesk::reasons()))]])['why'];
+            $why = $r->validate(['why' => ['required', Rule::in(array_keys(MarketDesk::reasons($order)))]])['why'];
             try {
                 MarketDesk::cancel($order, $why, $r->user());
             } catch (MarketError $e) {

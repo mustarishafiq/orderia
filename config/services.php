@@ -33,6 +33,16 @@ return [
         'demo' => (bool) env('SHOPEE_DEMO', false),
     ],
 
+    // Satu aplikasi TikTok Shop Partner Center untuk semua kedai.
+    'tiktok' => [
+        'key' => env('TIKTOK_APP_KEY'),
+        'secret' => env('TIKTOK_APP_SECRET'),
+        // Nombor servis dalam pautan kebenaran, bukan app key.
+        'service' => env('TIKTOK_SERVICE_ID'),
+        // Kedai contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('TIKTOK_DEMO', false),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

@@ -29,7 +29,7 @@ class LabelPdf
         $pdf = new Fpdi;
         $pdf->SetAutoPageBreak(false);
         $n = 0;
-        foreach ([...$all->map(fn ($s) => [$files[$s->id] ?? '', "#{$s->order->number} ($s->awb)"]), ...array_map(fn ($f) => [$f, 'Shopee'], $more)] as [$file, $name]) {
+        foreach ([...$all->map(fn ($s) => [$files[$s->id] ?? '', "#{$s->order->number} ($s->awb)"]), ...array_map(fn ($f) => [$f, 'marketplace'], $more)] as [$file, $name]) {
             try {
                 $pages = $pdf->setSourceFile(StreamReader::createByString($file));
                 for ($i = 1; $i <= $pages; $i++) {
@@ -52,7 +52,7 @@ class LabelPdf
             $pdf->SetMargins(8, 8, 8);
             $pdf->SetXY(8, 10);
             $pdf->SetFont('Helvetica', 'B', 13);
-            $pdf->MultiCell(89, 6, self::latin(__('These labels could not be added. Print them again or open them in EasyParcel or Shopee.')));
+            $pdf->MultiCell(89, 6, self::latin(__('These labels could not be added. Print them again or open them in EasyParcel or the marketplace.')));
             $pdf->SetFont('Helvetica', '', 11);
             $pdf->Ln(3);
             $pdf->MultiCell(89, 5, implode(', ', $bad));

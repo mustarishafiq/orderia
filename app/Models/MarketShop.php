@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\Market\Client;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,13 +16,13 @@ class MarketShop extends Model
 
     protected $guarded = ['id'];
 
-    protected $hidden = ['access_token', 'refresh_token'];
+    protected $hidden = ['access_token', 'refresh_token', 'cipher'];
 
     protected $attributes = ['demo' => false, 'push_stock' => false];
 
     protected function casts(): array
     {
-        return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean']
+        return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'cipher' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean']
             + array_fill_keys(['expires_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
     }
 
@@ -33,6 +34,11 @@ class MarketShop extends Model
     public function listings(): HasMany
     {
         return $this->hasMany(Listing::class);
+    }
+
+    public function api(): Client
+    {
+        return Client::for($this);
     }
 
     public function info(): array

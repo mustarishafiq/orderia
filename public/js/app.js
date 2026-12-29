@@ -142,19 +142,52 @@ if (chk) {
 /* ---------- tempah courier ---------- */
 const kur = $('[data-kurier]');
 if (kur) {
-  const rows = $$('[data-baris]', kur).map(r => ({ r, on: $('[data-hantar-ni]', r), o: $$('input[type=radio]', r) })).filter(x => x.o.length), all = $$('[data-semua-k]', kur), go = $('[data-tempah]', kur), low = $('[data-kurang-baki]', kur), bal = $('[data-baki]', kur), bil = $('[data-bil-k]', kur);
-  const least = o => o.reduce((a, b) => +b.dataset.rm < +a.dataset.rm ? b : a);
-  const want = (x, k) => k === 'low' ? least(x.o) : x.o.find(o => o.dataset.k === (k === 'own' ? x.r.dataset.asal : k));
+  const W = JSON.parse($('[data-perkataan]', kur).dataset.perkataan), C = Object.fromEntries($$('template[data-c]', kur).map(t => [t.dataset.c, t]));
+  const put = (t, v) => t.replace(/:(\w+)/g, (m, k) => v[k] ?? m), logo = (k, s) => { const i = C[k].content.firstElementChild.cloneNode(true); i.style.setProperty('--s', s + 'px'); return i; };
+  // Setiap harga: id servis, courier, sen, nama servis. Yang pertama sentiasa paling murah.
+  const rows = $$('[data-baris]', kur).map(r => ({ r, on: $('[data-hantar-ni]', r), i: $('input[name^=service]', r), q: JSON.parse(r.dataset.harga) })).filter(x => x.i);
+  const go = $('[data-tempah]', kur), low = $('[data-kurang-baki]', kur), bal = $('[data-baki]', kur), bil = $('[data-bil-k]', kur), one = $('[data-satu]', kur), pan = $('#p-courier'), list = $('[data-senarai-k]', pan), find = $('[data-cari-k]', pan);
+  const now = x => x.q.find(q => q[0] === x.i.value), of = (x, k) => x.q.find(q => q[1] === k), want = (x, k) => k === 'low' ? x.q[0] : of(x, k === 'own' ? x.r.dataset.asal : k);
+  const use = () => rows.filter(x => x.on.checked);
   const show = () => {
-    let sum = 0, n = 0; const by = {}, use = rows.filter(x => x.on.checked);
-    rows.forEach(x => { x.r.classList.toggle('tak', !x.on.checked); x.o.forEach(o => o.disabled = !x.on.checked); });
-    use.forEach(x => { const o = x.o.find(o => o.checked); if (!o) return; n++; sum += +o.dataset.rm; by[o.dataset.k] = (by[o.dataset.k] || 0) + 1; });
-    $$('[data-kira]', kur).forEach(d => { d.hidden = !by[d.dataset.kira]; $('strong', d).textContent = by[d.dataset.kira] || ''; });
-    all.forEach(b => b.setAttribute('aria-pressed', use.length > 0 && use.every(x => (want(x, b.dataset.semuaK) || (b.dataset.semuaK === 'own' ? least(x.o) : {})).checked)));
-    $('[data-jumlah-k]', kur).textContent = rm(sum); kur.elements.seen.value = sum; go.disabled = !n; bil.textContent = bil.dataset.bilK.replace(':n', n);
+    let sum = 0; const by = {}, on = use();
+    rows.forEach(x => {
+      const q = now(x), least = x.q[0], b = $('[data-tukar]', x.r), j = $('[data-murah]', x.r), gap = q[2] - least[2];
+      x.r.classList.toggle('tak', !x.on.checked); x.i.disabled = b.disabled = j.disabled = !x.on.checked;
+      if (b.dataset.k !== q[1]) { $('.tanda', b).replaceWith(logo(q[1], 32)); b.dataset.k = q[1]; }
+      $('[data-pk-n]', b).textContent = C[q[1]].dataset.n; $('[data-pk-rm]', b).textContent = rm(q[2]); b.setAttribute('aria-label', `${put(W.one, { n: x.r.dataset.baris })}: ${C[q[1]].dataset.n}, ${rm(q[2])}`);
+      j.hidden = !gap; $('.mu', x.r).hidden = !!gap; if (gap) $('span', j).replaceChildren(el('strong', '', put(W.save, { rm: rm(gap) })), ` ${C[least[1]].dataset.n} ${rm(least[2])}`);
+    });
+    on.forEach(x => { const q = now(x); sum += q[2]; by[q[1]] = (by[q[1]] || 0) + 1; });
+    const top = Object.entries(by).sort((a, b) => b[1] - a[1]), box = $('[data-kiraan]', kur); box.replaceChildren();
+    top.slice(0, 4).forEach(([k, n]) => { const s = el('span'); s.title = C[k].dataset.n; s.append(logo(k, 26), el('strong', '', n)); box.append(s); });
+    if (top.length > 4) box.append(el('span', 'kelabu', put(W.more, { n: top.length - 4 })));
+    $$('[data-semua-k]', kur).forEach(b => b.setAttribute('aria-pressed', on.length > 0 && on.every(x => now(x) === (want(x, b.dataset.semuaK) || x.q[0]))));
+    const solo = on.length > 1 && top.length === 1 ? top[0][0] : null, n = $('[data-satu-n]', one), p = $('[data-satu-rm]', one);
+    one.setAttribute('aria-pressed', !!solo); n.textContent = solo ? C[solo].dataset.n : n.dataset.asalN; p.textContent = solo ? rm(sum) : p.dataset.asalRm;
+    $('[data-jumlah-k]', kur).textContent = rm(sum); kur.elements.seen.value = sum; go.disabled = !on.length; bil.textContent = bil.dataset.bilK.replace(':n', on.length);
     if (low) low.hidden = sum <= +bal.dataset.baki;
   };
-  all.forEach(b => b.addEventListener('click', () => { rows.forEach(x => { const o = want(x, b.dataset.semuaK) || (b.dataset.semuaK === 'own' && least(x.o)); if (o) o.checked = true; }); show(); }));
+  /* Senarai courier, dari harga terendah, jadi bilangan courier tak mengubah susun atur jadual. */
+  const pick = (say, items, done) => {
+    $('[data-untuk]', pan).textContent = say; list.replaceChildren();
+    items.forEach(q => {
+      const b = el('button', 'pk'), t = el('span'), r = el('b', '', rm(q.rm)); b.type = 'button'; b.dataset.kata = C[q.k].dataset.n.toLowerCase(); if (q.on) b.setAttribute('aria-current', 'true');
+      t.append(el('strong', '', C[q.k].dataset.n), el('small', q.best ? 'mu' : '', q.note)); b.append(logo(q.k, 36), t, r); b.addEventListener('click', () => { done(q.k); pan.close(); show(); }); list.append(b);
+    });
+    if (find) find.value = ''; open('p-courier'); ($('[aria-current]', list) || list.firstElementChild)?.focus();
+  };
+  find?.addEventListener('input', () => { const w = find.value.trim().toLowerCase(); $$('.pk', list).forEach(b => b.hidden = !b.dataset.kata.includes(w)); });
+  kur.addEventListener('click', e => {
+    const at = s => e.target.closest(s), b = at('[data-tukar],[data-murah]'), all = at('[data-semua-k]'), x = b && rows.find(x => x.r.contains(b));
+    if (all) { rows.forEach(x => x.i.value = (want(x, all.dataset.semuaK) || x.q[0])[0]); show(); }
+    if (x && 'murah' in b.dataset) { x.i.value = x.q[0][0]; show(); $('[data-tukar]', x.r).focus(); }
+    else if (x) pick(`#${x.r.dataset.baris} ${x.r.dataset.nama}`, x.q.map((q, i) => ({ k: q[1], rm: q[2], on: q[0] === x.i.value, best: !i, note: i ? `+${rm(q[2] - x.q[0][2])}` : W.low })), k => x.i.value = of(x, k)[0]);
+    if (at('[data-satu]')) {
+      const on = use(), sum = Object.keys(C).map(k => { const can = on.filter(x => of(x, k)); return { k, n: can.length, rm: can.reduce((t, x) => t + of(x, k)[2], 0) }; }).filter(q => q.n).sort((a, b) => b.n - a.n || a.rm - b.rm);
+      pick(one.dataset.kata, sum.map(q => ({ ...q, on: on.length > 0 && on.every(x => now(x)[1] === q.k), note: q.n === on.length ? W.all : put(W.some, { n: q.n, all: on.length }) })), k => on.forEach(x => { const q = of(x, k); if (q) x.i.value = q[0]; }));
+    }
+  });
   kur.addEventListener('change', show); addEventListener('pageshow', show); show();
 }
 

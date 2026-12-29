@@ -18,7 +18,7 @@ class MarketShipController extends Controller
         $ids = OrderPick::ids($r, 5000);
         $ok = Order::whereIn('id', $ids)->toArrange()->orderBy('ship_by')->orderBy('id')->pluck('id');
         if ($ok->isEmpty()) {
-            return back()->withErrors(['ids' => __('None of these are Shopee orders that can be arranged. They may already be arranged or need attention.')]);
+            return back()->withErrors(['ids' => __('None of these are marketplace orders that can be arranged. They may already be arranged or need attention.')]);
         }
         $r->session()->put(self::PICK, ['ids' => $ok->take(MarketDesk::MAX)->all(), 'left' => max(0, $ok->count() - MarketDesk::MAX), 'skip' => $ids->count() - $ok->count()]);
 
@@ -85,6 +85,6 @@ class MarketShipController extends Controller
             return back()->withErrors(['market' => $e->getMessage()]);
         }
 
-        return back()->with('ok', __('Up to date with Shopee.'));
+        return back()->with('ok', __('Up to date with :m.', ['m' => $order->channelInfo()['name']]));
     }
 }

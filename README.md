@@ -11,9 +11,9 @@
 - **Order list** with search, filters, tabs for every status, and bulk actions on ticked orders or on every order that matches (2,000 at a time).
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
-- **Courier booking** through EasyParcel. Compare J&T, Pos Laju, Ninja Van, SPX and DHL prices for up to 100 orders at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
+- **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
-- **Marketplace sync with Shopee.** Orders come in by themselves and follow Shopee's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to Shopee, up to 100 orders are arranged for pickup or drop-off at once, and the official Shopee labels print in one go. Cancellation requests are answered from the order page, and Shopee's real fees are taken off profit.
+- **Marketplace sync with Shopee and TikTok Shop.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
@@ -22,15 +22,15 @@
 - **English and Malay**, chosen by each user. Malay is the default.
 - Works from 320px phones to tablets and desktops.
 
-TikTok Shop and Lazada are not built yet. Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
+Lazada is not built yet. Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
 
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
 
-![Comparing courier prices](docs/courier.png)
+![Choosing a courier for each order](docs/courier.png)
 
-![Arranging Shopee orders](docs/marketplace.png)
+![Arranging marketplace orders](docs/marketplace.png)
 
 ![COD money owed by each courier](docs/cod.png)
 
@@ -95,6 +95,26 @@ Run `php artisan schedule:run` every minute. `market:sync` then fetches changes 
 Buyers' names, phones and addresses arrive masked by Shopee. An order split into several parcels has to be arranged in Seller Centre. A shop with several Shopee warehouses should leave Send stock off.
 
 Requests and answers were checked against the API reference on the Shopee Open Platform in December 2026, except the push signature, which that reference does not cover. Everything has been tested against simulated answers, not yet with a live shop.
+
+## Connect TikTok Shop
+
+`TIKTOK_DEMO=true` in `.env` turns on trial mode, the same way as Shopee.
+
+For a real shop:
+
+1. Create an app in the [TikTok Shop Partner Center](https://partner.tiktokshop.com) for sellers in Malaysia, and ask for access to orders, fulfillment, products, returns, finance and shop authorization. Set its redirect URL to `APP_URL/market/callback`.
+2. Put the app key, app secret and service ID in `.env` as `TIKTOK_APP_KEY`, `TIKTOK_APP_SECRET` and `TIKTOK_SERVICE_ID`, and set `TIKTOK_DEMO=false`. The service ID is the number in the app's authorization link, not the app key.
+3. Each shop's admin opens Marketplace, chooses Connect TikTok Shop and logs in. One login can bring in several shops. Only shops in Malaysia are added.
+4. Match the listings and check the stock counts, as for Shopee.
+
+Orderia asks TikTok Shop to send news to `APP_URL/webhooks/tiktok` when a shop connects. That needs an https address. `market:sync` catches anything missed.
+
+- For about an hour after payment the buyer can cancel without asking, and TikTok Shop gives no address. The stock is set aside, but the order cannot be processed until that hour is over.
+- In Malaysia, TikTok Shop follows the collection method set in its Seller Center, not the one chosen in Orderia.
+- Orders split into several parcels, or sent with the seller's own courier, are arranged in Seller Center. Orders packed by TikTok Shop itself are left out.
+- A listing kept in more than one TikTok Shop warehouse is not given stock from Orderia.
+
+Requests, answers and signatures follow the Partner Center documentation as of December 2026. Everything has been tested against simulated answers, not yet with a live shop.
 
 ## Built with
 

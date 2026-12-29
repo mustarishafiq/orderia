@@ -162,7 +162,7 @@ class OrderDesk
                     ->where(fn ($q) => $q->whereNull('ext')->orWhere(fn ($m) => match ($from) {
                         'ready' => $m->whereIn('ext_status', ['PROCESSED', 'SHIPPED', 'TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN']),
                         'shipped' => $m->whereIn('ext_status', ['TO_CONFIRM_RECEIVE', 'COMPLETED', 'TO_RETURN']),
-                        default => $m->where('ext_status', '!=', 'IN_CANCEL'),
+                        default => $m->whereNotIn('ext_status', ['IN_CANCEL', 'ON_HOLD']),
                     }))
                     // Parcel yang sedang balik belum tentu sampai kepada pelanggan.
                     ->when($from === 'shipped', fn ($q) => $q->whereDoesntHave('returns', fn ($r) => $r->where('status', 'waiting')))

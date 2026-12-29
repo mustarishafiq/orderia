@@ -20,7 +20,7 @@
     <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search orders') }}</span><input type="search" name="search" value="{{ $f['search'] }}" placeholder="{{ __('Order number, name, phone or product') }}"></label>
     <button type="button" class="bt btn-tapis" data-buka-tapis aria-expanded="false" aria-controls="tapisan"><x-ico n="tapis" /><span>{{ __('Filter') }}</span>@if ($aktif)<em>{{ $aktif }}</em>@endif</button>
     <div class="tapisan" id="tapisan">
-        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || $f['channel'] === $k || ($market && $k === 'shopee'), ARRAY_FILTER_USE_BOTH))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $market || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : [])] as [$n, $any, $k, $opt])
+        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c, $k) => $c['manual'] || $f['channel'] === $k || in_array($k, $market, true), ARRAY_FILTER_USE_BOTH))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $market || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : [])] as [$n, $any, $k, $opt])
         <select name="{{ $k }}" aria-label="{{ $n }}" data-hantar @class(['pilih' => $f[$k]])><option value="">{{ $any }}</option>@foreach ($opt as $v => $t)<option value="{{ $v }}" @selected($f[$k] === $v)>{{ $t }}</option>@endforeach</select>
         @endforeach
         @if ($aktif || $f['search'])<a class="bt" href="{{ route('orders', array_filter(['tab' => $tab, 'hold' => $hold])) }}"><x-ico n="semula" />{{ __('Reset') }}</a>@endif
@@ -39,7 +39,7 @@
         <div class="kanan">
             @if ($gerak)<button class="bt h" data-perlu disabled><x-ico :n="$gerak[0]" /><span>{{ $gerak[2] }}</span></button>@endif
             @if ($tempah)<button class="bt" data-perlu disabled formaction="{{ route('shipments.pick') }}"><x-ico n="lori" /><span>{{ __('Book courier') }}</span></button>@endif
-            @if ($atur)<button class="bt" data-perlu disabled formaction="{{ route('market.pick') }}"><x-ico n="kedai" /><span>{{ __('Arrange Shopee') }}</span></button>@endif
+            @if ($atur)<button class="bt" data-perlu disabled formaction="{{ route('market.pick') }}"><x-ico n="kedai" /><span>{{ __('Arrange shipment') }}</span></button>@endif
             @if (! in_array($tab, ['cancelled', 'returned', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif
             @can('sales')<a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
         </div>

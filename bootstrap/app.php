@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\EasyParcelWebhook;
-use App\Http\Controllers\ShopeeWebhook;
+use App\Http\Controllers\MarketWebhook;
 use App\Http\Middleware\SecureHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\SetTenant;
@@ -20,7 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Dipanggil oleh sistem luar, jadi tiada sesi atau CSRF. Tandatangan disemak dalam controller.
         then: fn () => Route::middleware('throttle:1200,1')->group(function () {
             Route::post('webhooks/easyparcel', EasyParcelWebhook::class)->name('webhooks.easyparcel');
-            Route::post('webhooks/shopee', ShopeeWebhook::class)->name('webhooks.shopee');
+            Route::post('webhooks/shopee', [MarketWebhook::class, 'shopee'])->name('webhooks.shopee');
+            Route::post('webhooks/tiktok', [MarketWebhook::class, 'tiktok'])->name('webhooks.tiktok');
         }),
     )
     ->withMiddleware(function (Middleware $middleware): void {
