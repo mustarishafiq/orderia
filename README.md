@@ -1,4 +1,4 @@
-<p align="center"><img src="public/img/logo.svg" alt="Orderia" height="72"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="public/img/logo-putih.svg"><img src="public/img/logo.svg" alt="Orderia" height="72"></picture></p>
 
 <p align="center">Order management for Malaysian online sellers: orders, stock, packing and parcels in one place.</p>
 
