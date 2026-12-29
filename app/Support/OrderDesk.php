@@ -72,7 +72,7 @@ class OrderDesk
      *
      * @return int bilangan order yang betul-betul bergerak
      */
-    public static function advance(Collection|array $ids, string $from, User $by): int
+    public static function advance(Collection|array $ids, string $from, ?User $by): int
     {
         $to = Order::NEXT[$from] ?? throw new \LogicException("Tiada langkah selepas $from.");
         $n = 0;
@@ -89,7 +89,7 @@ class OrderDesk
                     self::takeOut($ok, $by);
                 }
                 Order::whereIn('id', $ok)->update(['status' => $to, Order::STAMP[$to] => now()]);
-                OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by->id, 'kind' => $to, 'created_at' => now()])->all());
+                OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'created_at' => now()])->all());
 
                 return $ok->count();
             }, 3);
@@ -99,7 +99,7 @@ class OrderDesk
     }
 
     /** Barang keluar dari rak: on_hand dan reserved turun sama banyak. */
-    private static function takeOut(Collection $orderIds, User $by): void
+    private static function takeOut(Collection $orderIds, ?User $by): void
     {
         $rows = DB::table('order_items')->whereIn('order_id', $orderIds)->orderBy('order_id')->get(['order_id', 'product_id', 'qty']);
         $products = Product::whereIn('id', $rows->pluck('product_id')->unique())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -108,7 +108,7 @@ class OrderDesk
             $p = $products[$r->product_id];
             $p->on_hand -= $r->qty;
             $p->reserved -= $r->qty;
-            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'user_id' => $by->id, 'order_id' => $r->order_id, 'kind' => 'ship', 'qty' => -$r->qty, 'balance' => $p->on_hand, 'created_at' => now()];
+            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'user_id' => $by?->id, 'order_id' => $r->order_id, 'kind' => 'ship', 'qty' => -$r->qty, 'balance' => $p->on_hand, 'created_at' => now()];
         }
         $products->each->save();
         StockMove::insert($moves);
@@ -120,6 +120,9 @@ class OrderDesk
             $o = self::lock($o);
             if (! $o->isOpen()) {
                 throw ValidationException::withMessages(['status' => __('This order has already left the shop, so it cannot be cancelled.')]);
+            }
+            if ($o->shipment()->exists()) {
+                throw ValidationException::withMessages(['status' => __('Cancel the courier booking first, then try again.')]);
             }
             $freed = $o->stock_held;
             if ($freed) {
@@ -156,6 +159,10 @@ class OrderDesk
                 $d = array_intersect_key($d, ['tracking' => 1, 'note' => 1]);
             }
             $o->fill($d);
+            // Courier dah pegang alamat lama. Nota untuk staf packing masih boleh ditukar.
+            if ($o->isDirty(['name', 'phone', 'address', 'postcode', 'city', 'state', 'courier', 'tracking']) && $o->shipment()->exists()) {
+                throw ValidationException::withMessages(['status' => __('Cancel the courier booking first, then try again.')]);
+            }
             if (! $o->isDirty()) {
                 return;
             }

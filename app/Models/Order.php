@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
@@ -41,6 +42,17 @@ class Order extends Model
         return $this->hasMany(OrderEvent::class)->orderByDesc('id');
     }
 
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(Shipment::class)->orderByDesc('id');
+    }
+
+    /** Tempahan courier yang masih berjalan. */
+    public function shipment(): HasOne
+    {
+        return $this->hasOne(Shipment::class)->where('live', 1);
+    }
+
     public function returns(): HasMany
     {
         return $this->hasMany(OrderReturn::class)->orderByDesc('id');
@@ -64,6 +76,11 @@ class Order extends Model
     public static function holdNames(): array
     {
         return ['address' => __('Incomplete address'), 'stock' => __('Not enough stock'), 'unpaid' => __('Payment not confirmed')];
+    }
+
+    public static function shipNames(): array
+    {
+        return ['none' => __('Courier not booked'), 'booked' => __('Courier booked'), 'wait' => __('Waiting for tracking')];
     }
 
     public static function payNames(): array
@@ -122,6 +139,12 @@ class Order extends Model
         foreach (['channel', 'courier', 'pay'] as $k) {
             empty($f[$k]) || $q->where($k, $f[$k]);
         }
+        match ($f['ship'] ?? null) {
+            'none' => $q->whereDoesntHave('shipment'),
+            'booked' => $q->whereHas('shipment', fn ($s) => $s->whereNotNull('awb')),
+            'wait' => $q->whereHas('shipment', fn ($s) => $s->whereNull('awb')),
+            default => null,
+        };
         $s = trim((string) ($f['search'] ?? ''));
         if ($s === '') {
             return;

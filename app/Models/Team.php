@@ -13,6 +13,12 @@ class Team extends Model
         return ['settings' => 'array'];
     }
 
+    /** Alamat ambil parcel, berat dan saiz biasa. Kosong selagi belum lengkap. */
+    public function pickup(): ?array
+    {
+        return $this->settings['pickup'] ?? null;
+    }
+
     /** Courier yang kedai ni guna, dengan caj sendiri. Selagi belum ditetapkan, semua dipakai. */
     public function couriers(): array
     {

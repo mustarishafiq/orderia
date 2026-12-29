@@ -27,5 +27,11 @@ return [
     // Lepas parcel sampai, berapa hari sebelum duit COD dikira lambat.
     'cod_days' => 7,
 
+    // Perkataan dalam nama courier di EasyParcel, huruf kecil tanpa simbol.
+    'courier_words' => ['jt' => ['jt', 'jnt'], 'poslaju' => ['poslaju', 'posmalaysia'], 'ninja' => ['ninja'], 'spx' => ['spx', 'shopee'], 'dhl' => ['dhl']],
+
+    // Kod ISO 3166-2.
+    'state_codes' => ['Johor' => 'MY-01', 'Kedah' => 'MY-02', 'Kelantan' => 'MY-03', 'Melaka' => 'MY-04', 'Negeri Sembilan' => 'MY-05', 'Pahang' => 'MY-06', 'Pulau Pinang' => 'MY-07', 'Perak' => 'MY-08', 'Perlis' => 'MY-09', 'Selangor' => 'MY-10', 'Terengganu' => 'MY-11', 'Sabah' => 'MY-12', 'Sarawak' => 'MY-13', 'Kuala Lumpur' => 'MY-14', 'Labuan' => 'MY-15', 'Putrajaya' => 'MY-16'],
+
     'states' => ['Johor', 'Kedah', 'Kelantan', 'Kuala Lumpur', 'Labuan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Perak', 'Perlis', 'Pulau Pinang', 'Putrajaya', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu'],
 ];

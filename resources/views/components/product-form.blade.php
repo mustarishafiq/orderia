@@ -8,5 +8,6 @@
     <label class="md">{{ __('Cost (RM)') }}<input name="cost" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ old('cost', $p ? number_format($p->cost / 100, 2, '.', '') : '') }}"></label>
     @unless ($p)<label class="md">{{ __('Stock on the shelf') }}<input name="on_hand" type="number" min="0" inputmode="numeric" value="{{ old('on_hand') }}"></label>@endunless
     <label class="md">{{ __('Warn me when stock reaches') }}<input name="low_at" type="number" min="0" inputmode="numeric" value="{{ old('low_at', $p?->low_at) }}"></label>
+    <label class="md">{{ __('Weight (g)') }}<input name="grams" type="number" min="0" max="30000" inputmode="numeric" value="{{ old('grams', $p?->grams ?: '') }}"></label>
     @if ($p)<label class="tik pj"><input type="checkbox" name="active" value="1" @checked($p->active)><span>{{ __('Still sold') }}<small>{{ __('Untick to hide it from new orders. Old orders keep it.') }}</small></span></label>@endif
 </div>

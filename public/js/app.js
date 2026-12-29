@@ -23,7 +23,7 @@ document.addEventListener('click', async e => {
   if (at('[data-cetak]')) print();
   if ((b = at('[data-tunjuk]'))) { const i = document.getElementById(b.dataset.tunjuk), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); }
   if ((b = at('[data-buka-tapis]'))) b.setAttribute('aria-expanded', b.closest('.tapis').classList.toggle('buka-t'));
-  if ((b = at('[data-pilih-graf]'))) { const k = b.dataset.pilihGraf, box = b.closest('[data-graf]'); $$('[data-pilih-graf]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); $('[data-graf-n]', box).hidden = k !== 'n'; $('[data-graf-rm]', box).hidden = k !== 'rm'; }
+  if ((b = at('[data-pilih-graf]'))) { const k = b.dataset.pilihGraf, box = b.closest('[data-graf]'); $$('[data-pilih-graf]', box).forEach(x => x.setAttribute('aria-pressed', x === b)); $$('[data-graf-isi]', box).forEach(x => x.hidden = x.dataset.grafIsi !== k); }
   if ((b = at('[data-laras]'))) stock(b.dataset.laras, b.dataset);
   if ((b = at('[data-salin]'))) { const t = $('span', b), old = t.textContent; try { await navigator.clipboard.writeText(b.dataset.salin); t.textContent = T('Copied'); } catch { prompt(T('Copy this link:'), b.dataset.salin); } setTimeout(() => t.textContent = old, 2000); }
 });
@@ -137,6 +137,22 @@ if (chk) {
     const miss = max - n(g) - n(d), t = $('[data-kurang-n]', r); t.hidden = miss <= 0; t.textContent = t.dataset.kurangN.replace(':n', miss);
   };
   $$('.semak', chk).forEach(r => { r.addEventListener('input', e => line(r, e.target)); line(r); });
+}
+
+/* ---------- tempah courier ---------- */
+const kur = $('[data-kurier]');
+if (kur) {
+  const rows = $$('[data-baris]', kur).filter(r => $('select', r)), all = $('[data-semua-k]', kur), go = $('[data-tempah]', kur), low = $('[data-kurang-baki]', kur), bal = $('[data-baki]', kur);
+  const show = () => {
+    let sum = 0, n = 0; const by = {};
+    rows.forEach(r => { const s = $('select', r), o = s.selectedOptions[0], k = o.dataset.k; r.classList.toggle('tak', !k); if (!k) return; n++; sum += +o.dataset.rm; by[k] = (by[k] || 0) + 1; const t = $('[data-kira="' + k + '"] .tanda', kur).cloneNode(true); t.style.setProperty('--s', '38px'); $('.kt .tanda', r).replaceWith(t); });
+    $$('[data-kira]', kur).forEach(d => { d.hidden = !by[d.dataset.kira]; $('strong', d).textContent = by[d.dataset.kira] || ''; });
+    $('[data-jumlah-k]', kur).textContent = rm(sum); kur.elements.seen.value = sum; go.disabled = !n;
+    const t = $('span', go); t.textContent = t.dataset.kata.replace(':n', n); if (low) low.hidden = sum <= +bal.dataset.baki;
+  };
+  all?.addEventListener('change', () => { if (!all.value) return; rows.forEach(r => { const s = $('select', r), o = [...s.options].filter(x => x.dataset.k), want = all.value === 'own' ? r.dataset.asal : all.value, hit = all.value === 'low' ? o[0] : o.find(x => x.dataset.k === want); if (hit) s.value = hit.value; }); show(); });
+  kur.addEventListener('change', e => { if (e.target.name?.startsWith('service')) { all.value = ''; show(); } });
+  addEventListener('pageshow', show); show();
 }
 
 /* ---------- bayaran COD ---------- */

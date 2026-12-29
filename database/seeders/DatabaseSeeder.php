@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\CourierLink;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Team;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Support\CodDesk;
 use App\Support\OrderDesk;
 use App\Support\ReturnDesk;
+use App\Support\ShipDesk;
 use App\Support\Tenant;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -43,7 +45,7 @@ class DatabaseSeeder extends Seeder
         foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 1500, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 1100, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 1500, 60],
             ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 900, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 900, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 1000, 50],
             ['Set Hadiah Kampung', '5 item', 'SH-005', 8900, 5200, 'kotak', 85, 20]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
-            $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'photo' => $img($f)]);
+            $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'grams' => (int) $v >= 100 ? (int) $v + 60 : 700, 'photo' => $img($f)]);
             OrderDesk::adjust($x, $ada, false, $u['hakim'], 'Stok awal');
         }
         $names = ['Siti Hajar', 'Amir Hamzah', 'Tan Mei Yee', 'Kavitha Raman', 'Nurul Izzah', 'Farid Zainal', 'Lim Wei Jie', 'Zulaikha Omar', 'Harith Danial', 'Chong Kah Mun', 'Suresh Kumar', 'Puteri Balqis', 'Azman Idris', 'Rohana Salleh', 'Ng Siew Ling', 'Irfan Hakimi', 'Marlia Yusuf', 'Daniel Raj', 'Salmah Bakar', 'Yap Chee Keong', 'Hidayah Latif', 'Iskandar Musa', 'Anita Devi', 'Rashid Noor', 'Wong Pui San', 'Khairul Anuar', 'Fatin Najwa', 'Joseph Anak Ujang', 'Maisarah Halim', 'Teoh Boon Hock'];
@@ -127,6 +129,15 @@ class DatabaseSeeder extends Seeder
                 ReturnDesk::refund($r, $r->refund, "DEMO-R$i", $u['aisyah']);
             }
         }
+        Carbon::setTestNow($end);
+        // Mod cuba courier: sebahagian order hari ini dah ditempah.
+        $team->update(['settings' => ['pickup' => ['name' => $team->name, 'phone' => '60100000000', 'address' => '1, Jalan Contoh 1', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor', 'grams' => 300, 'length' => 25, 'width' => 18, 'height' => 10]] + ($team->settings ?? [])]);
+        CourierLink::create(['user_id' => $u['nadia']->id, 'access_token' => 'demo', 'demo' => true]);
+        $some = ShipDesk::ready(Order::whereIn('status', ['processing', 'ready'])->pluck('id'))->orderBy('id')->limit(16)->get()->load('items.product');
+        $team->refresh();
+        $quotes = ShipDesk::quotes($some, $team);
+        $pick = $some->mapWithKeys(fn ($o) => [$o->id => (collect($quotes[$o->id])->firstWhere('courier', $o->courier) ?? $quotes[$o->id][0])['id']])->all();
+        ShipDesk::book($pick, today()->addDay(), 10_000_000, 'demo', $u['hakim']->refresh());
         Carbon::setTestNow();
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

@@ -14,7 +14,13 @@ return [
     |
     */
 
-    // WhatsApp Cloud API rasmi Meta. Satu nombor untuk semua syarikat dalam app.
+    // Satu aplikasi EasyParcel untuk semua kedai. Setiap kedai sambung akaun EasyParcel sendiri dalam Tetapan.
+    'easyparcel' => [
+        'id' => env('EASYPARCEL_CLIENT_ID'),
+        'secret' => env('EASYPARCEL_CLIENT_SECRET'),
+        // Jawapan contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('EASYPARCEL_DEMO', false),
+    ],
 
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),

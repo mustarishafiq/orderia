@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CodController;
+use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\ShipmentController;
 use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +61,18 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('returns/{ret}/refund', [ReturnController::class, 'refund'])->middleware('can:sales')->name('returns.refund');
     Route::post('returns/{ret}/cancel', [ReturnController::class, 'cancel'])->name('returns.cancel');
 
+    Route::match(['get', 'post'], 'shipments/labels', [ShipmentController::class, 'labels'])->middleware('throttle:30,1')->name('shipments.labels');
+    Route::middleware('can:stock')->group(function () {
+        Route::post('shipments/pick', [ShipmentController::class, 'pick'])->name('shipments.pick');
+        Route::get('shipments/new', [ShipmentController::class, 'create'])->name('shipments.create');
+        Route::post('shipments', [ShipmentController::class, 'store'])->name('shipments.store');
+        Route::get('shipments/{batch}', [ShipmentController::class, 'show'])->whereNumber('batch')->name('shipments.show');
+        Route::post('shipments/{batch}/resend', [ShipmentController::class, 'resend'])->whereNumber('batch')->name('shipments.resend');
+        Route::post('shipments/{batch}/give-up', [ShipmentController::class, 'giveUp'])->whereNumber('batch')->name('shipments.giveup');
+        Route::post('shipments/refresh', [ShipmentController::class, 'refresh'])->middleware('throttle:20,1')->name('shipments.refresh');
+        Route::post('shipments/{shipment}/cancel', [ShipmentController::class, 'cancel'])->whereNumber('shipment')->name('shipments.cancel');
+    });
+
     Route::middleware('can:sales')->group(function () {
         Route::get('cod', [CodController::class, 'index'])->name('cod');
         Route::post('cod/pick', [CodController::class, 'pick'])->name('cod.pick');
@@ -82,6 +96,11 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
         Route::get('settings', [SettingController::class, 'index'])->name('settings');
         Route::put('settings', [SettingController::class, 'save']);
+        Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');
+        Route::put('settings/courier', [CourierLinkController::class, 'save']);
+        Route::post('settings/courier/connect', [CourierLinkController::class, 'connect'])->name('courier.connect');
+        Route::get('settings/courier/callback', [CourierLinkController::class, 'callback'])->name('courier.callback');
+        Route::delete('settings/courier', [CourierLinkController::class, 'disconnect'])->name('courier.off');
         Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
         Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
         Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');

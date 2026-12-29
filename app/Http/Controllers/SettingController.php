@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\SetLocale;
+use App\Models\CourierLink;
 use App\Models\User;
 use App\Support\Photos;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class SettingController extends Controller
 {
     public function index(Request $r)
     {
-        return view('settings', ['team' => $r->user()->team, 'staff' => User::ours()->orderByDesc('active')->orderBy('name')->get()]);
+        return view('settings', ['team' => $r->user()->team, 'staff' => User::ours()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first()]);
     }
 
     public function save(Request $r)

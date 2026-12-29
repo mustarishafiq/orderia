@@ -3,6 +3,9 @@
     $langkah = ['new' => ['order', __('New'), $o->created_at], 'processing' => ['kotak', __('Processing'), $o->processed_at], 'ready' => ['cetak', __('Packed'), $o->packed_at], 'shipped' => ['lori', __('Shipped'), $o->shipped_at], 'done' => ['ok', __('Delivered'), $o->done_at]];
     $ke = array_search($o->status, array_keys($langkah), true);
     $gerak = ['new' => ['main', __('Process order')], 'processing' => ['kotak', __('Mark as packed')], 'ready' => ['lori', __('Hand to courier')], 'shipped' => ['ok', __('Mark as delivered')]][$o->status] ?? null;
+    $s = $o->shipment;
+    $boleh = Gate::check('stock') && ! $s && ! $o->hold && $o->courier !== 'self' && in_array($o->status, ['new', 'processing', 'ready']);
+    $gagal = $s ? null : $o->shipments->firstWhere('status', 'failed');
     $mesej = __("Hi :name, your order #:n from :shop is :total. Thank you!", ['name' => $o->name, 'n' => $o->number, 'shop' => auth()->user()->team->name, 'total' => rm($o->total)]).($o->tracking ? ' '.__('Tracking: :t (:c)', ['t' => $o->tracking, 'c' => __($o->courierInfo()['name'])]) : '');
 @endphp
 <x-layout :title="__('Order #:n', ['n' => $o->number])" at="orders" :tab="$o->hold ? 'hold' : $o->status" :back="route('orders', ['tab' => $o->hold ? 'hold' : $o->status])">
@@ -56,20 +59,46 @@
         </section>
         <section class="kd"><h2>{{ __('Courier') }}</h2>
             <div class="du"><span class="nk"><x-tanda :c="$o->courierInfo()" s="34" /><strong>{{ __($o->courierInfo()['name']) }}</strong></span></div>
-            @if (! in_array($o->status, Order::VOID))<form method="post" action="{{ route('orders.tracking', $o) }}" class="jejak">@csrf @method('put')<label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" autocapitalize="characters" autocomplete="off" value="{{ old('tracking', $o->tracking) }}"></label><button class="bt l"><x-ico n="ok" />{{ __('Save') }}</button></form>@endif
+            @if ($s)
+            <div class="tempahan">
+                <div class="du"><span class="st {{ $s->tone() }}">{{ $s->stage() }}</span><strong>{{ rm($s->price) }}</strong></div>
+                @if ($s->track_text)<p>{{ $s->track_text }}<span class="kelabu">{{ bila($s->track_at) }}</span></p>@endif
+                <dl class="butir"><dt>{{ __('Tracking') }}</dt><dd>@if ($s->awb && $s->track_url)<a class="ln" href="{{ $s->track_url }}" target="_blank" rel="noopener">{{ $s->awb }}</a>@else{{ $s->awb ?: __('The courier has not given it yet') }}@endif</dd><dt>{{ __('Service') }}</dt><dd>{{ $s->service }}, {{ number_format($s->grams / 1000, 2) }} kg</dd><dt>{{ __('Pickup') }}</dt><dd>{{ tarikh($s->batch->pickup_on) }}</dd>@if ($s->cod)<dt>COD</dt><dd>{{ rm($s->cod) }}</dd>@endif</dl>
+            </div>
+            <div class="tindak">
+                @if ($s->awb && $s->label_url)<a class="bt l" href="{{ route('shipments.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Courier label') }}</a>@endif
+                @can('stock')
+                @if ($s->status === 'pending')<a class="bt h" href="{{ route('shipments.show', $s->courier_batch_id) }}"><x-ico n="semula" />{{ __('Check booking') }}</a>
+                @else<form method="post" action="{{ route('shipments.refresh') }}">@csrf<button class="bt" name="ids[]" value="{{ $s->id }}"><x-ico n="semula" />{{ __('Update') }}</button></form>
+                @if ($o->isOpen())<button class="bt x" data-buka="p-nyah"><x-ico n="silang" />{{ __('Cancel booking') }}</button>@endif @endif
+                @endcan
+            </div>
+            @else
+            @if ($gagal)<p class="nota-kos"><x-ico n="amaran" s="18" /><span>{{ __('Last booking failed: :why', ['why' => $gagal->error]) }}</span></p>@endif
+            @if ($boleh && $linked)<form method="post" action="{{ route('shipments.pick') }}">@csrf<button class="bt h besar" name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Compare prices and book') }}</button></form>
+            @elseif ($boleh && Gate::check('admin'))<a class="ln" href="{{ route('courier') }}"><x-ico n="sambung" s="17" /> {{ __('Connect EasyParcel to book couriers here') }}</a>@endif
+            @endif
+            @if (! $s && ! in_array($o->status, Order::VOID))<form method="post" action="{{ route('orders.tracking', $o) }}" class="jejak">@csrf @method('put')<label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" autocapitalize="characters" autocomplete="off" value="{{ old('tracking', $o->tracking) }}"></label><button class="bt l"><x-ico n="ok" />{{ __('Save') }}</button></form>@endif
         </section>
     </div>
 </div>
 @can('sales')@if ($o->isOpen())
 <x-panel id="p-ubah" :title="__('Edit order')" wide><form method="post" action="{{ route('orders.update', $o) }}">@csrf @method('put')
+    @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('A courier is booked. Only the packer note can change unless you cancel the booking.') }}</span></p>@endif
     <div class="medan2"><x-alamat :c="$o" />
         <label class="md">{{ __('Courier') }}<select name="courier">@foreach ($couriers as $k => $x)<option value="{{ $k }}" @selected(old('courier', $o->courier) === $k)>{{ __($x['name']) }}</option>@endforeach</select></label>
         <label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" value="{{ old('tracking', $o->tracking) }}"></label>
         <label class="md pj">{{ __('Note for the packer') }}<textarea name="note" rows="2" maxlength="500">{{ old('note', $o->note) }}</textarea></label></div>
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
 <x-panel id="p-batal" :title="__('Cancel order #:n?', ['n' => $o->number])"><form method="post" action="{{ route('orders.cancel', $o) }}">@csrf
+    @if ($s)<p class="nota-kos"><x-ico n="lori" s="18" /><span>{{ __('Cancel the courier booking first, then try again.') }}</span></p>@endif
     <p>{{ __('The products go back to being available for other orders. This cannot be undone.') }}</p>
     <label class="md"><span>{{ __('Reason') }} <small>{{ __('(optional)') }}</small></span><input name="why" maxlength="300"></label>
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep order') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Cancel order') }}</button></div></form></x-panel>
 @endif @endcan
+@if ($s && $s->status === 'booked')@can('stock')
+<x-panel id="p-nyah" :title="__('Cancel courier booking?')"><form method="post" action="{{ route('shipments.cancel', $s) }}">@csrf
+    <p>{{ __('The courier will not collect this parcel, and its label can no longer be used. The order itself stays.') }}</p>
+    <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep booking') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Cancel booking') }}</button></div></form></x-panel>
+@endcan @endif
 </x-layout>

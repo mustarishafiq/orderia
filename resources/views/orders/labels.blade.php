@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ asset('css/label.css') }}?v={{ filemtime(public_path('css/label.css')) }}"><script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}" defer></script></head>
 <body>
 <div class="bar"><strong>{{ trans_choice(':n label|:n labels', $orders->count(), ['n' => $orders->count()]) }}</strong><span>{{ __('A6 paper, one order on each page.') }}</span><button type="button" data-cetak><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/></svg>{{ __('Print') }}</button></div>
+@if ($courier->isNotEmpty())<form class="bar kurier-l" method="post" action="{{ route('shipments.labels') }}">@csrf @foreach ($courier as $x)<input type="hidden" name="ids[]" value="{{ $x->id }}">@endforeach<span>{{ __(':n orders use the courier\'s own label and are not shown here.', ['n' => $courier->count()]) }}</span><button><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.500h11v10H3zM14 10h4l3 3v3.500h-7M7 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19.500a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>{{ __('Open courier labels') }}</button></form>@endif
 @foreach ($orders as $o)
 <section class="label">
     <header><div><strong>{{ __($o->courierInfo()['name']) }}</strong><span>{{ $o->tracking ?: __('No tracking yet') }}</span></div><em>{{ $o->courierInfo()['mark'] }}</em></header>

@@ -13,7 +13,7 @@ class Product extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['active' => true, 'on_hand' => 0, 'reserved' => 0, 'low_at' => 0, 'cost' => 0];
+    protected $attributes = ['active' => true, 'on_hand' => 0, 'reserved' => 0, 'low_at' => 0, 'grams' => 0, 'cost' => 0];
 
     protected function casts(): array
     {

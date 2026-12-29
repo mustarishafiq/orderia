@@ -3,7 +3,8 @@
     $bil = \App\Support\Dashboard::counts();
     $q = array_filter(['tab' => $tab, 'hold' => $hold] + $f);
     $to = fn (array $x) => route('orders', array_filter([...$q, ...$x]));
-    $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay']]));
+    $aktif = count(array_filter([$f['channel'], $f['courier'], $f['pay'], $f['ship']]));
+    $tempah = $linked && Gate::check('stock') && in_array($tab, ['new', 'processing', 'ready']);
     $gerak = ['new' => ['main', __('Process'), __('Process orders')], 'processing' => ['kotak', __('Packed'), __('Mark as packed')], 'ready' => ['lori', __('Hand over'), __('Hand to courier')], 'shipped' => ['ok', __('Delivered'), __('Mark as delivered')]][$tab] ?? null;
     $tabs = ['new' => __('New orders'), 'processing' => __('Processing'), 'ready' => __('Waiting pickup'), 'shipped' => __('Shipped'), 'hold' => __('Needs attention'), 'done' => __('Delivered'), 'returned' => __('Returned'), 'cancelled' => __('Cancelled'), 'all' => __('All')];
     $sub = $tab === 'hold' ? ['' => [__('All'), 'hold', ['hold' => null]], 'address' => [__('Incomplete address'), 'address', ['hold' => 'address']], 'stock' => [__('Not enough stock'), 'stock', ['hold' => 'stock']], 'unpaid' => [__('Payment not confirmed'), 'unpaid', ['hold' => 'unpaid']]] : null;
@@ -18,7 +19,7 @@
     <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search orders') }}</span><input type="search" name="search" value="{{ $f['search'] }}" placeholder="{{ __('Order number, name, phone or product') }}"></label>
     <button type="button" class="bt btn-tapis" data-buka-tapis aria-expanded="false" aria-controls="tapisan"><x-ico n="tapis" /><span>{{ __('Filter') }}</span>@if ($aktif)<em>{{ $aktif }}</em>@endif</button>
     <div class="tapisan" id="tapisan">
-        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c) => $c['manual']))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()]] as [$n, $any, $k, $opt])
+        @foreach ([[__('Channel'), __('All channels'), 'channel', array_map(fn ($c) => $c['name'], array_filter(config('orderia.channels'), fn ($c) => $c['manual']))], [__('Courier'), __('All couriers'), 'courier', array_map(fn ($c) => __($c['name']), $couriers)], [__('Payment'), __('All payments'), 'pay', Order::payNames()], ...($linked || $f['ship'] ? [[__('Courier booking'), __('All bookings'), 'ship', Order::shipNames()]] : [])] as [$n, $any, $k, $opt])
         <select name="{{ $k }}" aria-label="{{ $n }}" data-hantar @class(['pilih' => $f[$k]])><option value="">{{ $any }}</option>@foreach ($opt as $v => $t)<option value="{{ $v }}" @selected($f[$k] === $v)>{{ $t }}</option>@endforeach</select>
         @endforeach
         @if ($aktif || $f['search'])<a class="bt" href="{{ route('orders', array_filter(['tab' => $tab, 'hold' => $hold])) }}"><x-ico n="semula" />{{ __('Reset') }}</a>@endif
@@ -36,6 +37,7 @@
         @if ($orders->total() > $orders->count())<button type="button" class="ln" data-ambil hidden>{{ __('Choose all :n', ['n' => number_format($orders->total())]) }}</button>@endif
         <div class="kanan">
             @if ($gerak)<button class="bt h" data-perlu disabled><x-ico :n="$gerak[0]" /><span>{{ $gerak[2] }}</span></button>@endif
+            @if ($tempah)<button class="bt" data-perlu disabled formaction="{{ route('shipments.pick') }}"><x-ico n="lori" /><span>{{ __('Book courier') }}</span></button>@endif
             @if (! in_array($tab, ['cancelled', 'returned', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif
             @can('sales')<a class="bt" href="{{ route('orders.csv', $q) }}"><x-ico n="turun" /><span>{{ __('Export') }}</span></a>@endcan
         </div>
@@ -52,7 +54,7 @@
             </div>
             <div class="c1"><strong>{{ rm($o->total) }}</strong><span class="st b-{{ $o->pay === 'cod' ? 'cod' : ($o->paid_at ? 'ok' : 'low') }}">{{ $o->pay === 'cod' ? __('COD') : ($o->paid_at ? __('Paid') : __('Not paid')) }}</span></div>
             <div class="c2"><span>{{ $o->name }}</span><span class="kelabu">{{ $o->place() }}</span></div>
-            <div class="c3"><span>{{ __($o->courierInfo()['name']) }}</span><span class="kelabu">{{ $o->tracking ?: __('No tracking yet') }}</span></div>
+            <div class="c3"><span>{{ __($o->courierInfo()['name']) }}</span><span class="kelabu">{{ $o->tracking ?: __('No tracking yet') }}</span>@if ($o->shipment)<span class="st {{ $o->shipment->tone() }}">{{ $o->shipment->stage() }}</span>@endif</div>
             <div class="c4"><span class="st o-{{ $o->hold ? 'hold' : $o->status }}">{{ $o->hold ? Order::holdNames()[$o->hold] : $o->statusName() }}</span>@if ($o->printed_at && $o->isOpen())<span class="kelabu">{{ __('Label printed') }}</span>@endif</div>
             <div class="c5">
                 @if ($gerak)<button class="bt l" name="one" value="{{ $o->id }}"><x-ico :n="$gerak[0]" /><span>{{ $gerak[1] }}</span></button>

@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\DB;
  * Laporan ikut tarikh order dibuat. Semua duit dalam sen.
  *
  * Jualan = barang + pos - diskaun - duit yang dah dipulangkan. Order batal dan order yang balik semua tak dikira.
- * Untung = jualan - pos - kos barang - caj COD. Pos ditolak sebab duit tu untuk courier, dan sistem tak tahu
- * caj sebenar. Kos barang termasuk unit yang balik rosak atau hilang, walaupun ordernya tak lagi dikira jualan.
+ * Untung = jualan - caj courier - kos barang - caj COD. Kalau courier ditempah dalam sistem, caj sebenar dipakai.
+ * Kalau tak, pos yang pelanggan bayar dianggap habis untuk courier. Kos barang termasuk unit yang balik rosak atau hilang, walaupun ordernya tak lagi dikira jualan.
  */
 class Report
 {
-    public const ZERO = ['n' => 0, 'goods' => 0, 'postage' => 0, 'discount' => 0, 'refund' => 0, 'cost' => 0, 'fee' => 0];
+    public const ZERO = ['n' => 0, 'goods' => 0, 'postage' => 0, 'courier' => 0, 'discount' => 0, 'refund' => 0, 'cost' => 0, 'fee' => 0];
 
     /** Lebih lama daripada ini, graf dan jadual dikumpul ikut bulan. */
     public const DAYS = 92;
@@ -160,7 +160,7 @@ class Report
         }
         $s['sales'] = $s['goods'] + $s['postage'] - $s['discount'] - $s['refund'];
         $s['avg'] = $s['n'] ? intdiv($s['sales'], $s['n']) : 0;
-        $s['profit'] = $s['sales'] - $s['postage'] - $s['cost'] - $s['fee'];
+        $s['profit'] = $s['sales'] - $s['courier'] - $s['cost'] - $s['fee'];
         $s['margin'] = self::pct($s['profit'], $s['sales']);
 
         return (object) $s;
@@ -182,7 +182,8 @@ class Report
                 }
             }
         };
-        $add($this->orders()->whereNotIn('orders.status', Order::VOID), 'count(*) as n, sum(subtotal) as goods, sum(shipping) as postage, sum(discount) as discount');
+        $add($this->orders()->whereNotIn('orders.status', Order::VOID), 'count(*) as n, sum(subtotal) as goods, sum(shipping) as postage, sum(coalesce(courier_cost, shipping)) as courier, sum(discount) as discount');
+        $add($this->orders()->where('orders.status', 'returned')->where('courier_cost', '>', 0), 'sum(courier_cost) as courier');
         $add($this->refunds(), 'sum(r.refund) as refund');
         $add($this->orders()->join('order_items as i', 'i.order_id', '=', 'orders.id'), 'sum(i.cost * i.qty) as cost');
         $add($this->backs(), 'sum(ri.good * i.cost) as back');

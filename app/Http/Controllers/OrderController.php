@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CourierLink;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Support\OrderDesk;
+use App\Support\OrderPick;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
-    private const TABS = ['new', 'processing', 'ready', 'shipped', 'done', 'returned', 'hold', 'cancelled', 'all'];
-
     /** Had sekali tekan. Lebih daripada ni kena tekan sekali lagi. */
     private const BULK = 2000;
 
@@ -21,18 +21,18 @@ class OrderController extends Controller
 
     public function index(Request $r)
     {
-        [$tab, $hold, $f] = $this->where($r);
-        $orders = $this->find($tab, $hold, $f)->with('items.product')->paginate(25)->withQueryString();
+        [$tab, $hold, $f] = OrderPick::where($r);
+        $orders = OrderPick::find($tab, $hold, $f)->with(['items.product', 'shipment'])->paginate(25)->withQueryString();
         if ($orders->isEmpty() && $orders->currentPage() > 1) {
             return redirect($orders->url($orders->lastPage()));
         }
 
-        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers')]);
+        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works()]);
     }
 
     public function show(Order $order)
     {
-        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout']), 'couriers' => $this->couriers($order)]);
+        return view('orders.show', ['o' => $order->load(['items.product', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments']), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works()]);
     }
 
     public function create(Request $r)
@@ -98,7 +98,7 @@ class OrderController extends Controller
     public function move(Request $r)
     {
         $r->validate(['from' => ['required', Rule::in(array_keys(Order::NEXT))]]);
-        $ids = $this->chosen($r, self::BULK);
+        $ids = OrderPick::ids($r, self::BULK);
         $n = OrderDesk::advance($ids, $r->input('from'), $r->user());
         $say = [
             'new' => __(':n orders moved to processing.', ['n' => number_format($n)]), 'processing' => __(':n orders packed and waiting for pickup.', ['n' => number_format($n)]),
@@ -111,17 +111,22 @@ class OrderController extends Controller
 
     public function labels(Request $r)
     {
-        $ids = $this->chosen($r, self::LABELS);
-        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with('items')->orderBy('id')->get();
+        $ids = OrderPick::ids($r, self::LABELS);
+        $orders = Order::whereIn('id', $ids)->whereNotIn('status', Order::VOID)->with(['items', 'shipment'])->orderBy('id')->get();
         abort_if($orders->isEmpty(), 404);
+        // Parcel yang dah ditempah mesti guna label rasmi courier.
+        [$courier, $orders] = $orders->partition(fn ($o) => $o->shipment?->label_url && $o->shipment->awb);
+        if ($orders->isEmpty()) {
+            return $courier->count() === 1 ? redirect()->route('shipments.labels', ['one' => $courier->first()->id]) : app(ShipmentController::class)->labels($r);
+        }
         Order::whereIn('id', $orders->pluck('id'))->whereNull('printed_at')->update(['printed_at' => now()]);
 
-        return view('orders.labels', ['orders' => $orders, 'team' => $r->user()->team]);
+        return view('orders.labels', ['orders' => $orders, 'courier' => $courier, 'team' => $r->user()->team]);
     }
 
     public function csv(Request $r)
     {
-        [$tab, $hold, $f] = $this->where($r);
+        [$tab, $hold, $f] = OrderPick::where($r);
         $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Total (RM)'), __('Refunded (RM)')];
 
         return response()->streamDownload(function () use ($tab, $hold, $f, $head) {
@@ -131,44 +136,12 @@ class OrderController extends Controller
             $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
             fputcsv($out, $head, ',', '"', '');
             $m = fn ($sen) => number_format($sen / 100, 2, '.', '');
-            $this->find($tab, $hold, $f)->with('items')->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
+            OrderPick::find($tab, $hold, $f)->with('items')->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
                 $o->number, $o->created_at->format('Y-m-d H:i'), $o->channelInfo()['name'], $o->statusName(), $o->name, nomborTelefon($o->phone), (string) $o->address, (string) $o->postcode, (string) $o->city, (string) $o->state,
                 $o->items->map(fn ($i) => "$i->qty x $i->name".($i->variant ? " $i->variant" : ''))->implode('; '), __($o->courierInfo()['name']), (string) $o->tracking, Order::payNames()[$o->pay],
                 $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total), $m((int) $o->refunded),
             ]), ',', '"', ''));
         }, 'orderia-'.today()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    private function chosen(Request $r, int $max)
-    {
-        if ($r->integer('one')) {
-            return collect([$r->integer('one')]);
-        }
-        if ($r->boolean('all')) {
-            [$tab, $hold, $f] = $this->where($r);
-
-            return $this->find($tab, $hold, $f)->reorder('id')->limit($max)->pluck('id');
-        }
-        $r->validate(['ids' => 'required|array|max:'.$max, 'ids.*' => 'integer'], ['ids.required' => __('Tick at least one order.')]);
-
-        return collect($r->input('ids'))->map(fn ($i) => (int) $i)->unique()->values();
-    }
-
-    private function where(Request $r): array
-    {
-        $tab = in_array($r->input('tab'), self::TABS, true) ? $r->input('tab') : 'new';
-        $hold = $tab === 'hold' && isset(Order::holdNames()[$r->input('hold')]) ? $r->input('hold') : null;
-        $f = ['search' => Str::limit(is_string($r->input('search')) ? $r->input('search') : '', 80, '')];
-        foreach (['channel' => config('orderia.channels'), 'courier' => config('orderia.couriers'), 'pay' => Order::payNames()] as $k => $ok) {
-            $f[$k] = is_string($r->input($k)) && isset($ok[$r->input($k)]) ? $r->input($k) : null;
-        }
-
-        return [$tab, $hold, $f];
-    }
-
-    private function find(string $tab, ?string $hold, array $f)
-    {
-        return Order::tab($tab, $hold)->filter($f)->orderByDesc('id');
     }
 
     /** Courier kedai, tambah courier asal order ni walaupun kedai dah berhenti guna. */

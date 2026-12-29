@@ -31,13 +31,13 @@
     <section class="kd" data-graf>
         <div class="kh"><h2>{{ __('Sales today') }}</h2><span class="kelabu">{{ __(':d, until :t', ['d' => tarikh(now()), 't' => now()->format('H:i')]) }}</span></div>
         <div class="mt">
-            @foreach ([['n', __('Orders'), number_format($s['n'])], ['rm', __('Sales'), rm($s['rm'])], ['avg', __('Average order'), rm($s['avg'])]] as [$k, $n, $v])
-            <{{ $k === 'avg' ? 'div' : 'button type=button' }} class="m-{{ $k }}" @if ($k !== 'avg') data-pilih-graf="{{ $k }}" aria-pressed="{{ $k === 'n' ? 'true' : 'false' }}" @endif><span>{{ $n }}</span><b>{{ $v }}</b><small>@if (($u = $today['up'][$k]) === null){{ __('No orders at this time yesterday') }}@else<strong @class(['naik' => $u >= 0, 'turun' => $u < 0])>{{ $u >= 0 ? '+' : '' }}{{ $u }}%</strong> {{ __('from yesterday') }}@endif</small></{{ $k === 'avg' ? 'div' : 'button' }}>
+            @foreach ([['n', __('Orders'), number_format($s['n']), 'order'], ['rm', __('Sales'), rm($s['rm']), 'duit'], ['avg', __('Average order'), rm($s['avg']), 'stok']] as [$k, $n, $v, $i])
+            <{{ $k === 'avg' ? 'div' : 'button type=button' }} class="m-{{ $k }}" @if ($k !== 'avg') data-pilih-graf="{{ $k }}" aria-pressed="{{ $k === 'n' ? 'true' : 'false' }}" @endif><span><x-ico :n="$i" s="18" />{{ $n }}</span><b>{{ $v }}</b><small>@if (($u = $today['up'][$k]) === null){{ __('No orders at this time yesterday') }}@else<strong @class(['naik' => $u >= 0, 'turun' => $u < 0])>{{ $u >= 0 ? '+' : '' }}{{ $u }}%</strong> {{ __('from yesterday') }}@endif</small></{{ $k === 'avg' ? 'div' : 'button' }}>
             @endforeach
         </div>
         <div class="petunjuk"><span><i class="p1"></i>{{ __('Today') }}</span><span><i class="p2"></i>{{ __('Yesterday') }}</span></div>
         @foreach ($g as $k => $x)
-        <div class="graf" data-graf-{{ $k }} @if ($k !== 'n') hidden @endif role="img" aria-label="{{ $k === 'n' ? __('Orders per hour, today against yesterday') : __('Sales per hour in RM, today against yesterday') }}">
+        <div class="graf" data-graf-isi="{{ $k }}" @if ($k !== 'n') hidden @endif role="img" aria-label="{{ $k === 'n' ? __('Orders per hour, today against yesterday') : __('Sales per hour in RM, today against yesterday') }}">
             <div class="gy">@foreach ($x['ticks'] as $t)<span>{{ $t }}</span>@endforeach</div>
             <div class="gk">
                 <svg viewBox="0 0 1000 200" preserveAspectRatio="none"><defs><linearGradient id="g{{ $k }}" x2="0" y2="1"><stop stop-color="#0d9486" stop-opacity=".34"/><stop offset="1" stop-color="#0d9486" stop-opacity=".02"/></linearGradient></defs>

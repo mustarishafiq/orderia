@@ -4,6 +4,7 @@
 body { font: 3.4mm/1.35 Figtree, sans-serif; color: #000; background: #dcebe8; padding-bottom: 20px; overflow-wrap: anywhere }
 .bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 12px 20px; background: #fff; font-size: 15px; border-bottom: 1px solid #c8d6d5 } .bar strong { font-size: 18px } .bar span { flex: 1; min-width: 120px }
 .bar button { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 10px; background: #0a7d72; color: #fff; font: 600 15px Figtree, sans-serif; cursor: pointer }
+.kurier-l { position: static; background: #fff0cf } .kurier-l button { background: #7a4a00 }
 .label { width: 105mm; height: 148mm; margin: 20px auto 0; padding: 5mm; background: #fff; display: flex; flex-direction: column; overflow: hidden }
 header { display: flex; justify-content: space-between; align-items: center; gap: 4mm; border-bottom: .5mm solid; padding-bottom: 3mm } header strong { display: block; font-size: 6.4mm; line-height: 1.1 } header span { font-size: 4.2mm; font-weight: 600 } header em { font: 800 6mm Figtree, sans-serif; border: .6mm solid; border-radius: 2mm; padding: 1.500mm 2.500mm }
 .cod { display: flex; justify-content: space-between; align-items: center; background: #000; color: #fff; border-radius: 1.500mm; padding: 2mm 3mm; margin-top: 3mm; font-size: 4.4mm; font-weight: 600; print-color-adjust: exact; -webkit-print-color-adjust: exact } .cod b { font-size: 6.4mm }
