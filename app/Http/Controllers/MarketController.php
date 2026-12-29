@@ -23,7 +23,8 @@ class MarketController extends Controller
 
     public function index()
     {
-        $shops = MarketShop::on()->withCount(['listings as live' => fn ($q) => $q->where('live', true), 'listings as loose' => fn ($q) => $q->where('live', true)->whereNull('product_id'), 'listings as failed' => fn ($q) => $q->where('live', true)->whereNotNull('error')])->orderBy('id')->get();
+        $shops = MarketShop::on()->withCount(['listings as live' => fn ($q) => $q->where('live', true), 'listings as loose' => fn ($q) => $q->where('live', true)->whereNull('product_id'), 'listings as failed' => fn ($q) => $q->where('live', true)->whereNotNull('error')])->orderBy('id')->get()
+            ->sortBy(fn ($s) => $s->broken_at ? 0 : ($s->error || $s->ending() ? 1 : 2))->values();
         // Apa yang akan berubah kalau stok mula dihantar.
         $push = $shops->where('push_stock', false)->mapWithKeys(function ($s) {
             $rows = $s->listings()->stale()->with('product')->get();

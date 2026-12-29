@@ -431,6 +431,17 @@ class MarketTest extends TestCase
         $this->actingAs($a->sales)->post('/market/ship/pick', ['ids' => [$o->id]])->assertForbidden();
     }
 
+    public function test_kedai_bermasalah_naik_ke_atas(): void
+    {
+        $s = $this->linked();
+        $s->m->update(['name' => 'Kedai Sihat']);
+        foreach (['Kedai Gagal' => ['error' => 'Tak menjawab'], 'Kedai Putus' => ['broken_at' => now()]] as $n => $x) {
+            $k = $s->m->replicate();
+            $k->forceFill($x + ['name' => $n, 'ext' => $n, 'claim' => $n])->save();
+        }
+        $this->actingAs($s->admin)->get('/market')->assertOk()->assertSeeInOrder(['Kedai Putus', 'Kedai Gagal', 'Kedai Sihat']);
+    }
+
     public function test_putus_dan_sambung_semula_tak_gandakan_order(): void
     {
         $s = $this->linked();
@@ -452,10 +463,13 @@ class MarketTest extends TestCase
         $this->post('/market/listings/products')->assertSessionHasNoErrors();
         $this->assertSame(0, Order::where('hold', 'link')->count());
         $ids = Order::query()->toArrange()->pluck('id')->all();
-        $this->post('/market/ship/pick', ['ids' => $ids])->assertRedirect('/market/ship');
+        // Satu butang di halaman Kedai ambil semua yang menunggu.
+        $this->get('/market')->assertOk()->assertSee('name="waiting"', false);
+        $this->post('/market/ship/pick', ['waiting' => 1])->assertRedirect('/market/ship')->assertSessionHas('atur', fn ($p) => $p['skip'] === 0 && collect($p['ids'])->sort()->values()->all() === collect($ids)->sort()->values()->all());
         $this->get('/market/ship')->assertOk();
         $this->post('/market/ship', ['how' => 'pickup', 'day' => today()->addDay()->toDateString(), 'ids' => $ids])->assertRedirect('/market/ship');
         $this->assertSame(0, Order::query()->toArrange()->count());
+        $this->get('/market')->assertOk()->assertDontSee('name="waiting"', false);
         $this->assertStringStartsWith('%PDF', $this->post('/shipments/labels', ['ids' => $ids])->assertOk()->getContent());
         $this->put('/market/'.MarketShop::first()->id.'/stock', ['on' => 1])->assertSessionHasNoErrors();
         $this->assertSame(0, Listing::query()->stale()->count());

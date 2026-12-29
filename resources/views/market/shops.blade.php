@@ -15,6 +15,19 @@
     </ol>
 </section>
 @else
+@php
+    $sum = collect($sales); $tunggu = (int) $arrange->sum(); $hari = array_keys($none['days']);
+    // Satu warna satu marketplace, walaupun kedainya lebih daripada satu.
+    $ikut = $shops->groupBy('market')->map(fn ($g) => ['c' => $g[0]->info(), 'rm' => $g->sum(fn ($s) => $sales[$s->id]['rm'] ?? 0), 'days' => collect($hari)->mapWithKeys(fn ($d) => [$d => $g->sum(fn ($s) => $sales[$s->id]['days'][$d] ?? 0)])])->sortByDesc('rm');
+    $seh = collect($hari)->mapWithKeys(fn ($d) => [$d => $ikut->sum(fn ($m) => $m['days'][$d])]); $atas = max(1, $seh->max());
+@endphp
+<div class="mr">
+    <section class="kd mr-j"><div><h2>{{ __('Last 7 days') }}</h2><b class="mr-b">{{ rm($sum->sum('rm')) }}</b><span class="kelabu">{{ trans_choice(':n order|:n orders', $sum->sum('n'), ['n' => number_format($sum->sum('n'))]) }}</span>
+        <ul>@foreach ($ikut as $m)<li><i style="background: {{ $m['c']['color'] }}"></i>{{ $m['c']['name'] }}<b>{{ rm($m['rm']) }}</b></li>@endforeach</ul></div>
+        <div class="mr-g" role="img" aria-label="{{ __('Orders each day: :x', ['x' => $seh->map(fn ($n, $d) => tarikh(\Illuminate\Support\Carbon::parse($d)).' '.$n)->implode(', ')]) }}">@foreach ($seh as $d => $n)<div title="{{ tarikh(\Illuminate\Support\Carbon::parse($d)) }}, {{ $ikut->map(fn ($m) => $m['c']['name'].': '.$m['days'][$d])->implode(', ') }}"><small>{{ $n }}</small><span style="height: {{ round($n / $atas * 100) }}%">@foreach ($ikut as $m)@if ($m['days'][$d])<i style="flex: {{ $m['days'][$d] }}; background: {{ $m['c']['color'] }}"></i>@endif @endforeach</span><em>{{ \Illuminate\Support\Carbon::parse($d)->locale(app()->getLocale())->translatedFormat('D') }}</em></div>@endforeach</div></section>
+    <section @class(['kd', 'mr-a', 'ada' => $tunggu])><i><x-ico :n="$tunggu ? 'lori' : 'ok'" s="26" /></i><div><b class="mr-b">{{ number_format($tunggu) }}</b><span>{{ $tunggu ? __('Orders to arrange, from every shop') : __('No orders waiting to be arranged') }}</span></div>
+        @if ($tunggu)<form method="post" action="{{ route('market.pick') }}">@csrf<input type="hidden" name="waiting" value="1"><button class="bt h"><x-ico n="lori" />{{ __('Arrange shipment') }}</button></form>@endif</section>
+</div>
 <section class="kd jadual-kd">
     <div class="atas-k">@include('market.atas', ['tab' => 'shops'])<button type="button" class="bt l" data-buka="p-tambah"><x-ico n="tambah" /><span>{{ __('Add shop') }}</span></button></div>
     <div class="ks th" aria-hidden="true"><span>{{ __('Shop') }}</span><span>{{ __('Last 7 days') }}</span><span>{{ __('To arrange') }}</span><span>{{ __('Listings') }}</span><span>{{ __('Stock') }}</span><span></span></div>
@@ -29,8 +42,8 @@
         <a class="ks-j" href="{{ route('orders', ['tab' => 'all', 'channel' => $s->market]) }}"><span><b>{{ rm($j['rm']) }}</b><small>{{ trans_choice(':n order|:n orders', $j['n'], ['n' => number_format($j['n'])]) }}</small></span>
             <span class="tg" aria-hidden="true">@foreach ($j['days'] as $d => $n)<i style="height: {{ max(8, round($n / $top * 100)) }}%" @class(['nol' => ! $n]) title="{{ tarikh(\Illuminate\Support\Carbon::parse($d)) }}: {{ $n }}"></i>@endforeach</span></a>
         <a class="ks-a" href="{{ route('orders', ['tab' => 'new', 'channel' => $s->market]) }}"><b @class(['ada' => $mari])>{{ number_format($mari) }}</b><small>{{ __('To arrange') }}</small></a>
-        <a class="ks-i" href="{{ route('market.listings', ['shop' => $s->id] + ($s->loose ? ['show' => 'loose'] : [])) }}"><span class="du"><b>{{ __(':a of :b', ['a' => number_format($sama), 'b' => number_format($s->live)]) }}</b></span><span class="bar"><i style="width: {{ $peratus }}%"></i></span><small @class(['turun' => $s->loose])>{{ $s->loose ? trans_choice(':n not matched yet|:n not matched yet', $s->loose, ['n' => number_format($s->loose)]) : __('All matched') }}</small></a>
-        <button type="button" class="ks-s" data-buka="p-stok{{ $s->id }}"><span @class(['suis-g', 'on' => $s->push_stock])></span><small @class(['turun' => $s->push_stock && $s->failed])>{{ ! $s->push_stock ? __('Off') : ($s->failed ? trans_choice(':n listing refused|:n listings refused', $s->failed, ['n' => number_format($s->failed)]) : __('Follows Orderia')) }}</small></button>
+        <a class="ks-i" href="{{ route('market.listings', ['shop' => $s->id] + ($s->loose ? ['show' => 'loose'] : [])) }}">@if ($s->live)<b>{{ __(':a of :b', ['a' => number_format($sama), 'b' => number_format($s->live)]) }}</b><span class="bar"><i style="width: {{ $peratus }}%"></i></span><small @class(['turun' => $s->loose])>{{ $s->loose ? trans_choice(':n not matched yet|:n not matched yet', $s->loose, ['n' => number_format($s->loose)]) : __('All matched') }}</small>@else<b class="tiada">0</b><small>{{ __('No listings yet') }}</small>@endif</a>
+        <button type="button" class="ks-s" data-buka="p-stok{{ $s->id }}"><span @class(['suis-g', 'on' => $s->push_stock])></span><small @class(['turun' => $s->push_stock && $s->failed])><span class="lb">{{ __('Stock') }}: </span>{{ ! $s->push_stock ? __('Off') : ($s->failed ? trans_choice(':n listing refused|:n listings refused', $s->failed, ['n' => number_format($s->failed)]) : __('Follows Orderia')) }}</small></button>
         <button type="button" class="bt ks-u" data-buka="p-urus{{ $s->id }}" aria-label="{{ __('Manage :n', ['n' => $s->info()['name'].' '.$s->name]) }}"><x-ico n="tetapan" /><span>{{ __('Manage') }}</span></button>
         @if ($bad->contains($s) || ! $s->synced_at)
         <div class="ks-p {{ $s->broken_at ? 'teruk' : '' }}"><x-ico :n="$s->broken_at || $s->error ? 'amaran' : 'jam'" s="18" /><span>{{ $s->broken_at ? __('New orders are not coming in. Connect this shop again.') : ($s->error ?: ($s->ending() ? __('This login ends on :d. Connect again before then to keep orders coming in.', ['d' => tarikh($s->relogin_at)]) : __('The first orders and products are on their way in. Open this page again in a minute.'))) }}</span>
@@ -43,11 +56,11 @@
 @endif
 @foreach ($shops as $s)
 <x-panel :id="'p-urus'.$s->id" :title="$s->info()['name']">
-    <div class="urus-a"><x-tanda :c="$s->info()" s="46" /><div><strong>{{ $s->name }}</strong><span class="kelabu">{{ $s->synced_at ? __('Updated :t', ['t' => bila($s->synced_at)]) : __('Not updated yet') }}</span></div><span class="st {{ $s->broken_at ? 's-out' : ($s->demo ? 's-low' : 's-ok') }}">{{ $s->broken_at ? __('Connection expired') : ($s->demo ? __('Trial mode') : __('Connected')) }}</span></div>
+    <div class="urus-a"><x-tanda :c="$s->info()" s="46" /><div><strong>{{ $s->name }}</strong><span class="kelabu">{{ $s->synced_at ? __('Updated :t', ['t' => bila($s->synced_at)]) : __('Not updated yet') }}</span><span class="st {{ $s->broken_at ? 's-out' : ($s->demo ? 's-low' : 's-ok') }}">{{ $s->broken_at ? __('Connection expired') : ($s->demo ? __('Trial mode') : __('Connected')) }}</span></div></div>
     <div class="urus">
         @if (($s->broken_at || $s->ending()) && Client::ALL[$s->market]::configured())<form method="post" action="{{ route('market.connect') }}">@csrf<input type="hidden" name="market" value="{{ $s->market }}"><button><i class="f1"><x-ico n="sambung" /></i><span>{{ __('Connect again') }}<small>{{ __('Log in at :m once more', ['m' => $s->info()['name']]) }}</small></span></button></form>@endif
         @if (! $s->broken_at)<form method="post" action="{{ route('market.sync', $s) }}">@csrf<button><i class="f1"><x-ico n="semula" /></i><span>{{ __('Update now') }}<small>{{ __('Fetch new orders and listings') }}</small></span></button></form>@endif
-        <a href="{{ route('market.listings', ['shop' => $s->id]) }}"><i class="f2"><x-ico n="kotak" /></i><span>{{ __('Match products') }}<small @class(['turun' => $s->loose])>{{ $s->loose ? trans_choice(':n not matched yet|:n not matched yet', $s->loose, ['n' => number_format($s->loose)]) : __('All matched') }}</small></span></a>
+        <a href="{{ route('market.listings', ['shop' => $s->id]) }}"><i class="f2"><x-ico n="kotak" /></i><span>{{ __('Match products') }}<small @class(['turun' => $s->loose])>{{ $s->loose ? trans_choice(':n not matched yet|:n not matched yet', $s->loose, ['n' => number_format($s->loose)]) : ($s->live ? __('All matched') : __('No listings yet')) }}</small></span></a>
         <button type="button" data-buka="p-stok{{ $s->id }}"><i class="f3"><x-ico n="stok" /></i><span>{{ __('Send stock') }}<small>{{ $s->push_stock ? __('On, follows Orderia') : __('Off') }}</small></span></button>
         <button type="button" class="buang" data-buka="p-putus{{ $s->id }}"><i><x-ico n="silang" /></i><span>{{ __('Disconnect') }}<small>{{ __('Orders already here stay') }}</small></span></button>
     </div></x-panel>

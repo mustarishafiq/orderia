@@ -15,12 +15,14 @@ class MarketShipController extends Controller
 
     public function pick(Request $r)
     {
-        $ids = OrderPick::ids($r, 5000);
-        $ok = Order::whereIn('id', $ids)->toArrange()->orderBy('ship_by')->orderBy('id')->pluck('id');
+        // Dari halaman Kedai: semua yang menunggu, tanpa pilih satu-satu.
+        $semua = $r->boolean('waiting');
+        $ids = $semua ? collect() : OrderPick::ids($r, 5000);
+        $ok = Order::when(! $semua, fn ($q) => $q->whereIn('id', $ids))->toArrange()->orderBy('ship_by')->orderBy('id')->pluck('id');
         if ($ok->isEmpty()) {
             return back()->withErrors(['ids' => __('None of these are marketplace orders that can be arranged. They may already be arranged or need attention.')]);
         }
-        $r->session()->put(self::PICK, ['ids' => $ok->take(MarketDesk::MAX)->all(), 'left' => max(0, $ok->count() - MarketDesk::MAX), 'skip' => $ids->count() - $ok->count()]);
+        $r->session()->put(self::PICK, ['ids' => $ok->take(MarketDesk::MAX)->all(), 'left' => max(0, $ok->count() - MarketDesk::MAX), 'skip' => $semua ? 0 : $ids->count() - $ok->count()]);
 
         return redirect()->route('market.ship');
     }
