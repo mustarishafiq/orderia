@@ -11,6 +11,8 @@
         <button class="bt h"><x-ico n="ok" />{{ __('Save settings') }}</button></section>
 </form>
 <div class="gl">
+<section class="kd"><h2>{{ __('Automation') }}</h2><p class="kelabu">{{ __('Let Orderia do the repeated steps for you.') }}</p>
+    <div class="sambung {{ $auto ? 'hidup' : '' }}"><i class="ikon-b"><x-ico n="main" s="22" /></i><div><strong>{{ $auto ? trans_choice(':n thing on|:n things on', count($auto), ['n' => count($auto)]) : __('Off') }}</strong><span class="kelabu">{{ $auto ? Str::ucfirst(implode(', ', array_map(Str::lcfirst(...), $auto))) : __('Process orders and choose couriers') }}</span></div><a class="bt" href="{{ route('automation') }}"><x-ico n="tetapan" />{{ __('Manage') }}</a></div></section>
 <section class="kd"><h2>{{ __('Courier booking') }}</h2><p class="kelabu">{{ __('Compare prices, book pickups and get tracking numbers without leaving Orderia.') }}</p>
     <div class="sambung {{ $link ? ($link->broken_at ? 'putus' : 'hidup') : '' }}"><i class="ikon-b"><x-ico :n="$link ? ($link->broken_at ? 'amaran' : 'ok') : 'sambung'" s="22" /></i><div><strong>EasyParcel</strong><span class="kelabu">{{ ! $link ? __('Not connected') : ($link->broken_at ? __('Connection expired') : ($link->demo ? __('Trial mode') : __('Connected'))) }}</span></div><a class="bt {{ $link ? '' : 'h' }}" href="{{ route('courier') }}"><x-ico :n="$link ? 'tetapan' : 'sambung'" />{{ $link ? __('Manage') : __('Set up') }}</a></div></section>
 <section class="kd"><h2>{{ __('Warehouses') }}</h2><p class="kelabu">{{ __('For shops that keep stock in more than one place.') }}</p>

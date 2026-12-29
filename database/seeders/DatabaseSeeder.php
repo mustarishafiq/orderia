@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\CourierLink;
+use App\Models\CourierRule;
 use App\Models\MarketShop;
 use App\Models\Message;
 use App\Models\Order;
@@ -13,6 +14,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
+use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\CodDesk;
 use App\Support\MarketDesk;
@@ -245,6 +247,20 @@ class DatabaseSeeder extends Seeder
             PickDesk::tick($l, $x->product->id, $i === 2 ? max(1, $x->need - 1) : $x->need, $u['hakim']);
         }
         PickDesk::make(PickDesk::waiting()->where('warehouse_id', $johor->id)->orderBy('id')->limit(4)->pluck('id'), $u['rosli']);
+
+        // Automasi: peraturan courier, order website yang dah dibayar terus diproses, dan pindahan bank yang tak dibayar dibatalkan.
+        foreach ([['poslaju', ['states' => CourierRule::EAST]], ['dhl', ['min_grams' => 3000]], ['ninja', ['pays' => ['cod'], 'max_total' => 10000]]] as $i => [$k, $x]) {
+            CourierRule::create($x + ['courier' => $k, 'rank' => $i + 1]);
+        }
+        AutoDesk::save($team, 'courier', 'jt');
+        AutoDesk::save($team, 'process', ['on' => true, 'skip' => ['whatsapp', 'facebook', 'instagram', 'walkin', 'shopee', 'tiktok', 'lazada'], 'pays' => ['paid'], 'max' => 30000]);
+        AutoDesk::save($team, 'cancel', ['on' => true, 'days' => 3]);
+        AutoDesk::catchUp($team, $u['nadia']);
+        $u['aisyah']->unsetRelation('team');
+        foreach ([['Mohd Faizal', '88000', 'Kota Kinabalu', 'Sabah', 'paid', [0 => 1]], ['Grace Anak Jimbun', '93350', 'Kuching', 'Sarawak', 'paid', [3 => 1, 4 => 1]], ['Wong Siew Ling', '41200', 'Klang', 'Selangor', 'cod', [2 => 2]]] as $i => [$n, $pc, $city, $state, $pay, $isi]) {
+            OrderDesk::create(['channel' => 'website', 'token' => null, 'pay' => $pay, 'name' => $n, 'phone' => '6011000'.sprintf('%05d', 2000 + $i), 'address' => ($i + 5).', Jalan Contoh 9', 'postcode' => $pc, 'city' => $city, 'state' => $state,
+                'courier' => 'auto', 'discount' => 0], collect($isi)->mapWithKeys(fn ($q, $k) => [$p[$k]->id => $q])->all(), $u['aisyah']);
+        }
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

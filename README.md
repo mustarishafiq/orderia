@@ -15,6 +15,7 @@
 - **Pick lists** gather the goods for up to 500 orders, grouped by product and sorted by shelf. Tick them on a phone or print the sheet, and note what is short. Cancelled orders drop off by themselves.
 - **Scan to pack** with a USB or Bluetooth scanner or the phone's camera. Scan the label, then each product: a wrong or extra item is stopped with a sound, and the order is marked as packed once everything is in. Each order records who packed it and how many units were counted by hand.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
+- **Automation**, all off until you turn it on. Orders that are paid, in stock and complete move to processing without a click. Rules choose the courier by state, weight, total, payment or channel. Bank transfers that never arrive are cancelled so the stock is free again.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **Several warehouses.** Each one has its own stock, shelves, pick lists and courier pickup address. Orderia picks the warehouse for each order, and stock can be moved between them with what arrived checked in at the other end. A shop with one warehouse sees none of this.
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
@@ -80,6 +81,18 @@ Add a warehouse in Settings, Warehouses. An order leaves from one warehouse only
 Stock being moved leaves the first warehouse at once and cannot be sold until it is checked in at the second. Units that do not arrive are taken off the stock.
 
 A marketplace shop can be tied to one warehouse. Its orders are sent from there, and Send stock counts only what is there.
+
+## Automation
+
+Open Settings, then Automation. There are three switches, and each one works alone.
+
+- **Process orders by themselves.** An order moves the moment nothing holds it back: when it is saved, when a payment is confirmed, when stock arrives or when the address is completed. Choose the channels and kinds of payment, and set a total above which a person checks first. Orders that were already waiting stay put until you press Process now.
+- **Choose the courier.** Rules are read from the top and the first one that fits is used. They apply to manual orders and Excel imports where the courier is left as "Orderia chooses". A courier picked by a person is never changed. If the state is corrected before the label is printed, the rules are read again. The shipping charge already agreed with the buyer stays the same.
+- **Cancel unpaid bank transfers** after 1 to 14 days. This runs once an hour and needs the scheduler.
+
+Every automatic step is written in the order's history under the name Orderia. Automation never books a courier, so it never spends money.
+
+![Automation](docs/automation.png)
 
 ## Run it locally
 

@@ -29,7 +29,7 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['stock_held' => 'boolean', 'notify' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', 'returned_at', 'ship_by', 'arranged_at', ...array_values(self::STAMP)], 'datetime');
+        return ['stock_held' => 'boolean', 'notify' => 'boolean', 'courier_auto' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', 'returned_at', 'ship_by', 'arranged_at', ...array_values(self::STAMP)], 'datetime');
     }
 
     public function items(): HasMany

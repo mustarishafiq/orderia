@@ -284,6 +284,7 @@ class ImportDesk
             }
         }
         $couriers = $by->team->couriers();
+        $rules = $opts['courier'] === 'auto' ? AutoDesk::rules($by->team) : null;
         $ways = [];
         foreach ($couriers as $k => $c) {
             foreach ([$k, $c['name'], __($c['name']), $c['mark']] as $w) {
@@ -384,6 +385,9 @@ class ImportDesk
             }
             count($qty) > 100 && $say($at, 'sku', __('up to :n different products in one order', ['n' => 100]));
             $sub = array_sum(array_map(fn ($id) => $goods->find($id)->price * $qty[$id], array_keys($qty)));
+            if ($courier === 'auto' && $d['shipping'] === '') {
+                $rm['shipping'] = AutoDesk::courier($by->team, ['state' => $state ?: null, 'pay' => $pay, 'channel' => $channel] + AutoDesk::goods($by->team, $goods->only(array_keys($qty)), $qty), $rules)['fee'];
+            }
             $total = $sub + $rm['shipping'] - $rm['discount'];
             if ($qty && $total < 0) {
                 $say($at, 'discount', __('more than the order total'));

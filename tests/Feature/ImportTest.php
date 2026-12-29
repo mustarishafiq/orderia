@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CourierRule;
 use App\Models\Import;
 use App\Models\Message;
 use App\Models\Order;
@@ -166,6 +167,24 @@ class ImportTest extends TestCase
         $this->assertSame(3, $this->jalan($i)->added);
         $this->jalan($i);
         $this->assertSame(6, Order::count());
+    }
+
+    public function test_order_dari_excel_boleh_guna_peraturan_courier(): void
+    {
+        $s = $this->shop('A', 100);
+        CourierRule::create(['courier' => 'poslaju', 'states' => ['Kedah']]);
+        CourierRule::create(['courier' => 'dhl', 'min_total' => 10000, 'rank' => 2]);
+        $this->actingAs($s->sales);
+        $head = ['Order ID', 'Nama Penerima', 'No Tel', 'Alamat', 'Poskod', 'Bandar', 'Negeri', 'SKU', 'Kuantiti', 'Bayaran', 'Kurier', 'Shipping'];
+        $i = $this->up('orders', $this->xlsx($head, [
+            ['A1', 'Siti', 123456789, 'Jalan A', 5000, 'Alor Setar', 'Kedah', 'SG-240', 1, 'COD', '', ''],
+            ['A2', 'Ravi', 123456788, 'Jalan B', 80000, 'JB', 'Johor', 'SG-240', 9, 'COD', '', 3],
+            ['A3', 'Mei', 123456787, 'Jalan C', 5000, 'Alor Setar', 'Kedah', 'SG-240', 1, 'COD', 'Ninja Van', ''],
+        ]));
+        $this->assertSame('auto', $i->opts['courier']);
+        $this->get(route('import.show', $i))->assertOk()->assertSee(__('Orderia chooses'));
+        $this->jalan($i);
+        $this->assertSame([['poslaju', 900, true], ['dhl', 300, true], ['ninja', 700, false]], Order::orderBy('id')->get()->map(fn ($o) => [$o->courier, $o->shipping, $o->courier_auto])->all());
     }
 
     public function test_lajur_boleh_dipadankan_sendiri(): void

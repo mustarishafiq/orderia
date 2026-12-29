@@ -108,7 +108,7 @@ if (man) {
   };
   man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (!b) return; const i = $('input', b.parentNode); i.value = Math.min(9999, Math.max(0, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); sum(); });
   man.addEventListener('input', e => { if (e.target === man.shipping) touched = true; sum(); });
-  man.addEventListener('change', e => { if (e.target.name === 'courier' && !touched) { man.shipping.value = (e.target.dataset.caj / 100).toFixed(2); sum(); } });
+  man.addEventListener('change', e => { if (e.target.name === 'courier' && !touched && e.target.dataset.caj) { man.shipping.value = (e.target.dataset.caj / 100).toFixed(2); sum(); } });
   man.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select());
   man.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('input:not([type=radio])') && e.preventDefault());
   $('[data-cari-produk]', man)?.addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); let n = 0; items.forEach(p => { p.hidden = !p.dataset.kata.includes(q); n += !p.hidden; }); $('[data-tiada-produk]', man).hidden = n > 0; });
@@ -117,8 +117,35 @@ if (man) {
     if (man.phone.value === seen) return; seen = man.phone.value; const known = $('[data-kenal]', man); known.hidden = true;
     try { const c = await (await fetch(`${man.dataset.cariPelanggan}?phone=${encodeURIComponent(seen)}`, { headers: { Accept: 'application/json' } })).json(); if (!c.name || seen !== man.phone.value) return; ['name', 'email', 'address', 'postcode', 'city', 'state'].forEach(k => { if (!man.elements[k].value && c[k]) man.elements[k].value = c[k]; }); known.hidden = false; } catch { /* borang masih boleh diisi sendiri */ }
   });
+  // Courier yang peraturan kedai akan pilih, ditanya semula bila sesuatu yang penting berubah.
+  const auto = $('[data-auto]', man);
+  if (auto) {
+    const on = $('input', auto), note = $('[data-auto-n]', auto), fee = $('[data-auto-rm]', auto), idle = note.textContent; let t, turn = 0, was = '';
+    const ask = async () => {
+      const f = new FormData(); f.append('_token', man._token.value); ['state', 'pay', 'channel'].forEach(k => f.append(k, man.elements[k].value));
+      items.forEach(p => { const i = $('.bil input', p); if (+i.value > 0) f.append(i.name, i.value); });
+      const key = [...f.values()].join('|') + [...f.keys()].join('|'); if (!on.checked) return;
+      if (key === was) return; was = key; const me = ++turn;
+      if (![...f.keys()].some(k => k.startsWith('qty'))) { note.textContent = idle; fee.textContent = ''; if (!touched) { man.shipping.value = ''; sum(); } return; }
+      try { const r = await fetch(auto.dataset.auto, { method: 'POST', body: f, headers: { Accept: 'application/json' } }); if (!r.ok) throw 0; const d = await r.json(); if (me !== turn || !on.checked) return; note.textContent = `${d.name}: ${d.why}`; fee.textContent = rm(d.fee); if (!touched) { man.shipping.value = (d.fee / 100).toFixed(2); sum(); } } catch { was = ''; }
+    };
+    const soon = () => { clearTimeout(t); t = setTimeout(ask, 300); };
+    man.addEventListener('input', soon); man.addEventListener('click', soon); man.addEventListener('change', e => { if (e.target === on) was = ''; soon(); }); addEventListener('pageshow', () => { was = ''; soon(); });
+  }
   addEventListener('pageshow', sum); sum();
 }
+
+/* ---------- peraturan courier ---------- */
+$$('[data-peraturan]').forEach(f => {
+  const box = s => $(`input[name="states[]"][value="${s}"]`, f), all = b => JSON.parse(b.dataset.negeri).map(box);
+  const mark = () => $$('[data-negeri]', f).forEach(b => b.setAttribute('aria-pressed', all(b).every(i => i.checked)));
+  f.addEventListener('click', e => { const b = e.target.closest('[data-negeri]'); if (!b) return; const l = all(b), v = !l.every(i => i.checked); l.forEach(i => { i.checked = v; }); mark(); });
+  f.addEventListener('change', mark); mark();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-isi]'), f = b && $('#p-baru form'); if (!f) return; const d = JSON.parse(b.dataset.isi); f.reset();
+  $$('input[type=checkbox]', f).forEach(i => { i.checked = (d[i.name.replace('[]', '')] || []).includes(i.value); }); if (d.kg_from) f.kg_from.value = d.kg_from; f.dispatchEvent(new Event('change'));
+});
 
 /* ---------- pulangan ---------- */
 const ret = $('[data-pulang]'), chk = $('[data-semak]');

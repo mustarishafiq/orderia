@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Import;
 use App\Models\Product;
 use App\Models\Warehouse;
+use App\Support\AutoDesk;
 use App\Support\ImportDesk;
 use App\Support\Sheet;
 use Illuminate\Http\Request;
@@ -100,7 +101,7 @@ class ImportController extends Controller
         $page = min(max(1, $r->integer('page', 1)), max(1, (int) ceil($rows->count() / 25)));
 
         return view('import.show', ['i' => $import, 'sheet' => $sheet, 'fields' => ImportDesk::fields($import->kind), 'miss' => $miss, 'n' => $n, 'see' => $see, 'over' => ImportDesk::MAX[$import->kind] < $n['new'] + $n['change'] ? ImportDesk::MAX[$import->kind] : 0,
-            'rm' => $all->where('state', 'new')->sum('rm'), 'couriers' => $r->user()->team->couriers(), 'channels' => array_filter(config('orderia.channels'), fn ($c) => $c['manual']), 'gudang' => $import->kind === 'products' ? Warehouse::choices() : collect(),
+            'rm' => $all->where('state', 'new')->sum('rm'), 'couriers' => $r->user()->team->couriers(), 'auto' => AutoDesk::rules($r->user()->team)->isNotEmpty() || ($import->opts['courier'] ?? null) === 'auto', 'channels' => array_filter(config('orderia.channels'), fn ($c) => $c['manual']), 'gudang' => $import->kind === 'products' ? Warehouse::choices() : collect(),
             'rows' => new LengthAwarePaginator($rows->forPage($page, 25), $rows->count(), 25, $page, ['path' => $r->url(), 'query' => ['see' => $see]])]);
     }
 
@@ -172,7 +173,7 @@ class ImportController extends Controller
         $couriers = $r->user()->team->couriers();
         $pick = fn (string $k, array $ok) => in_array($r->input("opts.$k"), $ok, true) ? $r->input("opts.$k") : $ok[0];
 
-        return ['channel' => $pick('channel', array_keys(array_filter(config('orderia.channels'), fn ($c) => $c['manual']))), 'courier' => $pick('courier', array_keys($couriers)), 'pay' => $pick('pay', ['cod', 'bank', 'paid']),
+        return ['channel' => $pick('channel', array_keys(array_filter(config('orderia.channels'), fn ($c) => $c['manual']))), 'courier' => $pick('courier', [...(AutoDesk::rules($r->user()->team)->isNotEmpty() ? ['auto'] : []), ...array_keys($couriers)]), 'pay' => $pick('pay', ['cod', 'bank', 'paid']),
             'notify' => $r->boolean('opts.notify'), 'again' => $r->boolean('opts.again')];
     }
 }

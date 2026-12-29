@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CodController;
 use App\Http\Controllers\CourierLinkController;
@@ -53,6 +54,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::middleware('can:sales')->group(function () {
         Route::get('orders/new', [OrderController::class, 'create'])->name('orders.create');
         Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::post('orders/courier', [AutomationController::class, 'quote'])->middleware('throttle:240,1')->name('orders.courier');
         Route::get('orders/export.csv', [OrderController::class, 'csv'])->middleware('throttle:10,1')->name('orders.csv');
         Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
         Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
@@ -204,6 +206,15 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('settings/courier/connect', [CourierLinkController::class, 'connect'])->name('courier.connect');
         Route::get('settings/courier/callback', [CourierLinkController::class, 'callback'])->name('courier.callback');
         Route::delete('settings/courier', [CourierLinkController::class, 'disconnect'])->name('courier.off');
+        Route::get('settings/automation', [AutomationController::class, 'index'])->name('automation');
+        Route::put('settings/automation/process', [AutomationController::class, 'process'])->name('automation.process');
+        Route::post('settings/automation/process', [AutomationController::class, 'catchUp'])->name('automation.catchup');
+        Route::put('settings/automation/cancel', [AutomationController::class, 'cancel'])->name('automation.cancel');
+        Route::put('settings/automation/courier', [AutomationController::class, 'usual'])->name('automation.usual');
+        Route::post('settings/automation/rules', [AutomationController::class, 'store'])->name('automation.store');
+        Route::put('settings/automation/rules/{rule}', [AutomationController::class, 'update'])->whereNumber('rule')->name('automation.update');
+        Route::post('settings/automation/rules/{rule}/raise', [AutomationController::class, 'raise'])->whereNumber('rule')->name('automation.raise');
+        Route::delete('settings/automation/rules/{rule}', [AutomationController::class, 'destroy'])->whereNumber('rule')->name('automation.destroy');
         Route::get('settings/messages', [MessageController::class, 'settings'])->name('notices');
         Route::put('settings/messages', [MessageController::class, 'save']);
         Route::post('settings/messages/test', [MessageController::class, 'test'])->middleware('throttle:10,1')->name('notices.test');

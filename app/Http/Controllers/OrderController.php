@@ -8,6 +8,7 @@ use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Warehouse;
+use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
@@ -53,7 +54,7 @@ class OrderController extends Controller
 
         return view('orders.create', [
             'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get(),
-            'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(), 'gudang' => Warehouse::choices(),
+            'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(), 'auto' => AutoDesk::rules($r->user()->team)->isNotEmpty(), 'gudang' => Warehouse::choices(),
         ]);
     }
 
@@ -61,7 +62,7 @@ class OrderController extends Controller
     {
         $r->merge(['phone' => telefon($r->input('phone')), 'qty' => array_filter((array) $r->input('qty'), fn ($n) => (string) $n !== '' && (string) $n !== '0')]);
         $couriers = $r->user()->team->couriers();
-        $d = $r->validate($this->contact($couriers) + [
+        $d = $r->validate($this->contact($couriers + ['auto' => 1]) + [
             'channel' => ['required', Rule::in(array_keys(array_filter(config('orderia.channels'), fn ($x) => $x['manual'])))],
             'pay' => ['required', Rule::in(Order::PAY)], 'token' => 'required|string|max:64', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
             'shipping' => $this->money(), 'discount' => $this->money(), 'note' => 'nullable|string|max:500',
@@ -69,13 +70,13 @@ class OrderController extends Controller
         ], ['qty.required' => __('Choose at least one product.')]);
         $d['warehouse_id'] = isset($d['warehouse']) ? (int) $d['warehouse'] : null;
         $d['notify'] = $r->boolean('notify', true);
-        $d['shipping'] = isset($d['shipping']) ? sen($d['shipping']) : $couriers[$d['courier']]['fee'];
+        $d['shipping'] = isset($d['shipping']) ? sen($d['shipping']) : ($couriers[$d['courier']]['fee'] ?? null);
         $d['discount'] = sen($d['discount'] ?? 0);
         $o = OrderDesk::create($d, array_map('intval', $d['qty']), $r->user());
 
         return redirect()->route('orders.show', $o)->with('ok', $o->hold
             ? __('Order #:n saved. It needs attention: :why.', ['n' => $o->number, 'why' => Str::lcfirst(Order::holdNames()[$o->hold])])
-            : __('Order #:n saved and ready to process.', ['n' => $o->number]));
+            : ($o->status === 'processing' ? __('Order #:n saved and moved to processing.', ['n' => $o->number]) : __('Order #:n saved and ready to process.', ['n' => $o->number])));
     }
 
     public function update(Request $r, Order $order)

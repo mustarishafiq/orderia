@@ -37,7 +37,7 @@
             @if ($order)
             <h3>{{ __('If the file does not say') }}</h3>
             <label class="md">{{ __('Channel') }}<select name="opts[channel]" data-hantar>@foreach ($channels as $k => $c)<option value="{{ $k }}" @selected($i->opts['channel'] === $k)>{{ $c['name'] }}</option>@endforeach</select></label>
-            <label class="md">{{ __('Courier') }}<select name="opts[courier]" data-hantar>@foreach ($couriers as $k => $c)<option value="{{ $k }}" @selected($i->opts['courier'] === $k)>{{ __($c['name']) }}</option>@endforeach</select></label>
+            <label class="md">{{ __('Courier') }}<select name="opts[courier]" data-hantar>@if ($auto)<option value="auto" @selected($i->opts['courier'] === 'auto')>{{ __('Orderia chooses') }}</option>@endif @foreach ($couriers as $k => $c)<option value="{{ $k }}" @selected($i->opts['courier'] === $k)>{{ __($c['name']) }}</option>@endforeach</select></label>
             <label class="md">{{ __('Payment') }}<select name="opts[pay]" data-hantar>@foreach (\App\Models\Order::payNames() as $k => $t)<option value="{{ $k }}" @selected($i->opts['pay'] === $k)>{{ $t }}</option>@endforeach</select></label>
             <label class="suis"><input type="checkbox" name="opts[notify]" value="1" data-hantar @checked($i->opts['notify'])><span>{{ __('Message the buyers') }}</span></label>
             @if ($n['same'] || $i->opts['again'])<label class="suis"><input type="checkbox" name="opts[again]" value="1" data-hantar @checked($i->opts['again'])><span>{{ __('Import the skipped orders again') }}</span></label>@endif

@@ -47,6 +47,10 @@ class OrderDesk
                 throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Choose again.')]);
             }
             $sub = $products->sum(fn ($p) => $p->price * $qty[$p->id]);
+            $auto = $d['courier'] === 'auto' ? AutoDesk::courier($team, ['state' => $d['state'] ?? null, 'pay' => $d['pay'], 'channel' => $d['channel']] + AutoDesk::goods($team, $products, $qty)) : null;
+            if ($auto) {
+                $d = ['courier' => $auto['courier'], 'shipping' => $d['shipping'] ?? $auto['fee']] + $d;
+            }
             if ($d['discount'] > $sub + $d['shipping']) {
                 throw ValidationException::withMessages(['discount' => __('The discount is more than the order total.')]);
             }
@@ -59,7 +63,7 @@ class OrderDesk
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
                 'customer_id' => $c->id, 'user_id' => $by->id, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
-                'courier' => $d['courier'], 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
+                'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
                 'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $d['discount'],
                 'total' => $sub + $d['shipping'] - $d['discount'], 'note' => $d['note'] ?? null,
             ]);
@@ -69,6 +73,7 @@ class OrderDesk
                 'price' => $p->price, 'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
             ]));
             self::log($o->id, $by, 'created');
+            $auto && self::chosen($o, $auto);
             self::reserve($o);
             self::check($o);
             BuyerDesk::tell([$o->id], 'received');
@@ -161,12 +166,12 @@ class OrderDesk
      *
      * @return int bilangan order yang betul-betul bergerak
      */
-    public static function advance(Collection|array $ids, string $from, ?User $by): int
+    public static function advance(Collection|array $ids, string $from, ?User $by, ?string $note = null): int
     {
         $to = Order::NEXT[$from] ?? throw new \LogicException("Tiada langkah selepas $from.");
         $n = 0;
         foreach (collect($ids)->chunk(self::CHUNK) as $chunk) {
-            $n += DB::transaction(function () use ($chunk, $from, $to, $by) {
+            $n += DB::transaction(function () use ($chunk, $from, $to, $by, $note) {
                 $ok = Order::whereIn('id', $chunk)->where('status', $from)->when($from === 'new', fn ($q) => $q->whereNull('hold'))
                     // Order marketplace: tunggu jawapan kalau pembeli minta batal, dan hanya bergerak keluar bila marketplace dah tahu.
                     ->where(fn ($q) => $q->whereNull('ext')->orWhere(fn ($m) => match ($from) {
@@ -184,7 +189,7 @@ class OrderDesk
                     self::takeOut($ok, $by);
                 }
                 Order::whereIn('id', $ok)->update(['status' => $to, Order::STAMP[$to] => now()]);
-                OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'created_at' => now()])->all());
+                OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'note' => $note, 'created_at' => now()])->all());
                 isset(self::NEWS[$to]) && BuyerDesk::tell($ok, self::NEWS[$to]);
 
                 return $ok->count();
@@ -215,10 +220,14 @@ class OrderDesk
         StockMove::insert($moves);
     }
 
-    public static function cancel(Order $o, ?User $by, ?string $why = null): void
+    /** $unpaid bermaksud batal hanya kalau order masih belum dibayar masa kunci diambil. */
+    public static function cancel(Order $o, ?User $by, ?string $why = null, bool $unpaid = false): bool
     {
-        DB::transaction(function () use ($o, $by, $why) {
+        $done = DB::transaction(function () use ($o, $by, $why, $unpaid) {
             $o = self::lock($o);
+            if ($unpaid && ($o->paid_at || $o->status !== 'new')) {
+                return false;
+            }
             if (! $o->isOpen()) {
                 throw ValidationException::withMessages(['status' => __('This order has already left the shop, so it cannot be cancelled.')]);
             }
@@ -229,9 +238,13 @@ class OrderDesk
             $o->update(['status' => 'cancelled', 'hold' => null, 'stock_held' => false, 'cancelled_at' => now()]);
             self::log($o->id, $by, 'cancelled', $why);
             BuyerDesk::tell([$o->id], 'cancelled');
+
+            return true;
         }, 3);
         // Stok yang lepas mungkin cukup untuk order lain yang sedang menunggu.
-        self::fill(OrderPart::rows()->where('orders.id', $o->id)->pluck('order_parts.product_id')->unique()->all());
+        $done && self::fill(OrderPart::rows()->where('orders.id', $o->id)->pluck('order_parts.product_id')->unique()->all());
+
+        return $done;
     }
 
     public static function confirmPaid(Order $o, User $by): void
@@ -269,8 +282,17 @@ class OrderDesk
             if (! $o->isDirty()) {
                 return;
             }
+            $auto = null;
+            if ($o->isDirty('courier')) {
+                $o->courier_auto = false;
+            } elseif ($o->courier_auto && $o->isDirty('state') && ! $o->printed_at && ! $o->tracking && in_array($o->status, ['new', 'processing'], true)) {
+                $auto = AutoDesk::again($o, $by->team);
+                $o->courier = $auto['courier'];
+            }
+            $moved = $auto && $o->isDirty('courier');
             $o->save();
             self::log($o->id, $by, 'edited');
+            $moved && self::chosen($o, $auto);
             self::check($o);
             // Tracking yang diisi selepas parcel diserah.
             $o->wasChanged('tracking') && BuyerDesk::tell([$o->id], 'shipped');
@@ -425,6 +447,13 @@ class OrderDesk
             $o->pay === 'bank' && ! $o->paid_at => 'unpaid',
             default => null,
         }]);
+        // Kalau kedai mahu, order yang dah sedia terus diproses.
+        $o->hold === null && AutoDesk::ready($o) && $o->refresh();
+    }
+
+    private static function chosen(Order $o, array $auto): void
+    {
+        self::log($o->id, null, 'courier', __($o->courierInfo()['name']).': '.$auto['why']);
     }
 
     private static function lock(Order $o): Order
