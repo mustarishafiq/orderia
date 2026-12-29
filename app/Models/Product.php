@@ -20,6 +20,12 @@ class Product extends Model
         return ['active' => 'boolean'];
     }
 
+    /** Kod yang diterima masa pack, ikut bentuk yang sama dengan kod() dalam app.js. */
+    public function codes(): array
+    {
+        return array_values(array_filter([$this->sku, $this->barcode]));
+    }
+
     public function moves(): HasMany
     {
         return $this->hasMany(StockMove::class);
@@ -53,6 +59,6 @@ class Product extends Model
     public function scopeSearch(Builder $q, ?string $s): void
     {
         $s = trim((string) $s);
-        $s === '' || $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")->orWhereLike('variant', "%$s%"));
+        $s === '' || $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")->orWhereLike('variant', "%$s%")->orWhereLike('shelf', "$s%")->orWhere('barcode', $s));
     }
 }

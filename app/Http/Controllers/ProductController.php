@@ -87,12 +87,16 @@ class ProductController extends Controller
     private function fields(Request $r, ?Product $p = null): array
     {
         $r->merge(['sku' => Str::upper(Str::squish((string) $r->input('sku')))]);
+        $r->merge(array_map(fn ($v) => Str::squish((string) $v) ?: null, ['barcode' => Str::upper((string) $r->input('barcode')), 'shelf' => $r->input('shelf')]));
+        // Kod yang sama pada dua produk akan mengelirukan masa pack.
+        $other = fn (string $col) => Rule::unique('products', $col)->where('team_id', $r->user()->team_id)->ignore($p?->id);
         $d = $r->validate([
             'name' => 'required|string|max:120', 'variant' => 'nullable|string|max:60',
-            'sku' => ['required', 'string', 'max:60', Rule::unique('products')->where('team_id', $r->user()->team_id)->ignore($p?->id)],
+            'sku' => ['required', 'string', 'max:60', $other('sku'), $other('barcode')],
+            'barcode' => ['nullable', 'string', 'max:60', $other('barcode'), $other('sku')], 'shelf' => 'nullable|string|max:30',
             'price' => 'required|numeric|min:0|max:999999', 'cost' => 'nullable|numeric|min:0|max:999999',
             'low_at' => 'nullable|integer|min:0|max:9999999', 'grams' => 'nullable|integer|min:0|max:30000', 'photo' => Photos::RULES,
-        ], ['sku.unique' => __('This SKU is already used by another product.')]);
+        ], ['sku.unique' => __('This SKU is already used by another product.'), 'barcode.unique' => __('This barcode is already used by another product.')]);
 
         return ['price' => sen($d['price']), 'cost' => sen($d['cost'] ?? 0), 'low_at' => (int) ($d['low_at'] ?? 0), 'grams' => (int) ($d['grams'] ?? 0)] + $d;
     }

@@ -53,6 +53,11 @@ class Order extends Model
         return $this->hasMany(Message::class)->chaperone('order')->orderByDesc('id');
     }
 
+    public function pickList(): BelongsTo
+    {
+        return $this->belongsTo(PickList::class);
+    }
+
     /** Kedai marketplace asal order ni. */
     public function shop(): BelongsTo
     {

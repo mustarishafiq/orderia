@@ -4,6 +4,8 @@
     <label class="md pj">{{ __('Product name') }}<input name="name" required maxlength="120" value="{{ old('name', $p?->name) }}"></label>
     <label class="md">{{ __('Variant') }}<input name="variant" maxlength="60" placeholder="{{ __('Example: 240 g') }}" value="{{ old('variant', $p?->variant) }}"></label>
     <label class="md">SKU<input name="sku" required maxlength="60" autocapitalize="characters" value="{{ old('sku', $p?->sku) }}"></label>
+    <label class="md"><span>{{ __('Barcode') }} <small>{{ __('(optional)') }}</small></span><input name="barcode" maxlength="60" autocapitalize="characters" autocomplete="off" placeholder="{{ __('Scan or type it') }}" value="{{ old('barcode', $p?->barcode) }}" data-tahan-enter></label>
+    <label class="md"><span>{{ __('Shelf') }} <small>{{ __('(optional)') }}</small></span><input name="shelf" maxlength="30" placeholder="{{ __('Example: A-03') }}" value="{{ old('shelf', $p?->shelf) }}"></label>
     <label class="md">{{ __('Price (RM)') }}<input name="price" required inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ old('price', $p ? number_format($p->price / 100, 2, '.', '') : '') }}"></label>
     <label class="md">{{ __('Cost (RM)') }}<input name="cost" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ old('cost', $p ? number_format($p->cost / 100, 2, '.', '') : '') }}"></label>
     @unless ($p)<label class="md">{{ __('Stock on the shelf') }}<input name="on_hand" type="number" min="0" inputmode="numeric" value="{{ old('on_hand') }}"></label>@endunless

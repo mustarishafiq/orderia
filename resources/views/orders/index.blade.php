@@ -38,6 +38,7 @@
         @if ($orders->total() > $orders->count())<button type="button" class="ln" data-ambil hidden>{{ __('Choose all :n', ['n' => number_format($orders->total())]) }}</button>@endif
         <div class="kanan">
             @if ($gerak)<button class="bt h" data-perlu disabled><x-ico :n="$gerak[0]" /><span>{{ $gerak[2] }}</span></button>@endif
+            @if (in_array($tab, ['new', 'processing']) && Gate::check('stock'))<button class="bt" data-perlu disabled formaction="{{ route('picks.store') }}"><x-ico n="senarai" /><span>{{ __('Pick list') }}</span></button>@endif
             @if ($tempah)<button class="bt" data-perlu disabled formaction="{{ route('shipments.pick') }}"><x-ico n="lori" /><span>{{ __('Book courier') }}</span></button>@endif
             @if ($atur)<button class="bt" data-perlu disabled formaction="{{ route('market.pick') }}"><x-ico n="kedai" /><span>{{ __('Arrange shipment') }}</span></button>@endif
             @if (! in_array($tab, ['cancelled', 'returned', 'hold']))<button class="bt" data-perlu disabled formaction="{{ route('orders.labels') }}" formtarget="_blank"><x-ico n="cetak" /><span>{{ __('Print labels') }}</span></button>@endif

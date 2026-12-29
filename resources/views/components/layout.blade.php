@@ -25,6 +25,7 @@
         <a href="{{ route('orders', ['tab' => $k]) }}" @if ($at === 'orders' && $tab === $k) aria-current="page" @endif><span>{{ $n }}</span><em class="k{{ $w }}">{{ number_format($bil[$k]) }}</em></a>
         @endforeach
     </div>
+    @can('stock')<a href="{{ route('pack') }}" @if ($at === 'pack') aria-current="page" @endif><x-ico n="imbas" /><span>{{ __('Pick and pack') }}</span></a>@endcan
     <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
     <a href="{{ route('cod') }}" @if ($at === 'cod') aria-current="page" @endif><x-ico n="duit" /><span>{{ __('COD money') }}</span>@if ($lambat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lambat) }}</em>@endif</a>
@@ -55,7 +56,7 @@
 <nav class="dok" aria-label="{{ __('Tabs') }}">
     <a href="{{ route('home') }}" @if ($at === 'home') aria-current="page" @endif><x-ico n="utama" s="22" />{{ __('Home') }}</a>
     <a href="{{ route('orders') }}" @if ($at === 'orders') aria-current="page" @endif><x-ico n="order" s="22" />{{ __('Orders') }}</a>
-    @can('sales')<a href="{{ route('orders.create') }}" @if ($at === 'create') aria-current="page" @endif><x-ico n="tambah" s="22" />{{ __('New') }}</a>@endcan
+    @can('sales')<a href="{{ route('orders.create') }}" @if ($at === 'create') aria-current="page" @endif><x-ico n="tambah" s="22" />{{ __('New') }}</a>@else<a href="{{ route('pack') }}" @if ($at === 'pack') aria-current="page" @endif><x-ico n="imbas" s="22" />{{ __('Pack') }}</a>@endcan
     <a href="{{ route('stock') }}" @if ($at === 'stock') aria-current="page" @endif><x-ico n="stok" s="22" />{{ __('Stock') }}</a>
     <button type="button" data-menu aria-controls="menu"><x-ico n="menu" s="22" />{{ __('Menu') }}</button>
 </nav>

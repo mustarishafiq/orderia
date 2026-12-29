@@ -17,6 +17,7 @@ use App\Support\CodDesk;
 use App\Support\MarketDesk;
 use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
+use App\Support\PickDesk;
 use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
@@ -55,7 +56,8 @@ class DatabaseSeeder extends Seeder
         foreach ([['Sambal Garing Bilis', '240 g', 'SG-240', 1890, 950, 'sambal', 1500, 60], ['Serunding Daging', '200 g', 'SD-200', 2450, 1400, 'serunding', 1100, 50], ['Kerepek Pisang', '300 g', 'KP-300', 1200, 520, 'kerepek', 1500, 60],
             ['Biskut Bangkit Kelapa', 'Balang', 'BB-500', 2200, 1100, 'bangkit', 900, 40], ['Tart Nanas', '40 biji', 'TN-040', 3200, 1650, 'tart', 900, 40], ['Rendang Pes', '180 g', 'RP-180', 1500, 640, 'rendang', 1000, 50],
             ['Set Hadiah Kampung', '5 item', 'SH-005', 8900, 5200, 'kotak', 85, 20]] as [$n, $v, $sku, $rm, $kos, $f, $ada, $min]) {
-            $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'grams' => (int) $v >= 100 ? (int) $v + 60 : 700, 'photo' => $img($f)]);
+            $p[] = $x = Product::create(['name' => $n, 'variant' => $v, 'sku' => $sku, 'price' => $rm, 'cost' => $kos, 'low_at' => $min, 'grams' => (int) $v >= 100 ? (int) $v + 60 : 700, 'photo' => $img($f),
+                'barcode' => ['9550000010109', '9550000010208', '9550000010307', '9550000010406', '9550000010505', '9550000010604', '9550000010703'][count($p)], 'shelf' => ['A-01', 'A-02', 'A-10', 'B-01', 'B-02', 'C-04', null][count($p)]]);
             OrderDesk::adjust($x, $ada, false, $u['hakim'], 'Stok awal');
         }
         $names = ['Siti Hajar', 'Amir Hamzah', 'Tan Mei Yee', 'Kavitha Raman', 'Nurul Izzah', 'Farid Zainal', 'Lim Wei Jie', 'Zulaikha Omar', 'Harith Danial', 'Chong Kah Mun', 'Suresh Kumar', 'Puteri Balqis', 'Azman Idris', 'Rohana Salleh', 'Ng Siew Ling', 'Irfan Hakimi', 'Marlia Yusuf', 'Daniel Raj', 'Salmah Bakar', 'Yap Chee Keong', 'Hidayah Latif', 'Iskandar Musa', 'Anita Devi', 'Rashid Noor', 'Wong Pui San', 'Khairul Anuar', 'Fatin Najwa', 'Joseph Anak Ujang', 'Maisarah Halim', 'Teoh Boon Hock'];
@@ -211,6 +213,13 @@ class DatabaseSeeder extends Seeder
         $beli(0, 7, [0 => 60, 5 => 200], 3500);
         $beli(2, 0, [6 => 60], 0, false);
         Carbon::setTestNow($end);
+
+        // Dua senarai ambil: satu separuh jalan, satu baru dibuat.
+        $l = PickDesk::make(PickDesk::waiting()->orderBy('id')->limit(6)->pluck('id'), $u['hakim']);
+        foreach (PickDesk::lines($l)->take(3) as $i => $x) {
+            PickDesk::tick($l, $x->product->id, $i === 2 ? max(1, $x->need - 1) : $x->need, $u['hakim']);
+        }
+        PickDesk::make(PickDesk::waiting()->orderBy('id')->limit(4)->pluck('id'), $u['rosli']);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

@@ -11,6 +11,8 @@
 - **Order list** with search, filters, tabs for every status, and bulk actions on ticked orders or on every order that matches (2,000 at a time).
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
+- **Pick lists** gather the goods for up to 500 orders, grouped by product and sorted by shelf. Tick them on a phone or print the sheet, and note what is short. Cancelled orders drop off by themselves.
+- **Scan to pack** with a USB or Bluetooth scanner or the phone's camera. Scan the label, then each product: a wrong or extra item is stopped with a sound, and the order is marked as packed once everything is in. Each order records who packed it and how many units were counted by hand.
 - **Courier booking** through EasyParcel. Each order shows its courier and price, with the cheaper one a tap away. Set up to 100 orders to the cheapest courier or to one courier at once, book the pickup, and print the couriers' own labels in one PDF. Tracking numbers fill in by themselves, and orders move to shipped and delivered as the courier reports them.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
@@ -29,6 +31,12 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
+
+![Scanning products into a parcel](docs/pack.png)
+
+| Phone: pick list | Phone: scan to pack | Phone: pack |
+| --- | --- | --- |
+| ![Pick list on a phone](docs/phone-pick.png) | ![Starting to pack on a phone](docs/phone-pack.png) | ![Counting products on a phone](docs/phone-scan.png) |
 
 ![What to buy from each supplier](docs/purchases.png)
 
@@ -72,6 +80,12 @@ php artisan serve
 Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales) or `hakim@example.test` (store) with the password `password`. All demo names, phone numbers and orders are made up. Do not seed a real server.
 
 Run the tests with `php artisan test`.
+
+## Scan while packing
+
+Give each product a barcode in Products. The SKU works as a code too, so goods without a factory barcode can carry a printed SKU label. Goods with neither are counted with the plus button.
+
+Browsers open the camera only on `https` addresses and on `localhost`. A USB or Bluetooth scanner that ends each code with Enter works anywhere.
 
 ## Book couriers with EasyParcel
 
@@ -166,4 +180,4 @@ The WhatsApp part has been tested against simulated answers, not yet with a live
 
 ## Built with
 
-Laravel 13, Blade, one CSS file and one JavaScript file with no build step. The typeface is [Figtree](https://github.com/erikdkennedy/figtree) under the SIL Open Font License.
+Laravel 13, Blade, one CSS file and one JavaScript file with no build step. The typeface is [Figtree](https://github.com/erikdkennedy/figtree) under the SIL Open Font License. Phones without a barcode reader in the browser, such as iPhones, use [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0). It is loaded only when the camera is opened.

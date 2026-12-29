@@ -22,7 +22,20 @@ class MessageController extends Controller
         $show = $r->input('show') === 'failed' ? 'failed' : 'all';
 
         return view('messages.index', ['show' => $show, 'list' => Message::with('order')->when($show === 'failed', fn ($q) => $q->where('status', 'failed'))->latest('id')->simplePaginate(40)->withQueryString(),
-            'failed' => Message::where('status', 'failed')->count()]);
+            'failed' => Message::where('status', 'failed')->count(), 'fresh' => BuyerDesk::fresh()->count()]);
+    }
+
+    /** Hantar semula semua yang gagal sejak dua hari lepas. Yang lebih lama dah tak berguna untuk pembeli. */
+    public function againAll()
+    {
+        $all = BuyerDesk::fresh()->with('order')->orderBy('id')->limit(500)->get();
+        $n = $all->filter(fn ($m) => BuyerDesk::again($m))->count();
+        if (! $n) {
+            return back()->withErrors(['message' => __('None of these messages can be sent. Check the phone numbers and emails in the orders first.')]);
+        }
+        $say = trans_choice(':n message is on its way again.|:n messages are on their way again.', $n, ['n' => number_format($n)]);
+
+        return back()->with('ok', $n < $all->count() ? $say.' '.__(':n could not be sent. Check their phone number or email.', ['n' => number_format($all->count() - $n)]) : $say);
     }
 
     public function again(Message $message)

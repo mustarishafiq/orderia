@@ -9,6 +9,8 @@ use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PackController;
+use App\Http\Controllers\PickController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
@@ -52,6 +54,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
         Route::get('messages', [MessageController::class, 'index'])->name('messages');
+        Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');
         Route::post('messages/{message}/again', [MessageController::class, 'again'])->middleware('throttle:60,1')->name('messages.again');
 
         Route::get('customers', [CustomerController::class, 'index'])->name('customers');
@@ -68,6 +71,19 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('returns/{ret}/receive', [ReturnController::class, 'receive'])->middleware('can:stock')->name('returns.receive');
     Route::post('returns/{ret}/refund', [ReturnController::class, 'refund'])->middleware('can:sales')->name('returns.refund');
     Route::post('returns/{ret}/cancel', [ReturnController::class, 'cancel'])->name('returns.cancel');
+
+    Route::middleware('can:stock')->group(function () {
+        Route::get('pack', [PackController::class, 'index'])->name('pack');
+        Route::get('pack/find', [PackController::class, 'find'])->name('pack.find');
+        Route::get('pack/{order}', [PackController::class, 'show'])->whereNumber('order')->name('pack.show');
+        Route::post('pack/{order}', [PackController::class, 'store'])->whereNumber('order')->name('pack.store');
+        Route::post('picks', [PickController::class, 'store'])->name('picks.store');
+        Route::get('picks/{pick}', [PickController::class, 'show'])->whereNumber('pick')->name('picks.show');
+        Route::get('picks/{pick}/print', [PickController::class, 'sheet'])->whereNumber('pick')->name('picks.print');
+        Route::post('picks/{pick}/tick', [PickController::class, 'tick'])->whereNumber('pick')->name('picks.tick');
+        Route::post('picks/{pick}/finish', [PickController::class, 'finish'])->whereNumber('pick')->name('picks.finish');
+        Route::delete('picks/{pick}', [PickController::class, 'destroy'])->whereNumber('pick')->name('picks.destroy');
+    });
 
     Route::match(['get', 'post'], 'shipments/labels', [ShipmentController::class, 'labels'])->middleware('throttle:30,1')->name('shipments.labels');
     Route::middleware('can:stock')->group(function () {

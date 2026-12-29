@@ -28,6 +28,7 @@ class OrderEvent extends Model
             'shipped' => __('Handed to the courier'), 'done' => __('Delivered'), 'cancelled' => __('Order cancelled'),
             'paid' => __('Payment confirmed'), 'edited' => __('Details changed'), 'stocked' => __('Stock is enough now'),
             'returning' => __('Return started'), 'received' => __('Returned parcel checked in'), 'refunded' => __('Money refunded'), 'norefund' => __('Closed without a refund'), 'unreturned' => __('Return cancelled'),
+            'listed' => __('Added to a pick list'), 'unlisted' => __('Taken off the pick list'),
             'booked' => __('Courier booked'), 'unbooked' => __('Courier booking cancelled'),
             'arranged' => __('Shipment arranged'), 'linked' => __('Product matched'), 'resized' => __('Marketplace changed the quantity'), 'refused' => __('Cancellation request refused'), 'asked' => __('Buyer asked to cancel'), 'askback' => __('Buyer asked for a return'),
             'codpaid' => __('COD money received'), 'codundone' => __('COD payment undone'),

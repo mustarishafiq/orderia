@@ -5,6 +5,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const ms = document.documentElement.lang === 'ms', MS = {
   'Copied': 'Dah disalin', 'Copy this link:': 'Salin pautan ni:', 'This photo cannot be read. Choose another one.': 'Gambar ni tak boleh dibaca. Pilih yang lain.',
   ':n orders ticked': ':n order ditanda', '1 order ticked': '1 order ditanda', 'All :n orders chosen': 'Semua :n order dipilih', 'Choose products first.': 'Pilih produk dulu.',
+  'Point the camera at the code': 'Halakan kamera pada kod', 'The camera is not allowed. Allow it in the browser settings.': 'Kamera tak dibenarkan. Benarkan dalam tetapan browser.', 'No camera was found.': 'Kamera tak dijumpai.', 'The camera only works on a secure (https) address.': 'Kamera hanya boleh guna di alamat selamat (https).',
+  ':c is not in this order. Take it out.': ':c tiada dalam order ni. Keluarkan.', 'Too many. :p only needs :n.': 'Terlebih. :p perlu :n sahaja.', ':p, :a of :b': ':p, :a / :b', 'Everything is in. Press Packed.': 'Semua dah masuk. Tekan Siap pack.', 'Saving': 'Sedang simpan',
+  'Not saved. Check the internet connection and try again.': 'Belum disimpan. Semak sambungan internet dan cuba lagi.', 'units': 'unit', ':n short': 'kurang :n', 'put back :n': 'pulangkan :n',
 };
 const T = (s, v = {}) => (ms && MS[s] || s).replace(/:(\w+)/g, (m, k) => v[k] ?? m);
 const rm = sen => (sen < 0 ? '-RM' : 'RM') + (Math.abs(sen) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -265,5 +268,109 @@ if (beli) {
   const when = () => { const d = sup.selectedOptions[0]?.dataset.hari; if (own || d == null) return; const t = new Date(); t.setDate(t.getDate() + +d); beli.elements.expect_on.value = new Date(t - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
   sup.addEventListener('change', when); when();
   beli.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
+}
+
+/* ---------- imbas: pengimbas USB, kamera, bunyi ---------- */
+document.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('[data-tahan-enter]') && e.preventDefault());
+// Barcode EAN kadang dibaca tanpa sifar di depan, jadi sifar dibuang pada kedua-dua belah.
+const kod = v => { const t = String(v).trim().toUpperCase(); return /^\d{8,14}$/.test(t) ? t.replace(/^0+/, '') : t; };
+let bunyi;
+const bip = ok => {
+  try {
+    bunyi ??= new AudioContext(); bunyi.resume();
+    (ok ? [[880, 0, .09]] : [[220, 0, .16], [180, .2, .24]]).forEach(([f, at, len]) => { const o = bunyi.createOscillator(), g = bunyi.createGain(), t = bunyi.currentTime + at; o.type = ok ? 'sine' : 'square'; o.frequency.value = f; g.gain.setValueAtTime(ok ? .25 : .14, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(bunyi.destination); o.start(t); o.stop(t + len); });
+  } catch {}
+  navigator.vibrate?.(ok ? 40 : [120, 60, 120]);
+};
+const imb = $('[data-imbas]');
+if (imb) {
+  const inp = $('[data-kod]', imb), form = imb.closest('form'), kam = $('[data-kamera]', imb), vid = $('video', kam), say = $('[data-kam-teks]', kam), sw = $('[data-kam-suis]', imb), packing = form.matches('[data-pack]');
+  const usb = matchMedia('(pointer: fine)').matches;
+  // Kod terakhir dibawa ke halaman seterusnya, sebab kamera masih menghala ke label yang sama.
+  let hidup = false, giliran = 0, akhir = [sessionStorage.getItem('kod-akhir') || '', 0], terima = c => { inp.value = c; form.requestSubmit(); };
+  if (usb) inp.focus({ preventScroll: true });
+  // Pengimbas USB menaip ke mana-mana, jadi huruf pertama terus dibawa ke kotak imbas.
+  document.addEventListener('keydown', e => { if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !$('dialog[open]') && !e.target.closest('input, select, textarea') && e.key !== ' ') inp.focus({ preventScroll: true }); });
+  if ($('[data-bunyi=ok]')) bip(true); else if ($('.mesej.salah')) bip(false);
+
+  const baca = async () => {
+    const F = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e'];
+    try { const ada = await BarcodeDetector.getSupportedFormats(); if (['qr_code', 'code_128', 'ean_13'].every(f => ada.includes(f))) { const d = new BarcodeDetector({ formats: F.filter(f => ada.includes(f)) }); return async () => (await d.detect(vid))[0]?.rawValue; } } catch {}
+    // iPhone dan sesetengah browser tiada pembaca sendiri. Pembaca kita hanya dimuat turun bila perlu.
+    if (!window.ZXingWASM) await new Promise((ok, no) => { const s = el('script'); s.src = imb.dataset.lib; s.onload = ok; s.onerror = no; document.head.append(s); });
+    ZXingWASM.prepareZXingModule({ overrides: { locateFile: () => imb.dataset.wasm } });
+    const c = el('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    return async () => { const r = Math.min(1, 1280 / vid.videoWidth); c.width = vid.videoWidth * r; c.height = vid.videoHeight * r; x.drawImage(vid, 0, 0, c.width, c.height); return (await ZXingWASM.readBarcodes(x.getImageData(0, 0, c.width, c.height), { formats: ['QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'UPCE'], maxNumberOfSymbols: 1 }))[0]?.text; };
+  };
+  const tutup = () => { hidup = false; giliran++; vid.srcObject?.getTracks().forEach(t => t.stop()); vid.srcObject = null; };
+  const buka = async () => {
+    const g = ++giliran; hidup = true; kam.hidden = false; kam.classList.remove('gagal'); sw.setAttribute('aria-pressed', 'true'); sessionStorage.setItem('kamera', '1');
+    try {
+      if (!navigator.mediaDevices) throw Object.assign(new Error(), { name: 'Selamat' });
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      if (g !== giliran) return s.getTracks().forEach(t => t.stop());
+      vid.srcObject = s; await vid.play(); const lihat = await baca(); say.textContent = T('Point the camera at the code'); akhir[1] = Date.now() + 600;
+      while (g === giliran) {
+        const c = vid.videoWidth ? await lihat().catch(() => null) : null, now = Date.now();
+        // Kod yang sama hanya diterima lagi selepas ia hilang dari kamera, supaya satu barang tak dikira dua kali.
+        if (c && g === giliran) { const baru = c !== akhir[0] || now - akhir[1] > 900; akhir = [c, now]; sessionStorage.setItem('kod-akhir', c); if (baru) terima(c); }
+        await new Promise(ok => setTimeout(ok, 120));
+      }
+    } catch (e) {
+      if (g !== giliran) return;
+      tutup(); kam.classList.add('gagal'); sessionStorage.removeItem('kamera'); sw.setAttribute('aria-pressed', 'false');
+      say.textContent = T(e.name === 'Selamat' ? 'The camera only works on a secure (https) address.' : e.name === 'NotAllowedError' ? 'The camera is not allowed. Allow it in the browser settings.' : 'No camera was found.');
+    }
+  };
+  sw.addEventListener('click', () => { if (hidup) { tutup(); kam.hidden = true; sw.setAttribute('aria-pressed', 'false'); sessionStorage.removeItem('kamera'); } else buka(); });
+  addEventListener('pagehide', tutup);
+  if (sessionStorage.getItem('kamera')) buka();
+
+  /* Pack: kira setiap barang yang masuk ke dalam parcel. */
+  if (packing) {
+    const rows = $$('[data-item]', form).map(r => ({ r, codes: JSON.parse(r.dataset.kod2).map(kod), need: +r.dataset.perluN, n: 0, name: r.dataset.nama, i: $('input', r) })), all = rows.reduce((t, x) => t + x.need, 0), kata = $('[data-kata]', form), siap = $('[data-siap]', form), label = JSON.parse(form.dataset.label).map(kod);
+    const cakap = (t, ok) => { kata.textContent = t; kata.className = 'imb-t ' + (ok ? 'ya' : 'tak'); say.textContent = t; kam.classList.toggle('silap', !ok); };
+    const kira = () => { let t = 0; rows.forEach(x => { t += x.n; x.i.value = x.n; $('[data-kira]', x.r).textContent = x.n; x.r.classList.toggle('penuh', x.n === x.need); $('[data-pk="-1"]', x.r).disabled = !x.n; $$('[data-pk]:not([data-pk="-1"])', x.r).forEach(b => b.disabled = x.n === x.need); }); $('[data-jum-k]', form).textContent = t; $('[data-bar]', form).style.width = t / all * 100 + '%'; siap.disabled = t < all; return t === all; };
+    terima = v => {
+      const c = kod(v); inp.value = ''; if (!c || form.dataset.sent) return;
+      if (label.includes(c)) return;
+      const hit = rows.filter(x => x.codes.includes(c)), x = hit.find(x => x.n < x.need);
+      rows.forEach(y => y.r.classList.remove('baru'));
+      if (!hit.length) return bip(false), cakap(T(':c is not in this order. Take it out.', { c: v.trim() }), false);
+      if (!x) return bip(false), cakap(T('Too many. :p only needs :n.', { p: hit[0].name, n: hit.reduce((t, y) => t + y.need, 0) }), false);
+      x.n++; bip(true); x.r.classList.add('baru'); x.r.scrollIntoView({ block: 'nearest' }); cakap(T(':p, :a of :b', { p: x.name, a: x.n, b: x.need }), true);
+      if (kira()) { cakap(T('Saving'), true); form.requestSubmit(siap); }
+    };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); terima(inp.value); } });
+    form.addEventListener('click', e => { const b = e.target.closest('[data-pk]'); if (!b) return; const x = rows.find(x => x.r.contains(b)), was = x.n; x.n = Math.max(0, Math.min(x.need, x.n + +b.dataset.pk)); form.hand.value = Math.max(0, +form.hand.value + x.n - was); if (kira()) cakap(T('Everything is in. Press Packed.'), true); });
+    addEventListener('pageshow', kira); kira();
+  }
+}
+
+/* ---------- senarai ambil ---------- */
+const pick = $('[data-ambil-k]');
+if (pick) {
+  const ralat = t => { $('.mesej')?.remove(); const m = el('div', 'mesej salah'); m.setAttribute('role', 'alert'); m.append(el('div', '', t)); $('#isi').prepend(m); m.scrollIntoView({ block: 'nearest' }); bip(false); };
+  const lukis = d => {
+    let need = 0, got = 0, dah = 0;
+    d.lines.forEach(([id, n, g]) => {
+      need += n; got += Math.min(n, g); n === g && dah++;
+      const f = $(`[data-am="${id}"]`); if (!f) return; const b = $('.am-t', f);
+      f.dataset.need = n; f.dataset.got = g; f.classList.toggle('dah', n === g); f.classList.toggle('kurang', g > 0 && g < n); f.classList.toggle('lebih', g > n);
+      $('.am-q b', f).textContent = n.toLocaleString('en'); $('[data-am-teks]', f).textContent = g > n ? T('put back :n', { n: g - n }) : g && g < n ? T(':n short', { n: n - g }) : T('units');
+      b.value = n === g && n ? 0 : n; b.setAttribute('aria-pressed', n === g);
+    });
+    $('[data-dah]', pick).textContent = dah; $('[data-semua-n]', pick).textContent = d.lines.length; $('[data-got]', pick).textContent = got.toLocaleString('en'); $('[data-need]', pick).textContent = need.toLocaleString('en'); $('[data-bar]', pick).style.width = (need ? got / need * 100 : 0) + '%';
+  };
+  const simpan = async (f, qty) => {
+    if (f.dataset.jalan) return; f.dataset.jalan = 1; const d = new FormData(f); d.set('qty', qty);
+    try { const r = await fetch(pick.dataset.url, { method: 'POST', body: d, headers: { Accept: 'application/json' } }), j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.message), { kita: r.status === 422 }); $('.mesej.salah')?.remove(); lukis(j); bip(true); return true; }
+    catch (e) { ralat(e.kita ? e.message : T('Not saved. Check the internet connection and try again.')); } finally { delete f.dataset.jalan; }
+  };
+  document.addEventListener('submit', async e => {
+    const f = e.target; if (!f.matches('[data-am], [data-ada-f]')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); f.closest('dialog')?.close(); simpan(f, f.matches('[data-am]') ? e.submitter?.value ?? f.dataset.need : f.qty.value);
+  }, true);
+  document.addEventListener('click', e => { const b = e.target.closest('[data-ada-ini]'); if (!b) return; const f = b.closest('[data-am]'), p = $('[data-ada-f]'); p.product.value = f.dataset.am; $('[data-ada-nama]', p).textContent = $('.am-n strong', f).textContent; $('[data-ada-need]', p).textContent = f.dataset.need; p.qty.max = f.dataset.need; p.qty.value = f.dataset.got > 0 ? f.dataset.got : ''; p.qty.focus(); });
 }
 })();

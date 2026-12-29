@@ -100,6 +100,12 @@ class BuyerDesk
         self::soon();
     }
 
+    /** Mesej order yang gagal dan masih baru, jadi masih berguna kalau dihantar semula. */
+    public static function fresh()
+    {
+        return Message::where('status', 'failed')->whereNotNull('order_id')->where('created_at', '>=', now()->subDays(2));
+    }
+
     /** Hantar semula yang gagal, dengan nombor, email dan maklumat order yang terkini. */
     public static function again(Message $m): bool
     {
