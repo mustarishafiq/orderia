@@ -71,6 +71,15 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(8)->by('cari|'.$r->ip()),
             Limit::perHour(40)->by('cari|'.$r->route('code').'|'.preg_replace('/\D/', '', is_string($r->input('number')) ? substr($r->input('number'), 0, 20) : '')),
         ]);
+        // Kedai online. Ramai pembeli boleh berkongsi satu alamat IP telefon, jadi hadnya lebih longgar untuk melihat.
+        RateLimiter::for('kedai', fn (Request $r) => Limit::perMinute(300)->by('kedai|'.$r->ip()));
+        RateLimiter::for('kedai-gambar', fn (Request $r) => Limit::perMinute(1500)->by('gambar|'.$r->ip()));
+        RateLimiter::for('kedai-kod', fn (Request $r) => Limit::perMinute(20)->by('kod|'.$r->ip()));
+        // Setiap order menempah stok dan mungkin menghantar mesej, jadi satu nombor telefon tak boleh dibanjiri.
+        RateLimiter::for('kedai-beli', fn (Request $r) => [
+            Limit::perMinute(10)->by('beli|'.$r->ip()), Limit::perHour(60)->by('beli|'.$r->ip()),
+            Limit::perHour(10)->by('beli|'.$r->route('slug').'|'.telefon(is_string($r->input('phone')) ? substr($r->input('phone'), 0, 25) : '')),
+        ]);
         RateLimiter::for('daftar', fn (Request $r) => Limit::perHour(10)->by($r->ip()));
     }
 }

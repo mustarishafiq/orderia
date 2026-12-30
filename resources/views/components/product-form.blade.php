@@ -12,5 +12,8 @@
     @unless ($p || $bundle)<x-gudang :all="$gudang" :label="__('Warehouse')" />@endunless
     <label class="md">{{ __('Warn me when stock reaches') }}<input name="low_at" type="number" min="0" inputmode="numeric" value="{{ old('low_at', $p?->low_at) }}"></label>
     <label class="md">{{ __('Weight (g)') }}<input name="grams" type="number" min="0" max="30000" inputmode="numeric" @if ($bundle) placeholder="{{ __('Added up from the contents') }}" @endif value="{{ old('grams', $p?->grams ?: '') }}"></label>
+    <label class="md"><span>{{ __('Category') }} <small>{{ __('(optional)') }}</small></span><input name="category" maxlength="40" autocomplete="off" placeholder="{{ __('Example: Sambal') }}" value="{{ old('category', $p?->category) }}"></label>
+    <label class="md pj"><span>{{ __('Description for the online shop') }} <small>{{ __('(optional)') }}</small></span><textarea name="about" rows="3" maxlength="1000" placeholder="{{ __('Ingredients, how long it keeps, size and so on.') }}">{{ old('about', $p?->about) }}</textarea></label>
+    <input type="hidden" name="shop" value="0"><label class="tik pj"><input type="checkbox" name="shop" value="1" @checked(old('shop', $p?->shop ?? true))><span>{{ __('Show in the online shop') }}</span></label>
     @if ($p)<label class="tik pj"><input type="checkbox" name="active" value="1" @checked($p->active)><span>{{ __('Still sold') }}<small>{{ __('Untick to hide it from new orders. Old orders keep it.') }}</small></span></label>@endif
 </div>

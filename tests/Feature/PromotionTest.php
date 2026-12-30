@@ -110,7 +110,7 @@ class PromotionTest extends TestCase
         $c = $this->code(['min_spend' => 3000, 'max_off' => 200, 'per_buyer' => 1]);
         $this->assertStringContainsString('RM30.00', $guna());
         $this->assertSame(200, $this->order($s, 2, ['coupon' => 'RAYA10'])->coupon_off);
-        $this->assertStringContainsString('dah guna', $guna([], 2));
+        $this->assertStringContainsString('dah pernah guna', $guna([], 2));
         $this->assertSame(200, $this->order($s, 2, ['coupon' => 'RAYA10', 'phone' => '60199999999'])->coupon_off);
         foreach ([[['active' => false], 'ditutup'], [['active' => true, 'starts_on' => today()->addDay()->toDateString()], 'bermula'], [['starts_on' => today()->subDays(3)->toDateString(), 'ends_on' => today()->subDay()->toDateString()], 'tamat']] as [$x, $kata]) {
             $c->update($x);
@@ -140,7 +140,7 @@ class PromotionTest extends TestCase
         $o = Order::sole();
         $this->assertSame([1512, 151, 2161], [$o->subtotal, $o->coupon_off, $o->total]);
         $this->get(route('orders.show', $o))->assertOk()->assertSee('Kod RAYA10')->assertSee('RM18.90')->assertSee('-RM1.51');
-        $this->postJson(route('orders.code'), ['code' => 'raya10', 'phone' => '012-345 6789'])->assertStatus(422)->assertSee('dah guna');
+        $this->postJson(route('orders.code'), ['code' => 'raya10', 'phone' => '012-345 6789'])->assertStatus(422)->assertSee('dah pernah guna');
         $this->assertStringContainsString('RAYA10', $this->get(route('orders.csv', ['tab' => 'all']))->streamedContent());
         $this->get(route('promotions'))->assertOk()->assertSee('RAYA10')->assertSee('Digunakan sekali');
         $this->get(route('promotions', ['tab' => 'sales']))->assertOk()->assertSee('Jualan gaji')->assertSee('1 unit terjual');

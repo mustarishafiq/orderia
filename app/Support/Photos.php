@@ -54,13 +54,14 @@ class Photos
         }
     }
 
-    public static function respond(string $path)
+    /** $public untuk gambar kedai online, yang boleh disimpan oleh sesiapa. */
+    public static function respond(string $path, bool $public = false)
     {
         abort_unless(preg_match('#^(\d+)/[A-Za-z0-9]+\.webp$#', $path, $m) && (int) $m[1] === app(Tenant::class)->id, 404);
         abort_unless(Storage::disk('local')->exists('photos/'.$path), 404);
 
         return Storage::disk('local')->response('photos/'.$path, null, [
-            'Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=604800', 'X-Content-Type-Options' => 'nosniff',
+            'Content-Type' => 'image/webp', 'Cache-Control' => ($public ? 'public' : 'private').', max-age=604800', 'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 }

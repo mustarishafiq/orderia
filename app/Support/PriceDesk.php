@@ -94,7 +94,7 @@ class PriceDesk
         $c->max_uses && $c->used() >= $c->max_uses && self::no(__('Code :c is used up.', ['c' => $code]));
         if ($c->per_buyer) {
             $strict && ! $phone && self::no(__('Code :c needs the buyer\'s phone number.', ['c' => $code]));
-            $phone && $c->used($phone) >= $c->per_buyer && self::no(__('This buyer has already used code :c.', ['c' => $code]));
+            $phone && $c->used($phone) >= $c->per_buyer && self::no(__('This phone number has already used code :c.', ['c' => $code]));
         }
         $sub !== null && $sub < $c->min_spend && self::no(__('Code :c needs at least :rm of products.', ['c' => $code, 'rm' => rm($c->min_spend)]));
 

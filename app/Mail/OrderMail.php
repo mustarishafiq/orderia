@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\Message;
 use App\Models\Team;
 use App\Support\Message\BuyerText;
+use App\Support\ShopDesk;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
@@ -29,6 +30,10 @@ class OrderMail extends Mailable
         $link = in_array($m->kind, BuyerText::TAX, true) ? (string) ($m->data['v']['link'] ?? '') : '';
         if (preg_match('~^https?://~', $link)) {
             $this->go = [$m->kind === 'taxready' ? __('See the e-Invoice', [], $this->lang) : __('Correct the details', [], $this->lang), $link];
+        }
+        // Order dari kedai online ada halaman sendiri untuk disemak semula.
+        if (! $this->go && $m->order?->from_shop && ($u = ShopDesk::link($m->order))) {
+            $this->go = [__('See your order', [], $this->lang), $u];
         }
         $this->locale($this->lang);
     }

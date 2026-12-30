@@ -10,6 +10,7 @@
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
+- **Online shop.** One link where buyers pick products, use a code and place the order themselves. Stock, prices and shipping come from Orderia, bank transfer buyers send their receipt on the same page, and the order lands in the list ready to work on.
 - **Order list** with search, filters, tabs for every status, and bulk actions on ticked orders or on every order that matches (2,000 at a time).
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
@@ -148,6 +149,33 @@ How they work together:
 | Phone: codes | Phone: wholesale prices | Phone: code at the counter |
 | --- | --- | --- |
 | ![Codes on a phone](docs/phone-promotions.png) | ![Wholesale prices on a phone](docs/phone-wholesale.png) | ![A code in the cart on a phone](docs/phone-counter-code.png) |
+
+## Your own online shop
+
+Open Online shop in the menu. Only an admin can change it.
+
+1. Choose the shop address, for example `/s/rasa-kampung`, and add a short introduction and a cover photo.
+2. Choose how buyers get their items (courier, self pickup) and how they pay (cash on delivery, bank transfer). At least one of each is needed.
+3. Under Choose products, hide what you do not want to show, and add a category and a description to the rest.
+4. Press Preview to see it first, then Open the shop. Share the link, or print the QR poster.
+
+What happens to an order:
+
+- The buyer needs no account. The price, stock, shipping charge and code are worked out by Orderia when the order is sent, not taken from the buyer's browser. If the total went up in the meantime, the buyer is shown the new total before anything is ordered.
+- Shipping follows your courier rules and the charges in Settings, as it does for manual orders.
+- A cash on delivery order is ready to process. A bank transfer order waits under Needs attention until you confirm it. The buyer sends a picture of the receipt from the order page, and an order with a receipt is never cancelled by itself.
+- Each order has its own private page with the status and tracking number. It shows the name and city only, not the phone number or full address.
+- Closing the shop stops new orders. Buyers can still open the orders they have already made.
+
+There is no online payment gateway yet, so money goes to your own bank account.
+
+![Online shop](docs/shop.png)
+
+![Shop settings](docs/shop-settings.png)
+
+| Phone: shop | Phone: checkout | Phone: paying by bank transfer |
+| --- | --- | --- |
+| ![Online shop on a phone](docs/phone-shop.png) | ![Checkout on a phone](docs/phone-shop-checkout.png) | ![Bank details on a phone](docs/phone-shop-order.png) |
 
 ## Commission
 

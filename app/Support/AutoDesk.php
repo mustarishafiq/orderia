@@ -49,14 +49,18 @@ class AutoDesk
     }
 
     /**
-     * @param  array{state:?string,pay:string,channel:string,grams:int,total:int}  $x
+     * 'send' bermaksud parcel mesti dihantar, jadi ambil sendiri tak dikira.
+     *
+     * @param  array{state:?string,pay:string,channel:string,grams:int,total:int,send?:bool}  $x
      * @param  Collection<int,CourierRule>|null  $rules  dibaca sekali sahaja bila banyak order disemak
      * @return array{courier:string,fee:int,why:string}
      */
     public static function courier(Team $t, array $x, ?Collection $rules = null): array
     {
-        $r = ($rules ?? self::rules($t))->first(fn ($r) => $r->fits($x));
+        $no = empty($x['send']) ? null : 'self';
+        $r = ($rules ?? self::rules($t))->first(fn ($r) => $r->courier !== $no && $r->fits($x));
         $k = $r?->courier ?? self::usual($t);
+        $k = $k === $no ? array_key_first(array_diff_key($t->couriers(), [$no => 1])) ?? $k : $k;
 
         return ['courier' => $k, 'fee' => $t->couriers()[$k]['fee'], 'why' => $r ? $r->text() : __('No rule matched')];
     }
@@ -103,10 +107,10 @@ class AutoDesk
 
     // ---------- batal ----------
 
-    /** Order pindahan bank yang duitnya tak disahkan sampai tempohnya. */
+    /** Order pindahan bank yang duitnya tak disahkan sampai tempohnya. Yang dah ada resit menunggu kedai, bukan pembeli. */
     public static function unpaid(int $days)
     {
-        return Order::where('status', 'new')->whereNull('ext')->where('pay', 'bank')->whereNull('paid_at')->where('created_at', '<', now()->subDays($days));
+        return Order::where('status', 'new')->whereNull('ext')->where('pay', 'bank')->whereNull('paid_at')->whereNull('proof')->where('created_at', '<', now()->subDays($days));
     }
 
     public static function expire(Team $t): int

@@ -30,7 +30,7 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['stock_held' => 'boolean', 'notify' => 'boolean', 'courier_auto' => 'boolean'] + array_fill_keys(['paid_at', 'printed_at', 'returned_at', 'ship_by', 'arranged_at', ...array_values(self::STAMP)], 'datetime');
+        return ['stock_held' => 'boolean', 'notify' => 'boolean', 'courier_auto' => 'boolean', 'from_shop' => 'boolean'] + array_fill_keys(['paid_at', 'proof_at', 'printed_at', 'returned_at', 'ship_by', 'arranged_at', ...array_values(self::STAMP)], 'datetime');
     }
 
     public function items(): HasMany
@@ -137,6 +137,12 @@ class Order extends Model
     public function slip(): string
     {
         return substr(hash_hmac('sha256', "resit|$this->id|$this->number", config('app.key')), 0, 12);
+    }
+
+    /** Pembeli masih perlu tunjuk resit pindahan bank. */
+    public function wantsProof(): bool
+    {
+        return $this->pay === 'bank' && ! $this->paid_at && $this->status === 'new' && ! $this->fromMarket();
     }
 
     /** Marketplace sembunyikan sebahagian nombor pembeli. */

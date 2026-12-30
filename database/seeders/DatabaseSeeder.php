@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\Promo;
 use App\Models\Purchase;
 use App\Models\Seller;
+use App\Models\Shopfront;
 use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\TillShift;
@@ -34,6 +35,7 @@ use App\Support\PickDesk;
 use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
+use App\Support\ShopDesk;
 use App\Support\StockDesk;
 use App\Support\Tenant;
 use App\Support\TillDesk;
@@ -366,9 +368,44 @@ class DatabaseSeeder extends Seeder
                 'courier' => 'jt', 'shipping' => 800, 'discount' => 0, 'coupon' => $kod], collect($isi)->mapWithKeys(fn ($q, $k) => [$p[$k]->id => $q])->all(), $u['aisyah']);
         }
         Carbon::setTestNow($end);
+
+        // Kedai online yang dah dibuka, dengan pembeli yang order sendiri.
+        foreach ([['Sambal', "Sambal ikan bilis yang rangup, digoreng perlahan sampai garing.\n\nBahan: cili kering, ikan bilis, bawang, gula Melaka, asam jawa.\nTahan 3 bulan di tempat kering."], ['Lauk', "Serunding daging lembu, dimasak dengan santan dan rempah sampai kering.\n\nSedia dimakan dengan nasi, roti atau ketupat."], ['Snek', 'Kerepek pisang nipis dan rangup, digoreng kecil-kecilan setiap hari.'],
+            ['Kuih', 'Biskut kelapa yang cair di mulut.'], ['Kuih', 'Tart nanas dengan jem buatan sendiri. Satu balang ada 40 biji.'], ['Lauk', 'Pes rendang siap digoreng. Tambah daging dan santan sahaja.'], [null, null], ['Set hadiah', 'Set lengkap untuk dihadiahkan. Dibungkus dalam kotak besar.'], ['Sambal', 'Tiga balang Sambal Garing Bilis, lebih jimat daripada beli satu-satu.']] as $i => [$k, $cerita]) {
+            $p[$i]->refresh()->update(['category' => $k, 'about' => $cerita, 'shop' => $k !== null]);
+        }
+        $kedai = Shopfront::create(['slug' => 'rasa-kampung', 'open' => true, 'intro' => 'Sambal, serunding dan kuih buatan sendiri, dihantar setiap hari dari Kajang.', 'cod' => true, 'bank' => true, 'bank_name' => 'Bank Contoh', 'bank_account' => '514000001234', 'bank_holder' => 'Rasa Kampung Enterprise', 'pickup' => true]);
+        foreach ([[[0 => 2, 2 => 1], 'bank', 'auto', true], [[4 => 1], 'bank', 'auto', false], [[7 => 1], 'cod', 'auto', false], [[1 => 1, 5 => 2], 'bank', 'self', false], [[0 => 1, 3 => 1], 'cod', 'auto', false]] as $i => [$isi, $bayar, $cara, $resit]) {
+            Carbon::setTestNow($end->copy()->subMinutes(150 - $i * 28)->max($end->copy()->startOfDay()));
+            $o = ShopDesk::buy(['token' => Str::random(40), 'pay' => $bayar, 'courier' => $cara, 'name' => ['Hanis Contoh', 'Lee Contoh', 'Devi Contoh', 'Aiman Contoh', 'Rina Contoh'][$i], 'phone' => '6011000500'.$i, 'address' => (3 + $i).', Jalan Contoh 12', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor'],
+                collect($isi)->mapWithKeys(fn ($q, $k) => [$p[$k]->id => $q])->all());
+            if ($resit) {
+                $o->update(['proof' => $this->resit($team->id, $o->total, $kedai), 'proof_at' => now()]);
+                OrderDesk::log($o->id, null, 'proof');
+            }
+        }
+        Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
+    }
+
+    /** Resit pindahan contoh, dilukis terus supaya tiada gambar orang sebenar. */
+    private function resit(int $team, int $rm, Shopfront $f): string
+    {
+        $g = imagecreatetruecolor(480, 640);
+        $c = fn (int $r, int $h, int $b) => imagecolorallocate($g, $r, $h, $b);
+        imagefill($g, 0, 0, $c(255, 255, 255));
+        imagefilledrectangle($g, 0, 0, 480, 120, $c(74, 63, 145));
+        imagestring($g, 5, 30, 50, 'BANK CONTOH', $c(255, 255, 255));
+        foreach (['Transfer successful', 'Amount: '.rm($rm), "To: $f->bank_holder", "Account: $f->bank_account", 'Date: '.now()->format('d/m/Y H:i'), 'SAMPLE ONLY'] as $i => $t) {
+            imagestring($g, 5, 30, 170 + $i * 60, $t, $c(30, 40, 60));
+        }
+        ob_start();
+        imagewebp($g, null, 85);
+        Storage::disk('local')->put('photos/'.($p = "$team/demoresit.webp"), ob_get_clean());
+
+        return $p;
     }
 }

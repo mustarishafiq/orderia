@@ -26,10 +26,13 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\ShopfrontController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TillController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\WarehouseController;
+use App\Models\Shopfront;
 use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
 
@@ -53,6 +56,22 @@ Route::prefix('e/{code}')->where(['code' => '[a-z0-9]{8}', 'number' => '[0-9]{1,
     Route::post('/', [InvoiceAskController::class, 'find'])->middleware('throttle:cari-order');
     Route::get('{number}', [InvoiceAskController::class, 'show'])->name('ask.order');
     Route::post('{number}', [InvoiceAskController::class, 'store'])->middleware('throttle:10,1');
+});
+
+// Kedai online. Pembeli tak perlu akaun: troli dalam sesi, dan halaman order dibuka dengan tanda yang tak boleh diteka.
+Route::prefix('s/{slug}')->where(['slug' => Shopfront::SLUG, 'item' => '[0-9]{1,12}', 'number' => '[0-9]{1,9}', 'key' => '[a-f0-9]{12}'])->group(function () {
+    Route::get('photos/{file}', [ShopController::class, 'photo'])->where('file', '[A-Za-z0-9]+\.webp')->middleware('throttle:kedai-gambar')->name('shop.photo');
+    Route::middleware('throttle:kedai')->group(function () {
+        Route::get('/', [ShopController::class, 'index'])->name('shop');
+        Route::get('items/{item}', [ShopController::class, 'item'])->name('shop.item');
+        Route::post('cart', [ShopController::class, 'cart'])->name('shop.cart');
+        Route::get('checkout', [ShopController::class, 'checkout'])->name('shop.checkout');
+        Route::post('checkout', [ShopController::class, 'buy'])->middleware('throttle:kedai-beli');
+        Route::post('shipping', [ShopController::class, 'shipping'])->name('shop.shipping');
+        Route::post('code', [ShopController::class, 'code'])->middleware('throttle:kedai-kod')->name('shop.code');
+        Route::get('orders/{number}/{key}', [ShopController::class, 'order'])->name('shop.order');
+        Route::post('orders/{number}/{key}', [ShopController::class, 'proof'])->middleware('throttle:10,1');
+    });
 });
 
 Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
@@ -295,6 +314,13 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('bundles', [BundleController::class, 'store'])->name('bundles.store');
             Route::get('bundles/{product}/edit', [BundleController::class, 'edit'])->whereNumber('product')->name('bundles.edit');
             Route::put('bundles/{product}', [BundleController::class, 'update'])->whereNumber('product')->name('bundles.update');
+            Route::get('shopfront', [ShopfrontController::class, 'show'])->name('shopfront');
+            Route::put('shopfront', [ShopfrontController::class, 'save']);
+            Route::post('shopfront', [ShopfrontController::class, 'flip'])->name('shopfront.flip');
+            Route::get('shopfront/poster', [ShopfrontController::class, 'poster'])->name('shopfront.poster');
+            Route::get('shopfront/products', [ShopfrontController::class, 'products'])->name('shopfront.products');
+            Route::put('shopfront/products', [ShopfrontController::class, 'all'])->name('shopfront.all');
+            Route::put('shopfront/products/{product}', [ShopfrontController::class, 'one'])->whereNumber('product')->name('shopfront.one');
             Route::get('settings', [SettingController::class, 'index'])->name('settings');
             Route::put('settings', [SettingController::class, 'save']);
             Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');

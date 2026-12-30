@@ -16,11 +16,11 @@ class Product extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['active' => true, 'on_hand' => 0, 'reserved' => 0, 'low_at' => 0, 'grams' => 0, 'cost' => 0, 'bundle' => false];
+    protected $attributes = ['active' => true, 'on_hand' => 0, 'reserved' => 0, 'low_at' => 0, 'grams' => 0, 'cost' => 0, 'bundle' => false, 'shop' => true];
 
     protected function casts(): array
     {
-        return ['active' => 'boolean', 'bundle' => 'boolean'];
+        return ['active' => 'boolean', 'bundle' => 'boolean', 'shop' => 'boolean'];
     }
 
     /** Kod yang diterima masa pack, ikut bentuk yang sama dengan kod() dalam app.js. */
@@ -119,7 +119,7 @@ class Product extends Model
     /** Senarai produk dengan bilangan di satu gudang sahaja. Untuk dibaca, bukan untuk disimpan. */
     public static function at(int $warehouse): Builder
     {
-        $col = ['id', 'team_id', 'name', 'variant', 'sku', 'barcode', 'photo', 'active', 'bundle', 'price', 'cost', 'low_at', 'grams', 'supplier_id', 'created_at', 'updated_at'];
+        $col = ['id', 'team_id', 'name', 'variant', 'sku', 'barcode', 'photo', 'active', 'bundle', 'price', 'cost', 'low_at', 'grams', 'supplier_id', 'shop', 'category', 'about', 'created_at', 'updated_at'];
 
         return self::fromSub(DB::table('products as x')->leftJoin('stocks as s', fn ($j) => $j->on('s.product_id', '=', 'x.id')->where('s.warehouse_id', $warehouse))
             ->where('x.team_id', app(Tenant::class)->id)->select([...array_map(fn ($c) => "x.$c", $col), DB::raw('coalesce(s.on_hand, 0) as on_hand'), DB::raw('coalesce(s.reserved, 0) as reserved'), 's.shelf']), 'products');

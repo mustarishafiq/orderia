@@ -9,6 +9,7 @@ const ms = document.documentElement.lang === 'ms', MS = {
   ':c is not in this order. Take it out.': ':c tiada dalam order ni. Keluarkan.', 'Too many. :p only needs :n.': 'Terlebih. :p perlu :n sahaja.', ':p, :a of :b': ':p, :a / :b', 'Everything is in. Press Packed.': 'Semua dah masuk. Tekan Siap pack.', 'Saving': 'Sedang simpan',
   'Exact': 'Cukup', ':n in the cart': ':n dalam troli', ':n on hold': ':n jualan ditahan', ':c was not found.': ':c tak dijumpai.', 'Only :n of :p left here.': 'Tinggal :n :p sahaja di sini.', ':p added': ':p dimasukkan', 'Still short': 'Masih kurang', 'Rounded from :rm': 'Dibundarkan daripada :rm', 'Change': 'Baki', 'Balanced': 'Cukup', 'Over': 'Lebih', 'Short': 'Kurang', 'Less': 'Kurangkan', 'More': 'Tambah', 'Quantity': 'Bilangan', 'Continue': 'Sambung',
   'Too many. :p is already in the parcel.': 'Terlebih. :p dah ada dalam parcel.', 'Not saved. Check the internet connection and try again.': 'Belum disimpan. Semak sambungan internet dan cuba lagi.', 'units': 'unit', ':n short': 'kurang :n', 'put back :n': 'pulangkan :n',
+  'Choose a state': 'Pilih negeri', 'Checking': 'Sedang kira', 'Only :n of :p left.': 'Tinggal :n :p sahaja.', '1 item': '1 barang', ':n items': ':n barang', 'Added': 'Dah masuk', 'No more': 'Dah habis',
   'Add :rm more to use this code.': 'Tambah :rm lagi untuk guna kod ni.', 'The code could not be checked. Try again.': 'Kod tak dapat disemak. Cuba lagi.', ':rm each': ':rm seunit', 'and :n more': 'dan :n lagi',
 };
 const T = (s, v = {}) => (ms && MS[s] || s).replace(/:(\w+)/g, (m, k) => v[k] ?? m);
@@ -123,19 +124,20 @@ const kupon = (form, kira) => {
 /* ---------- order manual ---------- */
 const man = $('[data-manual]');
 if (man) {
-  const items = $$('[data-produk]', man), cart = $('[data-troli]', man);
-  let touched = $('.mesej.salah') !== null;
+  const items = $$('[data-produk]', man), cart = $('[data-troli]', man) || el('div'), awam = man.dataset.awam;
+  // Dalam kedai online, caj pos sentiasa datang daripada kedai.
+  let touched = !awam && $('.mesej.salah') !== null;
   const sum = () => {
     let sub = 0, kom = 0; const beli = []; cart.replaceChildren();
-    items.forEach(p => { const n = Math.max(0, parseInt($('.bil input', p).value) || 0); if (!n) return; const t = JSON.parse(p.dataset.tangga), h = anak(t, n), v = n * h, d = el('div', 'du'), s = el('span', '', `${n} x ${p.dataset.nama}`); sub += v; beli.push([p, n, v]); if (h < t[0][1]) s.append(el('small', 'jimat', T(':rm each', { rm: rm(h) }))); d.append(s, el('span', '', rm(v))); cart.append(d); });
+    items.forEach(p => { const n = Math.max(0, parseInt($('.bil input', p).value) || 0), baris = $('[data-b]', p); p.classList.toggle('tak', !n); p.classList.toggle('satu', n === 1); if (baris) baris.textContent = rm(n * anak(JSON.parse(p.dataset.tangga), n || 1)); if (!n) return; const t = JSON.parse(p.dataset.tangga), h = anak(t, n), v = n * h, d = el('div', 'du'), s = el('span', '', `${n} x ${p.dataset.nama}`); sub += v; beli.push([p, n, v]); if (h < t[0][1]) s.append(el('small', 'jimat', T(':rm each', { rm: rm(h) }))); d.append(s, el('span', '', rm(v))); cart.append(d); });
     if (!sub && !cart.children.length) cart.append(el('p', 'kelabu', T('Choose products first.')));
     const tolak = kp.off(sub) + sen(man.discount?.value || '0');
     beli.forEach(([p, n, v]) => { kom += p.dataset.seunit ? n * p.dataset.seunit : Math.round(v * Math.max(0, sub - tolak) / sub * (p.dataset.peratus || 0) / 10000); });
     $('[data-sub]', man).textContent = rm(sub); $('[data-total]', man).textContent = rm(sub + sen(man.shipping.value) - tolak);
-    const pos = $('[data-pos]', man), k = $('[data-kom]', man); if (pos) pos.textContent = rm(sen(man.shipping.value)); if (k) k.textContent = rm(kom);
+    const pos = $('[data-pos]', man), k = $('[data-kom]', man); if (pos) pos.textContent = awam && man.courier.value === 'auto' && man.shipping.value === '' ? T(man.state.value ? 'Checking' : 'Choose a state') : rm(sen(man.shipping.value)); if (awam) man.expected.value = sub + sen(man.shipping.value) - tolak; if (k) k.textContent = rm(kom);
   };
   const kp = kupon(man, () => sum()); if (kp.kod()) kp.set(kp.kod());
-  man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (!b) return; const i = $('input', b.parentNode); i.value = Math.min(9999, Math.max(0, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); sum(); });
+  man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (!b) return; const i = $('input', b.parentNode); i.value = Math.min(+i.max || 9999, Math.max(0, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); sum(); });
   man.addEventListener('input', e => { if (e.target === man.shipping) touched = true; sum(); });
   man.addEventListener('change', e => { if (e.target.name === 'courier' && !touched && e.target.dataset.caj) { man.shipping.value = (e.target.dataset.caj / 100).toFixed(2); sum(); } });
   man.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select());
@@ -157,13 +159,39 @@ if (man) {
       const key = [...f.values()].join('|') + [...f.keys()].join('|'); if (!on.checked) return;
       if (key === was) return; was = key; const me = ++turn;
       if (![...f.keys()].some(k => k.startsWith('qty'))) { note.textContent = idle; fee.textContent = ''; if (!touched) { man.shipping.value = ''; sum(); } return; }
-      try { const r = await fetch(auto.dataset.auto, { method: 'POST', body: f, headers: { Accept: 'application/json' } }); if (!r.ok) throw 0; const d = await r.json(); if (me !== turn || !on.checked) return; note.textContent = `${d.name}: ${d.why}`; fee.textContent = rm(d.fee); if (!touched) { man.shipping.value = (d.fee / 100).toFixed(2); sum(); } } catch { was = ''; }
+      if (awam) { man.shipping.value = ''; sum(); }
+      try { const r = await fetch(auto.dataset.auto, { method: 'POST', body: f, headers: { Accept: 'application/json' } }); if (!r.ok) throw 0; const d = await r.json(); if (me !== turn || !on.checked) return; if (d.fee === null) { note.textContent = idle; fee.hidden = true; return; } note.textContent = d.why ? `${d.name}: ${d.why}` : d.name; fee.hidden = false; fee.textContent = rm(d.fee); if (!touched) { man.shipping.value = (d.fee / 100).toFixed(2); sum(); } } catch { was = ''; }
     };
     const soon = () => { clearTimeout(t); t = setTimeout(ask, 300); };
     man.addEventListener('input', soon); man.addEventListener('click', soon); man.addEventListener('change', e => { if (e.target === on) was = ''; soon(); }); addEventListener('pageshow', () => { was = ''; soon(); });
   }
+  if (awam) {
+    const ambil = () => { const self = man.courier.value === 'self'; $$('[data-alamat]', man).forEach(l => { l.hidden = self; $('input,select', l).disabled = self; }); if (self) man.shipping.value = '0.00'; sum(); };
+    man.addEventListener('change', e => { if (e.target.name === 'courier') { if (e.target.value === 'auto') man.shipping.value = ''; ambil(); } }); ambil();
+    // Bilangan disimpan dalam troli supaya kekal bila pembeli patah balik.
+    const had = $('[data-had-s]', man), bil = p => $('.bil input', p); let t;
+    const simpan = () => { clearTimeout(t); t = setTimeout(() => { const f = new FormData(); f.append('_token', man._token.value); items.forEach(p => f.append(bil(p).name, bil(p).value || 0)); fetch(awam, { method: 'POST', body: f, keepalive: true, headers: { Accept: 'application/json' } }).catch(() => {}); }, 400); };
+    const semak = p => { const i = bil(p), lebih = +i.value > +i.max, n = lebih || +i.value === +i.max && +i.max < 999; if (lebih) { i.value = i.max; sum(); } had.hidden = !n; if (n) had.textContent = T('Only :n of :p left.', { n: i.max, p: p.dataset.nama }); simpan(); };
+    man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (b) semak(b.closest('[data-produk]')); }); man.addEventListener('input', e => e.target.matches('.bil input') && semak(e.target.closest('[data-produk]')));
+    // Jumlah yang dihantar mesti jumlah yang pembeli nampak, jadi tunggu caj pos dulu.
+    man.addEventListener('submit', e => { if (man.courier.value === 'auto' && man.shipping.value === '') { e.preventDefault(); delete man.dataset.sent; } });
+  }
   addEventListener('pageshow', sum); sum();
 }
+
+/* ---------- kedai online ---------- */
+document.addEventListener('submit', async e => {
+  const f = e.target; if (!f.matches('[data-masuk]') || !window.fetch) return; e.preventDefault(); delete f.dataset.sent;
+  const b = $('button.l, button.h', f), d = new FormData(f), s = $('span', b), i = $('.bil input', f); if (b.name) d.append(b.name, b.value); if (b.dataset.sibuk) return; b.dataset.sibuk = 1; b.classList.add('sibuk');
+  try {
+    const r = await fetch(f.action, { method: 'POST', body: d, headers: { Accept: 'application/json' } }); if (!r.ok) throw 0; const j = await r.json(), id = (b.name || i.name).match(/\d+/)[0], n = j.qty[id] || 0;
+    $$('[data-bil]').forEach(x => { x.textContent = j.n; x.hidden = !j.n; }); const bar = $('[data-bar]'); if (bar) { bar.hidden = !j.n; document.body.classList.toggle('sf-ada', !!j.n); $('[data-bar-n]', bar).textContent = j.n === 1 ? T('1 item') : T(':n items', { n: j.n }); $('[data-bar-rm]', bar).textContent = rm(j.total); }
+    const m = $('[data-dalam]', b); if (m) { m.textContent = n; m.hidden = !n; } const old = b.dataset.asal ??= s.textContent; s.textContent = T(j.say ? 'No more' : 'Added'); b.classList.toggle('dah', !j.say); if (i) i.value = 1; clearTimeout(b.t); b.t = setTimeout(() => { s.textContent = old; b.classList.remove('dah'); }, 1600); cakap(j.say);
+  } catch { f.submit(); } finally { delete b.dataset.sibuk; b.classList.remove('sibuk'); }
+});
+const cakap = t => { $('.sf-ck')?.remove(); if (!t) return; const p = el('p', 'sf-ck', t); p.role = 'status'; document.body.append(p); setTimeout(() => p.remove(), 4000); };
+$$('[data-masuk] .bil').forEach(b => b.addEventListener('click', e => { const x = e.target.closest('[data-langkah]'), i = $('input', b); if (x) i.value = Math.min(+i.max, Math.max(1, (parseInt(i.value) || 1) + +x.dataset.langkah)); }));
+$$('[data-tunjuk-bank]').forEach(i => { const b = $('[data-bank]', i.form), show = () => { b.hidden = !i.checked; $$('input', b).forEach(x => x.required = i.checked); }; i.addEventListener('change', show); show(); });
 
 /* ---------- promosi ---------- */
 $$('[data-cari-pdn]').forEach(i => { const box = i.closest('label').parentNode, all = $$('.pdn', box); i.addEventListener('input', () => { const w = i.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; all.forEach(p => { p.hidden = !w.every(x => p.dataset.kata.includes(x)); n += !p.hidden; }); $('[data-tiada-pdn]', box).hidden = n > 0; }); i.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault()); });

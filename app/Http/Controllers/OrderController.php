@@ -19,6 +19,7 @@ use App\Support\MarketDesk;
 use App\Support\OrderDesk;
 use App\Support\OrderPick;
 use App\Support\PriceDesk;
+use App\Support\ShopDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -51,7 +52,7 @@ class OrderController extends Controller
         $parts = $order->items->flatMap(fn ($i) => $i->parts->map(fn ($p) => ['p' => $p->product, 'n' => $i->qty * $p->each]))->groupBy('p.id');
         $cukup = $gudang->map(fn ($w) => $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->freeAt($w->id)));
 
-        return view('orders.show', ['o' => $order, 'ei' => Gate::allows('sales') ? InvoiceDesk::card($order) : null, 'gudang' => $gudang, 'cukup' => $cukup, 'split' => $gudang->isNotEmpty() && ! $order->warehouse_id && ! $cukup->contains(true) && $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->free()), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works(), 'sellers' => Seller::choices()]);
+        return view('orders.show', ['o' => $order, 'ei' => Gate::allows('sales') ? InvoiceDesk::card($order) : null, 'gudang' => $gudang, 'cukup' => $cukup, 'split' => $gudang->isNotEmpty() && ! $order->warehouse_id && ! $cukup->contains(true) && $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->free()), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works(), 'sellers' => Seller::choices(), 'kedai' => $order->from_shop ? ShopDesk::link($order) : null]);
     }
 
     public function create(Request $r)

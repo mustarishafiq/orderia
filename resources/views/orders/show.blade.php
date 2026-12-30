@@ -21,7 +21,7 @@
 @elseif ($o->hold)
 <section class="kd perlu">
     <i><x-ico :n="['address' => 'pin', 'stock' => 'stok', 'unpaid' => 'bank', 'link' => 'sambung'][$o->hold]" s="22" /></i>
-    <div><strong>{{ Order::holdNames()[$o->hold] }}</strong><p>{{ ['address' => __('Add the address, postcode and city before this order can be processed.'), 'stock' => $split ? __('There is enough stock in total, but no single warehouse has all of it. Move stock first.') : __('This order will be ready by itself once stock is added.'), 'unpaid' => $mp ? __('It moves on by itself once the buyer pays at :m.', ['m' => $o->channelInfo()['name']]) : __('Check that the money is in your bank account, then confirm it.'), 'link' => __('Match the marketplace listing with a product so its stock can be set aside.')][$o->hold] }}</p></div>
+    <div><strong>{{ Order::holdNames()[$o->hold] }}</strong><p>{{ ['address' => __('Add the address, postcode and city before this order can be processed.'), 'stock' => $split ? __('There is enough stock in total, but no single warehouse has all of it. Move stock first.') : __('This order will be ready by itself once stock is added.'), 'unpaid' => $mp ? __('It moves on by itself once the buyer pays at :m.', ['m' => $o->channelInfo()['name']]) : ($o->proof ? __('The buyer sent a receipt. Check that the money is in your bank account, then confirm it.') : __('Check that the money is in your bank account, then confirm it.')), 'link' => __('Match the marketplace listing with a product so its stock can be set aside.')][$o->hold] }}</p></div>
     @can('sales')
     @if ($o->hold === 'address')<button class="bt h" data-buka="p-ubah"><x-ico n="pin" />{{ __('Complete address') }}</button>
     @elseif ($o->hold === 'unpaid' && ! $mp)<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt h"><x-ico n="ok" />{{ __('Confirm payment') }}</button></form>@endif
@@ -48,6 +48,7 @@
         @if ($o->canReturn())<a class="bt" href="{{ route('returns.create', $o) }}"><x-ico n="pulang" />{{ __('Return') }}</a>@endif
         @if ($o->atCounter() && Gate::check('sales'))<a class="bt h" href="{{ route('counter.receipt', $o) }}" target="_blank" data-resit><x-ico n="cetak" />{{ __('Print receipt') }}</a>@endif
         @if (! in_array($o->status, Order::VOID) && ! $o->atCounter())<a class="bt" href="{{ route('orders.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Print label') }}</a>@endif
+        @if ($kedai)<button type="button" class="bt" data-salin="{{ $kedai }}" title="{{ __('The page this buyer uses to follow the order') }}"><x-ico n="salin" /><span>{{ __('Copy link') }}</span></button>@endif
         @if ($o->canCall())<a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode($mesej) }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@endif
         @can('sales')@if ($o->isOpen())<button class="bt" data-buka="p-ubah"><x-ico n="ubah" />{{ __('Edit') }}</button><button class="bt x" data-buka="p-batal"><x-ico n="silang" />{{ __('Cancel order') }}</button>@endif @endcan
     </div>
@@ -119,6 +120,7 @@
             @else
             <div class="du"><span>{{ $o->pay === 'paid' && $o->paid_at ? bila($o->paid_at) : Order::payNames()[$o->pay] }}</span><span class="st b-{{ $o->paid_at ? 'ok' : ($o->pay === 'cod' ? 'cod' : 'low') }}">{{ $o->paid_at ? __('Paid') : ($o->pay === 'cod' ? __('Collect :rm', ['rm' => rm($o->total)]) : __('Not paid')) }}</span></div>
             @if ($mp && $o->paid_at && $o->market_fee === null)<p class="kelabu">{{ __(':m keeps the money until the order is completed.', ['m' => $o->channelInfo()['name']]) }}</p>@endif
+            @if ($o->proof)<a class="resit-p" href="{{ gambar($o->proof) }}" target="_blank"><img src="{{ gambar($o->proof) }}" alt="{{ __('Payment receipt') }}" loading="lazy"><span><strong>{{ __('Receipt from the buyer') }}</strong><small>{{ bila($o->proof_at) }}</small></span><x-ico n="mata" /></a>@endif
             @if ($o->paid_at)@if ($o->pay !== 'paid')<p class="kelabu">{{ bila($o->paid_at) }}</p>@endif @if ($o->payout && Gate::check('sales'))<a class="ln" href="{{ route('cod.show', $o->payout) }}">{{ __('View courier payment') }}</a>@endif @elseif ($o->pay === 'cod' && in_array($o->status, ['shipped', 'done']) && Gate::check('sales'))<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt"><x-ico n="duit" />{{ __('COD money received') }}</button></form>@endif
             @endif
         </section>

@@ -33,13 +33,18 @@ class OrderDesk
     /** Langkah order => berita kepada pembeli. */
     private const NEWS = ['ready' => 'pickup', 'shipped' => 'shipped', 'done' => 'delivered'];
 
-    /** @param array<int,int> $qty id produk => bilangan */
-    public static function create(array $d, array $qty, User $by): Order
+    /**
+     * $by kosong bermaksud pembeli sendiri yang order di kedai online. Masa tu barang mesti cukup,
+     * dan jumlah tak boleh lebih daripada yang dia nampak.
+     *
+     * @param  array<int,int>  $qty  id produk => bilangan
+     */
+    public static function create(array $d, array $qty, ?User $by): Order
     {
         $old = fn () => empty($d['token']) ? null : Order::where('token', $d['token'])->first();
 
         return $old() ?? DB::transaction(function () use ($d, $qty, $by, $old) {
-            $team = Team::lockForUpdate()->find($by->team_id);
+            $team = Team::lockForUpdate()->find($by?->team_id ?? app(Tenant::class)->id);
             if ($o = $old()) {
                 return $o;
             }
@@ -48,7 +53,7 @@ class OrderDesk
             $sub = PriceDesk::sub($steps, $qty);
             $k = PriceDesk::coupon($d['coupon'] ?? null, $sub, $d['phone']);
             $off = $k?->off($sub) ?? 0;
-            $auto = $d['courier'] === 'auto' ? AutoDesk::courier($team, ['state' => $d['state'] ?? null, 'pay' => $d['pay'], 'channel' => $d['channel']] + AutoDesk::goods($team, $products, $qty, $steps)) : null;
+            $auto = $d['courier'] === 'auto' ? AutoDesk::courier($team, ['state' => $d['state'] ?? null, 'pay' => $d['pay'], 'channel' => $d['channel'], 'send' => ! $by] + AutoDesk::goods($team, $products, $qty, $steps)) : null;
             if ($auto) {
                 $d = ['courier' => $auto['courier'], 'shipping' => $d['shipping'] ?? $auto['fee']] + $d;
             }
@@ -56,27 +61,31 @@ class OrderDesk
             if ($less > $sub + $d['shipping']) {
                 throw ValidationException::withMessages(['discount' => __('The discount is more than the order total.')]);
             }
+            $total = $sub + $d['shipping'] - $less;
+            if (isset($d['expected']) && $total > $d['expected']) {
+                throw ValidationException::withMessages(['expected' => __('A price or the shipping charge has changed. The total is now :rm. Check it and send again.', ['rm' => rm($total)])]);
+            }
             $address = array_intersect_key($d, array_flip(['address', 'postcode', 'city', 'state']));
             $c = Customer::firstOrNew(['phone' => $d['phone']]);
-            // Ejen tak nampak senarai pelanggan, jadi dia juga tak boleh mengubah pelanggan yang dah ada.
-            $c->exists && $by->isAgent() || $c->fill(['name' => $d['name']] + array_filter(['email' => $d['email'] ?? null]) + (array_filter($address) ? $address : []))->save();
+            // Ejen dan pembeli tak nampak senarai pelanggan, jadi mereka juga tak boleh mengubah pelanggan yang dah ada.
+            $c->exists && (! $by || $by->isAgent()) || $c->fill(['name' => $d['name']] + array_filter(['email' => $d['email'] ?? null]) + (array_filter($address) ? $address : []))->save();
 
             $o = Order::create($address + [
                 'warehouse_id' => $d['warehouse_id'] ?? null,
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
-                'customer_id' => $c->id, 'user_id' => $by->id, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
+                'customer_id' => $c->id, 'user_id' => $by?->id, 'from_shop' => $d['from_shop'] ?? false, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
                 'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
                 'coupon_id' => $k?->id, 'coupon' => $k?->code, 'coupon_off' => $off,
                 'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $less,
-                'total' => $sub + $d['shipping'] - $less, 'note' => $d['note'] ?? null,
+                'total' => $total, 'note' => $d['note'] ?? null,
             ]);
             $team->increment('next_order');
             self::lines($o, $products, $qty, $steps);
             $o->seller_id && Commission::stamp($o);
-            self::log($o->id, $by, 'created');
+            self::log($o->id, $by, $by ? 'created' : 'bought');
             $auto && self::chosen($o, $auto);
-            self::reserve($o);
+            self::reserve($o) || $by || self::enough($o);
             self::check($o);
             BuyerDesk::tell([$o->id], 'received');
 
@@ -309,7 +318,7 @@ class OrderDesk
     {
         $done = DB::transaction(function () use ($o, $by, $why, $unpaid) {
             $o = self::lock($o);
-            if ($unpaid && ($o->paid_at || $o->status !== 'new')) {
+            if ($unpaid && ($o->paid_at || $o->proof || $o->status !== 'new')) {
                 return false;
             }
             self::early($o, $by, 'cancel');
@@ -513,6 +522,20 @@ class OrderDesk
         OrderPart::insert($items->flatMap(fn ($p, $id) => isset($in[$p])
             ? $in[$p]->map(fn ($b) => ['order_item_id' => $id, 'product_id' => $b->product_id, 'each' => $b->qty])->all()
             : [['order_item_id' => $id, 'product_id' => $p, 'each' => 1]])->values()->all());
+    }
+
+    /**
+     * Pembeli tak boleh order barang yang dah habis. Kalau stoknya cukup tapi terbahagi antara gudang,
+     * order diterima dan menunggu kedai pindahkan stok.
+     */
+    private static function enough(Order $o): void
+    {
+        $need = self::need($o);
+        foreach (Product::whereIn('id', array_keys($need))->orderBy('id')->get() as $p) {
+            if ($p->free() < $need[$p->id]) {
+                throw ValidationException::withMessages(['qty' => __('Someone just bought the last of :p. Check your cart and try again.', ['p' => trim("$p->name $p->variant")])]);
+            }
+        }
     }
 
     private static function release(Order $o): void

@@ -38,6 +38,7 @@
     </div>
     @can('sales')<a href="{{ route('counter') }}" @if ($at === 'counter') aria-current="page" @endif><x-ico n="kaunter" /><span>{{ __('Counter') }}</span></a>@endcan
     @can('sales')<a href="{{ route('promotions') }}" @if ($at === 'promotions') aria-current="page" @endif><x-ico n="tag" /><span>{{ __('Promotions') }}</span></a>@endcan
+    @can('admin')<a href="{{ route('shopfront') }}" @if ($at === 'shopfront') aria-current="page" @endif><x-ico n="beg" /><span>{{ __('Online shop') }}</span></a>@endcan
     @can('stock')<a href="{{ route('pack') }}" @if ($at === 'pack') aria-current="page" @endif><x-ico n="imbas" /><span>{{ __('Pick and pack') }}</span></a>@endcan
     <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
