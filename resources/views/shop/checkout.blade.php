@@ -1,5 +1,6 @@
 @php($cara = old('courier', $hantar ? 'auto' : 'self'))
-@php($bayar = old('pay', $f->pays()[0] ?? null))
+@php($bayar = in_array(old('pay'), $f->pays(), true) ? old('pay') : ($f->pays()[0] ?? null))
+@php($perluEmail = in_array('online', $f->pays(), true) && \App\Support\PayDesk::offered()?->kind === 'chip')
 <x-awam :title="__('Checkout')" :t="$t" :f="$f">
 @if ($lines->isEmpty())
 <section class="kd kosong besar"><x-ico n="beg" s="40" /><strong>{{ __('Your cart is empty.') }}</strong><p>{{ $ubah ? __('The items you chose are sold out or no longer sold.') : __('Choose something you like first.') }}</p><a class="bt h" href="{{ route('shop', $f->slug) }}"><x-ico n="kotak" />{{ __('See products') }}</a></section>
@@ -23,7 +24,7 @@
             <div class="medan2">
                 <label class="md">{{ __('Name') }}<input name="name" required maxlength="100" autocomplete="name" value="{{ old('name') }}"></label>
                 <label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="{{ old('phone') ? nomborTelefon(old('phone')) : '' }}"></label>
-                <label class="md pj"><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" autocomplete="email" value="{{ old('email') }}"></label>
+                <label class="md pj" @if ($perluEmail) data-email @endif><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" autocomplete="email" value="{{ old('email') }}"></label>
                 <label class="md pj" data-alamat>{{ __('Address') }}<input name="address" required maxlength="300" autocomplete="street-address" value="{{ old('address') }}"></label>
                 <label class="md" data-alamat>{{ __('Postcode') }}<input name="postcode" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" value="{{ old('postcode') }}"></label>
                 <label class="md" data-alamat>{{ __('City') }}<input name="city" required maxlength="60" autocomplete="address-level2" value="{{ old('city') }}"></label>
@@ -31,8 +32,8 @@
                 <label class="md pj"><span>{{ __('Note to the shop') }} <small>{{ __('(optional)') }}</small></span><textarea name="note" rows="2" maxlength="300">{{ old('note') }}</textarea></label>
             </div></section>
         <section class="kd"><h2>{{ __('How do you want to pay?') }}</h2>
-            <div @class(['bayar', 'sf-2' => count($f->pays()) > 1])>
-                @foreach (['bank' => ['bank', 'c', __('Bank transfer'), __('The account number is shown next')], 'cod' => ['duit', 'b', __('Cash on delivery'), $f->pickup ? __('Pay when you get your items') : __('Pay the courier when it arrives')]] as $v => [$i, $w, $h, $s])@continue (! in_array($v, $f->pays(), true))<label><input type="radio" name="pay" value="{{ $v }}" @checked($bayar === $v)><i class="k{{ $w }}"><x-ico :n="$i" s="22" /></i><span><strong>{{ $h }}</strong><small>{{ $s }}</small></span><em><x-ico n="ok" s="14" w="3" /></em></label>@endforeach
+            <div @class(['bayar', 'sf-2' => count($f->pays()) === 2])>
+                @foreach (['online' => ['kad', 'a', __('Online payment'), __('Online banking, card or e-wallet')], 'bank' => ['bank', 'c', __('Bank transfer'), __('The account number is shown next')], 'cod' => ['duit', 'b', __('Cash on delivery'), $f->pickup ? __('Pay when you get your items') : __('Pay the courier when it arrives')]] as $v => [$i, $w, $h, $s])@continue (! in_array($v, $f->pays(), true))<label><input type="radio" name="pay" value="{{ $v }}" @checked($bayar === $v)><i class="k{{ $w }}"><x-ico :n="$i" s="22" /></i><span><strong>{{ $h }}</strong><small>{{ $s }}</small></span><em><x-ico n="ok" s="14" w="3" /></em></label>@endforeach
             </div></section>
     </div>
     <section class="kd ringkas"><h2>{{ __('Order summary') }}</h2>

@@ -43,7 +43,7 @@
             <dl class="butir jarak-a"><dt>{{ __('Tracking') }}</dt><dd>{{ $o->tracking ?: ($s?->awb ?: __('Not given yet')) }}</dd></dl>
             @if ($url || $o->tracking)<div class="tindak">@if ($o->tracking)<button type="button" class="bt" data-salin="{{ $o->tracking }}"><x-ico n="salin" /><span>{{ __('Copy') }}</span></button>@endif @if ($url)<a class="bt" href="{{ $url }}" target="_blank" rel="noopener"><x-ico n="lori" />{{ __('Track parcel') }}</a>@endif</div>@endif
         </section>
-        <section class="kd"><h2>{{ __('Payment') }}</h2><div class="du"><span>{{ Order::payNames()[$o->pay] }}</span><span class="st b-{{ $o->paid_at ? 'ok' : ($o->pay === 'cod' ? 'cod' : 'low') }}">{{ $o->paid_at ? __('Paid') : ($o->pay === 'cod' ? __('Collect :rm', ['rm' => rm($o->total)]) : __('Not paid')) }}</span></div></section>
+        <section class="kd"><h2>{{ __('Payment') }}</h2><div class="du"><span>{{ Order::payNames()[$o->pay] }}</span><span class="st b-{{ $o->paid_at ? 'ok' : ($o->pay === 'cod' ? 'cod' : 'low') }}">{{ $o->paid_at ? __('Paid') : ($o->pay === 'cod' ? __('Collect :rm', ['rm' => rm($o->total)]) : __('Not paid')) }}</span></div><x-bayaran :o="$o" :l="$gerbang" ejen /></section>
     </div>
 </div>
 @if ($ubah)

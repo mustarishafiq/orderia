@@ -80,6 +80,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(10)->by('beli|'.$r->ip()), Limit::perHour(60)->by('beli|'.$r->ip()),
             Limit::perHour(10)->by('beli|'.$r->route('slug').'|'.telefon(is_string($r->input('phone')) ? substr($r->input('phone'), 0, 25) : '')),
         ]);
+        // Setiap tekanan memanggil Billplz atau CHIP, jadi satu order tak boleh ditekan berpuluh kali.
+        RateLimiter::for('bayar', fn (Request $r) => [Limit::perMinute(6)->by('bayar|'.$r->route('key')), Limit::perMinute(30)->by('bayar|'.$r->ip())]);
         RateLimiter::for('daftar', fn (Request $r) => Limit::perHour(10)->by($r->ip()));
     }
 }

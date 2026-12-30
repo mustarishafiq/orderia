@@ -193,6 +193,9 @@ const cakap = t => { $('.sf-ck')?.remove(); if (!t) return; const p = el('p', 's
 $$('[data-masuk] .bil').forEach(b => b.addEventListener('click', e => { const x = e.target.closest('[data-langkah]'), i = $('input', b); if (x) i.value = Math.min(+i.max, Math.max(1, (parseInt(i.value) || 1) + +x.dataset.langkah)); }));
 $$('[data-tunjuk-bank]').forEach(i => { const b = $('[data-bank]', i.form), show = () => { b.hidden = !i.checked; $$('input', b).forEach(x => x.required = i.checked); }; i.addEventListener('change', show); show(); });
 
+// Email wajib hanya bila pembeli pilih bayar online dengan penyedia yang memerlukannya.
+$$('[data-email]').forEach(l => { const i = $('input', l), s = $('small', l), show = () => { const on = i.form.pay.value === 'online'; i.required = on; s.hidden = on; }; i.form.addEventListener('change', show); addEventListener('pageshow', show); show(); });
+
 /* ---------- promosi ---------- */
 $$('[data-cari-pdn]').forEach(i => { const box = i.closest('label').parentNode, all = $$('.pdn', box); i.addEventListener('input', () => { const w = i.value.toLowerCase().split(/\s+/).filter(Boolean); let n = 0; all.forEach(p => { p.hidden = !w.every(x => p.dataset.kata.includes(x)); n += !p.hidden; }); $('[data-tiada-pdn]', box).hidden = n > 0; }); i.addEventListener('keydown', e => e.key === 'Enter' && e.preventDefault()); });
 $$('[data-potongan]').forEach(f => { const had = $('[data-had-off]', f), kira = () => had && (had.hidden = f.elements.off_kind.value !== 'percent'); f.addEventListener('change', kira); kira(); });

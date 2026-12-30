@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\GatewayLink;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shopfront;
@@ -20,7 +21,7 @@ class ShopfrontController extends Controller
         $f = Shopfront::mine() ?? new Shopfront(['slug' => ShopDesk::suggest($t->name)]);
         $sold = Order::where('from_shop', true)->where('status', '!=', 'cancelled')->where('created_at', '>=', today()->subDays(29));
 
-        return view('shopfront.show', ['f' => $f, 't' => $t, 'kurang' => ShopDesk::lacks($f, $t), 'hantar' => array_diff_key($t->couriers(), ['self' => 1]) !== [],
+        return view('shopfront.show', ['gerbang' => GatewayLink::mine(), 'f' => $f, 't' => $t, 'kurang' => ShopDesk::lacks($f, $t), 'hantar' => array_diff_key($t->couriers(), ['self' => 1]) !== [],
             'order' => (clone $sold)->count(), 'jual' => (int) $sold->sum('total'), 'resit' => Order::where('status', 'new')->whereNotNull('proof')->whereNull('paid_at')->count(),
             'ada' => ShopDesk::shown()->count(), 'semua' => Product::where('active', true)->count(), 'contoh' => ShopDesk::shown()->orderBy('name')->limit(5)->get()]);
     }
@@ -38,7 +39,7 @@ class ShopfrontController extends Controller
         $old = $f->banner;
         $new = Photos::store($r->file('banner'), 1600);
         unset($d['banner']);
-        $f->fill($d + array_combine($k = ['cod', 'bank', 'deliver', 'pickup'], array_map($r->boolean(...), $k)));
+        $f->fill($d + array_combine($k = ['cod', 'bank', 'online', 'deliver', 'pickup'], array_map($r->boolean(...), $k)));
         if ($new || $r->boolean('no_banner')) {
             $f->banner = $new;
         }

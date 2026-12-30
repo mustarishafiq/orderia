@@ -16,6 +16,8 @@
         <a class="ln" href="{{ route('settings') }}"><x-ico n="tetapan" s="17" />{{ __('Couriers and shipping charge') }}</a>
     </section>
     <section class="kd"><h2>{{ __('Payment') }}</h2>
+        <label class="suis"><input type="checkbox" role="switch" name="online" value="1" @checked($gerbang && $c('online')) @disabled(! $gerbang)><span>{{ __('Online payment') }}<small>{{ $gerbang ? ($gerbang->demo ? __('Trial mode, with a sample bank.') : ($gerbang->test ? __(':g in test mode. Buyers do not see it yet.', ['g' => $gerbang->name()]) : __('Through :g. The order is confirmed by itself.', ['g' => $gerbang->name()]))) : __('Bank, card or e-wallet. The order is confirmed by itself.') }}</small></span></label>
+        @if (! $gerbang)<a class="bt l by-s" href="{{ route('gateway') }}"><x-ico n="sambung" />{{ __('Connect Billplz or CHIP') }}</a>@endif
         <label class="suis"><input type="checkbox" role="switch" name="cod" value="1" @checked($c('cod'))><span>{{ __('Cash on delivery') }}<small>{{ __('The buyer pays when the parcel arrives.') }}</small></span></label>
         <label class="suis"><input type="checkbox" role="switch" name="bank" value="1" @checked($c('bank')) data-tunjuk-bank><span>{{ __('Bank transfer') }}<small>{{ __('Buyers see this account, pay, and send the receipt. You confirm it.') }}</small></span></label>
         <div class="medan2" data-bank>

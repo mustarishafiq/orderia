@@ -15,7 +15,7 @@
     @if ($pr['on'])
     <ul class="au-s">
         <li><x-ico n="kedai" s="17" />{{ $pr['skip'] ? implode(', ', array_column($pakai, 'name')) : __('Every channel') }}</li>
-        <li><x-ico n="bank" s="17" />{{ count($pr['pays']) === 3 ? __('Every kind of payment') : implode(', ', array_intersect_key(Order::payNames(), array_flip($pr['pays']))) }}</li>
+        <li><x-ico n="bank" s="17" />{{ count($pr['pays']) === count(\App\Models\Order::PAY) ? __('Every kind of payment') : implode(', ', array_intersect_key(Order::payNames(), array_flip($pr['pays']))) }}</li>
         <li><x-ico n="duit" s="17" />{{ $pr['max'] ? __('Up to :b', ['b' => rm($pr['max'])]) : __('Any order total') }}</li>
     </ul>
     @if ($waiting)<div class="au-t"><span>{{ trans_choice(':n order was ready before this was on.|:n orders were ready before this was on.', $waiting, ['n' => number_format($waiting)]) }}</span><form method="post" action="{{ route('automation.catchup') }}">@csrf<button class="bt h"><x-ico n="main" />{{ __('Process now') }}</button></form></div>@endif

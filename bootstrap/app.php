@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\EasyParcelWebhook;
 use App\Http\Controllers\MarketWebhook;
+use App\Http\Controllers\PayWebhook;
 use App\Http\Controllers\WhatsAppWebhook;
 use App\Http\Middleware\SecureHeaders;
 use App\Http\Middleware\SetLocale;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: fn () => Route::middleware('throttle:1200,1')->group(function () {
             Route::get('webhooks/whatsapp/{hook}', [WhatsAppWebhook::class, 'verify'])->name('webhooks.whatsapp');
             Route::post('webhooks/whatsapp/{hook}', [WhatsAppWebhook::class, 'news']);
+            Route::post('webhooks/payments/{hook}', PayWebhook::class)->name('webhooks.payments');
             Route::post('webhooks/easyparcel', EasyParcelWebhook::class)->name('webhooks.easyparcel');
             Route::post('webhooks/shopee', [MarketWebhook::class, 'shopee'])->name('webhooks.shopee');
             Route::post('webhooks/tiktok', [MarketWebhook::class, 'tiktok'])->name('webhooks.tiktok');

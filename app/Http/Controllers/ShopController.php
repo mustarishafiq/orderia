@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\AutoDesk;
 use App\Support\InvoiceAsk;
 use App\Support\OrderDesk;
+use App\Support\PayDesk;
 use App\Support\Photos;
 use App\Support\PriceDesk;
 use App\Support\ShopDesk;
@@ -115,16 +116,25 @@ class ShopController extends Controller
         $ways = array_keys(array_filter(['auto' => ShopDesk::delivers($f, $t), 'self' => $f->pickup]));
         $need = $r->input('courier') === 'self' ? 'nullable' : 'required';
         $d = $r->validate([
-            'name' => 'required|string|max:100', 'phone' => ['required', 'regex:/^\d{8,15}$/'], 'email' => 'nullable|email:rfc|max:190', 'note' => 'nullable|string|max:300',
+            'name' => 'required|string|max:100', 'phone' => ['required', 'regex:/^\d{8,15}$/'], 'email' => [$r->input('pay') === 'online' && PayDesk::offered()?->kind === 'chip' ? 'required' : 'nullable', 'email:rfc', 'max:190'], 'note' => 'nullable|string|max:300',
             'courier' => ['required', Rule::in($ways)], 'pay' => ['required', Rule::in($f->pays())],
             'address' => [$need, 'string', 'max:300'], 'postcode' => [$need, 'regex:/^\d{5}$/'], 'city' => [$need, 'string', 'max:60'], 'state' => [$need, Rule::in(config('orderia.states'))],
             'coupon' => 'nullable|string|max:40', 'expected' => 'required|integer|min:0', 'token' => 'required|string|min:32|max:64', 'qty' => 'required|array|max:'.ShopDesk::LINES, 'qty.*' => 'integer|min:1|max:'.ShopDesk::UNITS,
-        ], ['qty.required' => __('Your cart is empty.')]);
+        ], ['qty.required' => __('Your cart is empty.'), 'email.required' => __('Enter your email. The payment receipt is sent there.')]);
         if (ShopDesk::shown()->whereIn('id', array_keys($qty))->count() !== count($qty)) {
             throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Check your cart again.')]);
         }
         $o = ShopDesk::buy(['expected' => (int) $d['expected']] + $d, $qty);
         ShopDesk::forget($r);
+
+        if ($o->pay === 'online' && ! $o->paid_at) {
+            try {
+                return redirect()->away(PayDesk::start($o));
+            } catch (ValidationException $e) {
+                // Order dah selamat disimpan. Pembeli boleh cuba bayar semula dari halaman order.
+                return redirect(ShopDesk::link($o, $f))->withErrors($e->errors());
+            }
+        }
 
         return redirect(ShopDesk::link($o, $f));
     }
@@ -158,8 +168,8 @@ class ShopController extends Controller
         $l = InvoiceLink::live();
         $had = AutoDesk::prefs($t)['cancel'];
 
-        return $this->page('shop.order', compact('f', 't', 'o') + ['k' => ShopDesk::says($o), 'invois' => $l?->ask && ! in_array($o->status, Order::VOID, true) ? InvoiceAsk::url($l, $o) : null,
-            'sebelum' => $had['on'] && $o->status === 'new' && $o->pay === 'bank' && ! $o->paid_at && ! $o->proof ? $o->created_at->copy()->addDays($had['days']) : null]);
+        return PayController::page($this->page('shop.order', compact('f', 't', 'o') + ['k' => ShopDesk::says($o), 'invois' => $l?->ask && ! in_array($o->status, Order::VOID, true) ? InvoiceAsk::url($l, $o) : null,
+            'sebelum' => $had['on'] && $o->status === 'new' && $o->pay === 'bank' && ! $o->paid_at && ! $o->proof ? $o->created_at->copy()->addDays($had['days']) : null]), $r, $o);
     }
 
     /** Resit pindahan bank daripada pembeli. */

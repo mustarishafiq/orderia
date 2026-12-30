@@ -43,7 +43,7 @@
         </div>
         <h3>{{ __('Payment') }}</h3>
         <div class="bayar">
-            @foreach ([['cod', 'duit', 'b', __('COD'), __('Pay on delivery')], ['bank', 'bank', 'c', __('Bank transfer'), __('Check the receipt first')], ['paid', 'ok', 'a', __('Already paid'), __('Cash, QR or e-wallet')]] as [$v, $i, $w, $n, $t])
+            @foreach ([['cod', 'duit', 'b', __('COD'), __('Pay on delivery')], ['bank', 'bank', 'c', __('Bank transfer'), __('Check the receipt first')], ['paid', 'ok', 'a', __('Already paid'), __('Cash, QR or e-wallet')], ...($gerbang ? [['online', 'kad', 'c', __('Online payment'), __('Send the buyer a payment link')]] : [])] as [$v, $i, $w, $n, $t])
             <label><input type="radio" name="pay" value="{{ $v }}" @checked(old('pay', 'cod') === $v)><i class="k{{ $w }}"><x-ico :n="$i" s="22" /></i><span><strong>{{ $n }}</strong><small>{{ $t }}</small></span><em><x-ico n="ok" s="14" w="3" /></em></label>
             @endforeach
         </div>

@@ -22,7 +22,10 @@ class Order extends Model
     /** Status yang tak dikira sebagai jualan. */
     public const VOID = ['cancelled', 'returned'];
 
-    public const PAY = ['cod', 'bank', 'paid'];
+    public const PAY = ['cod', 'bank', 'online', 'paid'];
+
+    /** Duit mesti masuk sebelum order diproses. */
+    public const OWES = ['bank', 'online'];
 
     protected $guarded = ['id'];
 
@@ -192,6 +195,12 @@ class Order extends Model
         return $this->hasMany(OrderReturn::class)->orderByDesc('id');
     }
 
+    /** Bil di Billplz atau CHIP, yang terbaru dulu. */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderByDesc('id');
+    }
+
     public function payout(): BelongsTo
     {
         return $this->belongsTo(CodPayout::class, 'cod_payout_id');
@@ -219,7 +228,7 @@ class Order extends Model
 
     public static function payNames(): array
     {
-        return ['cod' => __('COD'), 'bank' => __('Bank transfer'), 'paid' => __('Paid')];
+        return ['cod' => __('COD'), 'bank' => __('Bank transfer'), 'online' => __('Online payment'), 'paid' => __('Paid')];
     }
 
     public function statusName(): string

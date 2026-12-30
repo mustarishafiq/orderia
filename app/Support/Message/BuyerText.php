@@ -51,7 +51,7 @@ class BuyerText
     {
         return [
             'received' => [__('Order received'), __('Right after a manual order is saved')],
-            'paid' => [__('Payment confirmed'), __('When you confirm a bank transfer')],
+            'paid' => [__('Payment confirmed'), __('When you confirm a bank transfer, or an online payment comes in')],
             'shipped' => [__('Parcel sent'), __('Once the parcel is with the courier and has a tracking number')],
             'pickup' => [__('Ready to collect'), __('When a self pickup order is packed')],
             'delivered' => [__('Parcel arrived'), __('When the courier delivers it')],
@@ -116,6 +116,7 @@ class BuyerText
                 $o->paid_at !== null => __('Paid', [], $lang),
                 $o->pay === 'cod' && $o->courier === 'self' => __('Pay :rm when you collect', ['rm' => rm($o->total)], $lang),
                 $o->pay === 'cod' => __('Pay :rm to the courier', ['rm' => rm($o->total)], $lang),
+                $o->pay === 'online' => __('Pay online here: :url', ['url' => $o->pay_key ? route('pay.show', $o->pay_key) : '-'], $lang),
                 default => __('Bank transfer, waiting to be confirmed', [], $lang),
             }];
     }

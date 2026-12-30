@@ -87,7 +87,7 @@ class ImportDesk
 
     private const STATES = ['kl' => 'Kuala Lumpur', 'wpkualalumpur' => 'Kuala Lumpur', 'wilayahpersekutuankualalumpur' => 'Kuala Lumpur', 'wilayahpersekutuan' => 'Kuala Lumpur', 'penang' => 'Pulau Pinang', 'ppinang' => 'Pulau Pinang', 'pinang' => 'Pulau Pinang', 'malacca' => 'Melaka', 'nsembilan' => 'Negeri Sembilan', 'n9' => 'Negeri Sembilan', 'ns' => 'Negeri Sembilan', 'johore' => 'Johor', 'wpputrajaya' => 'Putrajaya', 'wplabuan' => 'Labuan', 'wilayahpersekutuanputrajaya' => 'Putrajaya', 'wilayahpersekutuanlabuan' => 'Labuan', 'trengganu' => 'Terengganu', 'jhr' => 'Johor', 'sgor' => 'Selangor', 'sel' => 'Selangor'];
 
-    private const PAID = ['cod' => ['cod', 'cashondelivery', 'bayarmasaterima', 'tunaimasaterima'], 'bank' => ['banktransfer', 'bank', 'transfer', 'pindahanbank', 'unpaid', 'belumbayar', 'pending'], 'paid' => ['paid', 'sudahbayar', 'dahbayar', 'telahbayar', 'online', 'fpx', 'ewallet', 'qr', 'cash', 'tunai', 'card', 'lunas']];
+    private const PAID = ['cod' => ['cod', 'cashondelivery', 'bayarmasaterima', 'tunaimasaterima'], 'bank' => ['banktransfer', 'bank', 'transfer', 'pindahanbank', 'unpaid', 'belumbayar', 'pending'], 'paid' => ['paid', 'onlinepayment', 'bayaranonline', 'sudahbayar', 'dahbayar', 'telahbayar', 'online', 'fpx', 'ewallet', 'qr', 'cash', 'tunai', 'card', 'lunas']];
 
     public static function key(string $s): string
     {

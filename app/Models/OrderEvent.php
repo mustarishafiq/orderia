@@ -38,6 +38,7 @@ class OrderEvent extends Model
             'arranged' => __('Shipment arranged'), 'linked' => __('Product matched'), 'resized' => __('Marketplace changed the quantity'), 'refused' => __('Cancellation request refused'), 'asked' => __('Buyer asked to cancel'), 'askback' => __('Buyer asked for a return'),
             'seller' => __('Seller changed'),
             'invoiced' => __('e-Invoice created'), 'wanted' => __('Buyer asked for an e-Invoice'),
+            'paidonline' => __('Paid online'), 'payodd' => __('Online payment needs attention'), 'payback' => __('Online payment settled with the buyer'),
             'codpaid' => __('COD money received'), 'codundone' => __('COD payment undone'),
         ][$this->kind] ?? $this->kind;
     }

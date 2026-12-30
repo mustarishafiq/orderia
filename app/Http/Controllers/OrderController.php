@@ -18,6 +18,7 @@ use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
 use App\Support\OrderDesk;
 use App\Support\OrderPick;
+use App\Support\PayDesk;
 use App\Support\PriceDesk;
 use App\Support\ShopDesk;
 use Illuminate\Http\Request;
@@ -45,14 +46,14 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['items.product', 'items.parts.product.stocks', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages', 'warehouse', 'seller.user']);
+        $order->load(['items.product', 'items.parts.product.stocks', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages', 'warehouse', 'seller.user', 'payments.link']);
 
         // Untuk order yang menunggu, kira gudang mana yang ada semua barangnya.
         $gudang = Warehouse::choices();
         $parts = $order->items->flatMap(fn ($i) => $i->parts->map(fn ($p) => ['p' => $p->product, 'n' => $i->qty * $p->each]))->groupBy('p.id');
         $cukup = $gudang->map(fn ($w) => $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->freeAt($w->id)));
 
-        return view('orders.show', ['o' => $order, 'ei' => Gate::allows('sales') ? InvoiceDesk::card($order) : null, 'gudang' => $gudang, 'cukup' => $cukup, 'split' => $gudang->isNotEmpty() && ! $order->warehouse_id && ! $cukup->contains(true) && $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->free()), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works(), 'sellers' => Seller::choices(), 'kedai' => $order->from_shop ? ShopDesk::link($order) : null]);
+        return view('orders.show', ['o' => $order, 'ei' => Gate::allows('sales') ? InvoiceDesk::card($order) : null, 'gudang' => $gudang, 'cukup' => $cukup, 'split' => $gudang->isNotEmpty() && ! $order->warehouse_id && ! $cukup->contains(true) && $parts->every(fn ($g) => $g->sum('n') <= $g[0]['p']->free()), 'plan' => BuyerDesk::plan(request()->user()->team), 'couriers' => $this->couriers($order), 'linked' => CourierLink::works(), 'sellers' => Seller::choices(), 'kedai' => $order->from_shop ? ShopDesk::link($order) : null, 'gerbang' => PayDesk::offered()]);
     }
 
     public function create(Request $r)
@@ -61,7 +62,7 @@ class OrderController extends Controller
         $products = Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get();
 
         return view('orders.create', [
-            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(),
+            'c' => $c, 'gerbang' => PayDesk::offered(), 'plan' => BuyerDesk::plan($r->user()->team), 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(),
             'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(), 'auto' => AutoDesk::rules($r->user()->team)->isNotEmpty(), 'gudang' => Warehouse::choices(), 'sellers' => Seller::choices(), 'me' => Seller::mine($r->user())?->id,
         ]);
     }
@@ -72,7 +73,7 @@ class OrderController extends Controller
         $couriers = $r->user()->team->couriers();
         $d = $r->validate($this->contact($couriers + ['auto' => 1]) + [
             'channel' => ['required', Rule::in(array_keys(array_filter(config('orderia.channels'), fn ($x) => $x['manual'])))],
-            'pay' => ['required', Rule::in(Order::PAY)], 'token' => 'required|string|max:64', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
+            'pay' => ['required', Rule::in(PayDesk::offered() ? Order::PAY : array_diff(Order::PAY, ['online']))], 'token' => 'required|string|max:64', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
             'seller' => ['nullable', 'integer', Rule::in(Seller::choices()->keys())],
             'shipping' => $this->money(), 'discount' => $this->money(), 'coupon' => 'nullable|string|max:40', 'note' => 'nullable|string|max:500',
             'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',

@@ -10,7 +10,8 @@
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
-- **Online shop.** One link where buyers pick products, use a code and place the order themselves. Stock, prices and shipping come from Orderia, bank transfer buyers send their receipt on the same page, and the order lands in the list ready to work on.
+- **Online shop.** One link where buyers pick products, use a code and place the order themselves. Stock, prices and shipping come from Orderia, buyers pay online or by bank transfer, bank transfer buyers send their receipt on the same page, and the order lands in the list ready to work on.
+- **Online payment.** Buyers pay by online banking, card or e-wallet through your own Billplz or CHIP account, and the order is confirmed by itself. Works in the online shop, and as a payment link for WhatsApp orders.
 - **Order list** with search, filters, tabs for every status, and bulk actions on ticked orders or on every order that matches (2,000 at a time).
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
@@ -102,7 +103,7 @@ Open Settings, then Automation. There are three switches, and each one works alo
 
 - **Process orders by themselves.** An order moves the moment nothing holds it back: when it is saved, when a payment is confirmed, when stock arrives or when the address is completed. Choose the channels and kinds of payment, and set a total above which a person checks first. Orders that were already waiting stay put until you press Process now.
 - **Choose the courier.** Rules are read from the top and the first one that fits is used. They apply to manual orders and Excel imports where the courier is left as "Orderia chooses". A courier picked by a person is never changed. If the state is corrected before the label is printed, the rules are read again. The shipping charge already agreed with the buyer stays the same.
-- **Cancel unpaid bank transfers** after 1 to 14 days. This runs once an hour and needs the scheduler.
+- **Cancel unpaid bank transfers** after 1 to 14 days. Online payments have their own time limit in the payment settings. This runs once an hour and needs the scheduler.
 
 Every automatic step is written in the order's history under the name Orderia. Automation never books a courier, so it never spends money.
 
@@ -155,7 +156,7 @@ How they work together:
 Open Online shop in the menu. Only an admin can change it.
 
 1. Choose the shop address, for example `/s/rasa-kampung`, and add a short introduction and a cover photo.
-2. Choose how buyers get their items (courier, self pickup) and how they pay (cash on delivery, bank transfer). At least one of each is needed.
+2. Choose how buyers get their items (courier, self pickup) and how they pay (online payment, cash on delivery, bank transfer). At least one of each is needed.
 3. Under Choose products, hide what you do not want to show, and add a category and a description to the rest.
 4. Press Preview to see it first, then Open the shop. Share the link, or print the QR poster.
 
@@ -167,15 +168,49 @@ What happens to an order:
 - Each order has its own private page with the status and tracking number. It shows the name and city only, not the phone number or full address.
 - Closing the shop stops new orders. Buyers can still open the orders they have already made.
 
-There is no online payment gateway yet, so money goes to your own bank account.
+Buyers can also pay online. See [Online payment with Billplz or CHIP](#online-payment-with-billplz-or-chip).
 
 ![Online shop](docs/shop.png)
 
 ![Shop settings](docs/shop-settings.png)
 
-| Phone: shop | Phone: checkout | Phone: paying by bank transfer |
+| Phone: shop | Phone: checkout | Phone: ways to pay |
 | --- | --- | --- |
-| ![Online shop on a phone](docs/phone-shop.png) | ![Checkout on a phone](docs/phone-shop-checkout.png) | ![Bank details on a phone](docs/phone-shop-order.png) |
+| ![Online shop on a phone](docs/phone-shop.png) | ![Checkout on a phone](docs/phone-shop-checkout.png) | ![Ways to pay on a phone](docs/phone-shop-order.png) |
+
+## Online payment with Billplz or CHIP
+
+Every shop connects its own Billplz or CHIP account in Settings > Online payment. Money goes straight to that account, never through Orderia.
+
+`PAYMENTS_DEMO=true` in `.env` adds a trial mode with a sample bank page, so you can try the whole flow without an account. It is ignored in production.
+
+| | Billplz | CHIP |
+| --- | --- | --- |
+| What to copy | Secret key, X Signature key, collection ID | Secret key, brand ID |
+| Test | A separate Billplz Sandbox account | A test key |
+| Buyer must give | A Malaysian mobile number or an email | An email |
+| Address of Orderia | Public https address, port 443 | Works without one, but payments are then checked every 5 minutes |
+
+How it works:
+
+- **Online shop.** Buyers who choose online payment go straight to the payment page after they place the order, then come back to their order page.
+- **Payment link.** Choose Online payment in a manual order, or open any order waiting for a bank transfer, then copy the link or send it by WhatsApp.
+- **Confirmed by itself.** An order is only marked as paid when Billplz or CHIP says so, in a signed notice or in an answer to Orderia's own question. The address the buyer returns to is never trusted without a valid signature.
+- **Unpaid orders** are cancelled after the time you choose (1 hour to 3 days, or never), and the stock goes back on sale. Orderia asks the gateway first. If the gateway does not answer, the order is left alone.
+- **Money that needs a look.** A payment that comes in after the order was cancelled, comes in twice, or has a different amount does not touch the order. It shows up under Online payments > Needs a look. Refund the buyer in your Billplz or CHIP account, then mark it as settled. Orderia does not make refunds.
+- **Test mode.** With a test account, only your own staff can pay. Buyers do not see the option, so nobody gets goods for free.
+
+Run `php artisan schedule:run` every minute. `payments:sync` checks open payments every 5 minutes in case a notice was missed, closes old payment pages and cancels unpaid orders. The smallest online payment is RM1.00.
+
+Both connections follow the official documents and are covered by tests with sample answers. They have not been tried with a real account yet, so make one small payment first.
+
+![Online payments](docs/payments.png)
+
+![Payment settings](docs/payment-settings.png)
+
+| Phone: pay | Phone: sample bank | Phone: paid |
+| --- | --- | --- |
+| ![Payment page on a phone](docs/phone-pay.png) | ![Sample bank on a phone](docs/phone-pay-bank.png) | ![Paid order on a phone](docs/phone-pay-done.png) |
 
 ## Commission
 
@@ -195,7 +230,7 @@ Commission is counted as a cost in the profit reports.
 Open an agent in Commission and choose Give login. Send them the link, and they set their own email and password. The link works once and expires in 7 days.
 
 - Agents see product prices and what they earn on each one, but not costs or exact stock.
-- Prices and shipping come from the shop. Agents cannot give a discount or mark an order as paid. The shop confirms bank transfers.
+- Prices and shipping come from the shop. Agents cannot give a discount or mark an order as paid. The shop confirms bank transfers. With online payment on, agents can send the buyer a payment link.
 - An agent can correct or cancel an order until the shop starts on it. After that, only the shop can change it.
 - If the buyer's phone number is already in Customers, the shop's record stays as it is and the agent is not told.
 - Turn off a login on the same page. The agent is logged out, and their orders and commission stay.

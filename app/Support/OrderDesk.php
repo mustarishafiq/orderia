@@ -7,6 +7,7 @@ use App\Models\Listing;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderPart;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockMove;
@@ -75,7 +76,7 @@ class OrderDesk
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
                 'customer_id' => $c->id, 'user_id' => $by?->id, 'from_shop' => $d['from_shop'] ?? false, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
-                'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
+                'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null, 'pay_key' => $d['pay'] === 'online' ? PayDesk::key() : null,
                 'coupon_id' => $k?->id, 'coupon' => $k?->code, 'coupon_off' => $off,
                 'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $less,
                 'total' => $total, 'note' => $d['note'] ?? null,
@@ -331,10 +332,12 @@ class OrderDesk
             self::release($o);
             $o->update(['status' => 'cancelled', 'hold' => null, 'stock_held' => false, 'cancelled_at' => now()]);
             self::log($o->id, $by, 'cancelled', $why);
+            Payment::where('order_id', $o->id)->where('status', 'paid')->whereNull('problem')->update(['problem' => 'void']);
             BuyerDesk::tell([$o->id], 'cancelled');
 
             return true;
         }, 3);
+        $done && PayDesk::shut($o);
         // Stok yang lepas mungkin cukup untuk order lain yang sedang menunggu.
         $done && self::fill(OrderPart::rows()->where('orders.id', $o->id)->pluck('order_parts.product_id')->unique()->all());
 
@@ -351,17 +354,30 @@ class OrderDesk
 
     public static function confirmPaid(Order $o, User $by): void
     {
-        DB::transaction(function () use ($o, $by) {
+        $done = DB::transaction(function () use ($o, $by) {
             $o = self::lock($o);
             if ($o->paid_at || $o->fromMarket() || in_array($o->status, Order::VOID, true)) {
-                return;
+                return false;
             }
             $o->update(['paid_at' => now()]);
             self::log($o->id, $by, 'paid');
             self::check($o);
             // Duit COD masuk selepas parcel sampai, jadi pembeli tak perlu diberitahu.
-            $o->pay === 'bank' && BuyerDesk::tell([$o->id], 'paid');
+            in_array($o->pay, Order::OWES, true) && BuyerDesk::tell([$o->id], 'paid');
+
+            return true;
         }, 3);
+        // Pembeli tak patut boleh bayar lagi melalui pautan lama.
+        $done && PayDesk::shut($o);
+    }
+
+    /** Duit online dah masuk. Dipanggil oleh PayDesk sahaja, dalam transaksi yang dah memegang kunci order ni. */
+    public static function settled(Order $o, string $note): void
+    {
+        $o->update(['pay' => 'online', 'paid_at' => now()]);
+        self::log($o->id, null, 'paidonline', $note);
+        self::check($o);
+        BuyerDesk::tell([$o->id], 'paid');
     }
 
     /** Alamat, courier, tracking dan nota. Barang tak boleh diubah selepas order dibuat. */
@@ -561,7 +577,7 @@ class OrderDesk
             $o->fromMarket() => $o->stock_held ? null : ($o->items()->whereNull('product_id')->exists() ? 'link' : 'stock'),
             $o->courier !== 'self' && ! ($o->address && $o->postcode && $o->city) => 'address',
             ! $o->stock_held => 'stock',
-            $o->pay === 'bank' && ! $o->paid_at => 'unpaid',
+            in_array($o->pay, Order::OWES, true) && ! $o->paid_at => 'unpaid',
             default => null,
         }]);
         // Kalau kedai mahu, order yang dah sedia terus diproses.

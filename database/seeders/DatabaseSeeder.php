@@ -5,10 +5,12 @@ namespace Database\Seeders;
 use App\Models\Coupon;
 use App\Models\CourierLink;
 use App\Models\CourierRule;
+use App\Models\GatewayLink;
 use App\Models\InvoiceLink;
 use App\Models\MarketShop;
 use App\Models\Message;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Promo;
@@ -31,6 +33,8 @@ use App\Support\MarketDesk;
 use App\Support\Message\BuyerText;
 use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
+use App\Support\Pay\Fact;
+use App\Support\PayDesk;
 use App\Support\PickDesk;
 use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
@@ -385,10 +389,28 @@ class DatabaseSeeder extends Seeder
             }
         }
         Carbon::setTestNow($end);
+        $this->online($kedai, $p, $u['nadia'], $end);
+        Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
+    }
+
+    /** Bayaran online dalam mod cubaan: beberapa yang dah dibayar, seorang masih membayar, dan seorang terbayar dua kali. */
+    private function online(Shopfront $f, array $p, User $by, Carbon $end): void
+    {
+        $l = GatewayLink::create(['user_id' => $by->id, 'kind' => 'billplz', 'secret' => 'demo', 'hook' => Str::lower(Str::random(40)), 'test' => true, 'demo' => true]);
+        $f->update(['online' => true]);
+        foreach ([[0, 2, 'fpx'], [8, 1, 'card'], [4, 1, 'fpx'], [5, 2, 'qr'], [2, 3, 'wallet'], [1, 1, 'fpx'], [3, 2, null]] as $i => [$k, $q, $how]) {
+            Carbon::setTestNow($end->copy()->subMinutes(200 - $i * 27)->max($end->copy()->startOfDay()));
+            $o = ShopDesk::buy(['token' => Str::random(40), 'pay' => 'online', 'courier' => 'auto', 'name' => ['Farah Contoh', 'Kumar Contoh', 'Mei Contoh', 'Izzat Contoh', 'Puteri Contoh', 'Jason Contoh', 'Salmah Contoh'][$i], 'phone' => '6011000600'.$i, 'address' => (20 + $i).', Jalan Contoh 5', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor'], [$p[$k]->id => $q]);
+            foreach (range(1, $i === 5 ? 2 : 1) as $n) {
+                $b = Payment::create(['order_id' => $o->id, 'gateway_link_id' => $l->id, 'amount' => $o->total, 'test' => true]);
+                $b->update(['ref' => "DEMO$b->id", 'url' => route('pay.demo', [$o->pay_key, $b->id])]);
+                $how && PayDesk::settle($b, new Fact($b->ref, paid: true, amount: $o->total, test: true, method: $how, at: now()));
+            }
+        }
     }
 
     /** Resit pindahan contoh, dilukis terus supaya tiada gambar orang sebenar. */

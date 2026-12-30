@@ -38,7 +38,7 @@
         <div class="du kom-e"><span><x-ico n="komisen" s="18" />{{ __('Your commission') }}</span><strong data-kom>RM0.00</strong></div>
         <h3>{{ __('Payment') }}</h3>
         <div class="bayar">
-            @foreach ([['cod', 'duit', 'b', __('COD'), __('Pay on delivery')], ['bank', 'bank', 'c', __('Bank transfer'), __('The shop checks the money first')]] as [$v, $i, $w, $t, $h])
+            @foreach ([['cod', 'duit', 'b', __('COD'), __('Pay on delivery')], ['bank', 'bank', 'c', __('Bank transfer'), __('The shop checks the money first')], ...($gerbang ? [['online', 'kad', 'a', __('Online payment'), __('Send the buyer a payment link')]] : [])] as [$v, $i, $w, $t, $h])
             <label><input type="radio" name="pay" value="{{ $v }}" @checked(old('pay', 'cod') === $v)><i class="k{{ $w }}"><x-ico :n="$i" s="22" /></i><span><strong>{{ $t }}</strong><small>{{ $h }}</small></span><em><x-ico n="ok" s="14" w="3" /></em></label>
             @endforeach
         </div>

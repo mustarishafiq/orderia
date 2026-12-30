@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\PayDesk;
 use Illuminate\Database\Eloquent\Model;
 
 /** Tetapan kedai online: alamat awam, cara bayar dan cara hantar. */
@@ -15,11 +16,11 @@ class Shopfront extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['open' => false, 'cod' => true, 'bank' => false, 'deliver' => true, 'pickup' => false];
+    protected $attributes = ['open' => false, 'cod' => true, 'bank' => false, 'online' => false, 'deliver' => true, 'pickup' => false];
 
     protected function casts(): array
     {
-        return ['open' => 'boolean', 'cod' => 'boolean', 'bank' => 'boolean', 'deliver' => 'boolean', 'pickup' => 'boolean'];
+        return ['open' => 'boolean', 'cod' => 'boolean', 'bank' => 'boolean', 'online' => 'boolean', 'deliver' => 'boolean', 'pickup' => 'boolean'];
     }
 
     public static function mine(): ?self
@@ -30,7 +31,8 @@ class Shopfront extends Model
     /** @return list<string> */
     public function pays(): array
     {
-        return array_keys(array_filter(['cod' => $this->cod, 'bank' => $this->bank && $this->bank_account]));
+        // Cara yang tak perlu disemak kedai diletak dulu.
+        return array_keys(array_filter(['online' => $this->online && once(fn () => PayDesk::offered() !== null), 'bank' => $this->bank && $this->bank_account, 'cod' => $this->cod]));
     }
 
     public function url(): string

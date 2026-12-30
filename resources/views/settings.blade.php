@@ -17,6 +17,7 @@
     ['courier', 'lori', __('Courier booking'), $link ? ($link->broken_at ? 2 : 1) : 0, ! $link ? __('EasyParcel is not connected') : 'EasyParcel, '.Str::lcfirst($link->broken_at ? __('Connection expired') : ($link->demo ? __('Trial mode') : __('Connected')))],
     ['warehouses', 'gudang', __('Warehouses'), $gudang->count() > 1 ? 1 : 0, Str::limit($gudang->pluck('name')->implode(', '), 60), trans_choice(':n warehouse|:n warehouses', $gudang->count(), ['n' => $gudang->count()])],
     ['notices', 'hantar', __('Messages to buyers'), $wa?->broken_at ? 2 : ($plan ? 1 : 0), $wa ? ($wa->broken_at ? __('WhatsApp needs to be connected again') : ($wa->demo ? __('WhatsApp in trial mode') : __('WhatsApp connected'))) : __('WhatsApp not connected')],
+    ['gateway', 'kad', __('Online payment'), $gerbang ? ($gerbang->broken_at ? 2 : 1) : 0, $gerbang ? ($gerbang->demo ? __('Trial mode') : $gerbang->name().', '.Str::lcfirst($gerbang->broken_at ? __('Connection expired') : $gerbang->modeName())) : __('Billplz or CHIP is not connected')],
     ['einvoice.link', 'invois', __('e-Invoice'), $ei?->mode ? ($ei->broken_at ? 2 : 1) : 0, 'MyInvois, '.Str::lcfirst($ei?->broken_at ? __('Connection expired') : ($ei?->modeName() ?? __('Not connected')))],
 ])
 <section class="kd"><h2>{{ __('Features and connections') }}</h2>

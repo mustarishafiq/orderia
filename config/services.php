@@ -58,6 +58,12 @@ return [
         'demo' => (bool) env('WHATSAPP_DEMO', false),
     ],
 
+    // Bayaran online. Setiap kedai guna akaun Billplz atau CHIP sendiri, kuncinya disimpan dalam Tetapan.
+    'payments' => [
+        // Bank contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('PAYMENTS_DEMO', false),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

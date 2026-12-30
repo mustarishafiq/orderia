@@ -121,7 +121,7 @@ class ShopDesk
     public static function says(Order $o): array
     {
         $self = $o->courier === 'self';
-        $owe = $o->pay === 'bank' && ! $o->paid_at;
+        $owe = in_array($o->pay, Order::OWES, true) && ! $o->paid_at;
 
         return match ($o->status) {
             'cancelled' => ['silang', 'kn', __('This order is cancelled'), __('Contact the shop if this is wrong.')],
@@ -132,6 +132,7 @@ class ShopDesk
             'processing' => ['kotak', '', __('Your order is being prepared'), __('We are packing your items now.')],
             default => match (true) {
                 $owe && $o->proof => ['jam', 'kn', __('We are checking your payment'), __('Your order moves on once the shop confirms it.')],
+                $owe && $o->pay === 'online' => ['kad', 'kn', __('One step left: payment'), __('Your order is confirmed as soon as the payment goes through.')],
                 $owe => ['bank', 'kn', __('Order received, please pay now'), __('Transfer the exact amount, then send the receipt here.')],
                 default => ['ok', 'hj', __('Thank you, your order is in'), $self ? __('We will tell you when it is ready to collect.') : __('We will prepare it as soon as we can.')],
             },

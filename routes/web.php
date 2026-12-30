@@ -18,6 +18,8 @@ use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PackController;
+use App\Http\Controllers\PayController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PickController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PromotionController;
@@ -72,6 +74,14 @@ Route::prefix('s/{slug}')->where(['slug' => Shopfront::SLUG, 'item' => '[0-9]{1,
         Route::get('orders/{number}/{key}', [ShopController::class, 'order'])->name('shop.order');
         Route::post('orders/{number}/{key}', [ShopController::class, 'proof'])->middleware('throttle:10,1');
     });
+});
+
+// Bayaran online. Pautan ni dihantar kepada pembeli, jadi kuncinya panjang dan rawak.
+Route::prefix('pay/{key}')->where(['key' => '[a-z0-9]{24}', 'payment' => '[0-9]{1,12}'])->middleware('throttle:awam')->group(function () {
+    Route::get('/', [PayController::class, 'show'])->name('pay.show');
+    Route::post('/', [PayController::class, 'start'])->middleware('throttle:bayar')->name('pay.start');
+    Route::get('{payment}', [PayController::class, 'back'])->name('pay.back');
+    Route::match(['get', 'post'], '{payment}/demo', [PayController::class, 'demo'])->name('pay.demo');
 });
 
 Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
@@ -149,6 +159,11 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('messages', [MessageController::class, 'index'])->name('messages');
             Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');
             Route::post('messages/{message}/again', [MessageController::class, 'again'])->middleware('throttle:60,1')->name('messages.again');
+
+            Route::get('payments', [PaymentController::class, 'index'])->name('payments');
+            Route::get('payments/export.csv', [PaymentController::class, 'csv'])->middleware('throttle:10,1')->name('payments.csv');
+            Route::post('payments/{payment}/settle', [PaymentController::class, 'solve'])->whereNumber('payment')->name('payments.solve');
+            Route::post('orders/{order}/payment', [PaymentController::class, 'ask'])->whereNumber('order')->middleware('throttle:20,1')->name('payments.ask');
 
             Route::get('customers', [CustomerController::class, 'index'])->name('customers');
             Route::get('customers/find', [CustomerController::class, 'find'])->middleware('throttle:120,1')->name('customers.find');
@@ -343,6 +358,10 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('settings/messages/whatsapp', [MessageController::class, 'connect'])->middleware('throttle:10,1')->name('notices.connect');
             Route::post('settings/messages/templates', [MessageController::class, 'templates'])->middleware('throttle:10,1')->name('notices.templates');
             Route::delete('settings/messages/whatsapp', [MessageController::class, 'disconnect'])->name('notices.off');
+            Route::get('settings/payments', [PaymentController::class, 'settings'])->name('gateway');
+            Route::post('settings/payments', [PaymentController::class, 'connect'])->middleware('throttle:10,1');
+            Route::put('settings/payments', [PaymentController::class, 'save']);
+            Route::delete('settings/payments', [PaymentController::class, 'disconnect']);
             Route::get('settings/einvoice', [InvoiceLinkController::class, 'show'])->name('einvoice.link');
             Route::put('settings/einvoice', [InvoiceLinkController::class, 'save']);
             Route::post('settings/einvoice', [InvoiceLinkController::class, 'connect'])->middleware('throttle:10,1');

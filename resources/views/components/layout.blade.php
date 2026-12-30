@@ -9,6 +9,7 @@
     $lepas = Gate::check('admin') ? \App\Http\Controllers\MarketController::loose() : 0;
     $xhantar = Gate::check('sales') ? \App\Models\Message::where('status', 'failed')->where('created_at', '>=', now()->subDays(2))->count() : 0;
     $invois = Gate::check('sales') && ($l = \App\Models\InvoiceLink::live()) ? \App\Support\InvoiceDesk::todo($l)['n'] : 0;
+    $bayaran = Gate::check('sales') && (\App\Models\GatewayLink::mine() || \App\Models\Payment::exists()) ? \App\Models\Payment::stuck()->count() : null;
     $lewat = Gate::check('stock') ? \App\Models\Purchase::late()->count() : 0;
     $gudang = Gate::check('stock') && \App\Models\Warehouse::open()->count() > 1;
     $jalan = $gudang ? \App\Models\Transfer::where('status', 'sent')->count() : 0;
@@ -43,6 +44,7 @@
     <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
     <a href="{{ route('cod') }}" @if ($at === 'cod') aria-current="page" @endif><x-ico n="duit" /><span>{{ __('COD money') }}</span>@if ($lambat)<em class="ke" title="{{ __('Late') }}">{{ number_format($lambat) }}</em>@endif</a>
+    @if ($bayaran !== null)<a href="{{ route('payments') }}" @if ($at === 'payments') aria-current="page" @endif><x-ico n="kad" /><span>{{ __('Online payments') }}</span>@if ($bayaran)<em class="ke" title="{{ __('Needs a look') }}">{{ number_format($bayaran) }}</em>@endif</a>@endif
     <a href="{{ route('einvoices') }}" @if ($at === 'einvoices') aria-current="page" @endif><x-ico n="invois" /><span>{{ __('e-Invoice') }}</span>@if ($invois)<em class="kb">{{ number_format($invois) }}</em>@endif</a>
     @if ($komisen)<a href="{{ route('commission') }}" @if ($at === 'commission') aria-current="page" @endif><x-ico n="komisen" /><span>{{ __('Commission') }}</span></a>@endif
     <a href="{{ route('customers') }}" @if ($at === 'customers') aria-current="page" @endif><x-ico n="orang" /><span>{{ __('Customers') }}</span></a>
