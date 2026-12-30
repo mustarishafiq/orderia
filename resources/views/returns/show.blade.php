@@ -27,7 +27,7 @@
         </form>
         @else
         <section class="kd"><h2>{{ __('Products') }}</h2><div class="baris">@foreach ($r->items as $i)
-            <div class="pr"><x-pic :p="$i->item->product" :name="$i->item->name" s="52" /><div><strong>{{ $i->item->name }}</strong><span class="kelabu">{{ $i->item->variant ? $i->item->variant.', ' : '' }}{{ __(':n units', ['n' => $i->qty]) }}</span>
+            <div class="pr"><x-pic :p="$i->item->product" :name="$i->item->name" s="52" /><div><strong>{{ $i->item->name }}</strong><span class="kelabu">{{ $i->item->variant ? $i->item->variant.', ' : '' }}{{ trans_choice(':n unit|:n units', (int) $i->qty, ['n' => $i->qty]) }}</span>
             @if ($r->received_at)<div class="cip-st">@if ($i->good)<span class="st b-ok">{{ __('Good') }} {{ $i->good }}</span>@endif @if ($i->damaged)<span class="st s-out">{{ __('Damaged') }} {{ $i->damaged }}</span>@endif @if ($i->missing())<span class="st b-low">{{ __(':n not in the parcel', ['n' => $i->missing()]) }}</span>@endif</div>@endif</div><strong>{{ rm($i->qty * $i->item->price) }}</strong></div>
         @endforeach</div>
         @if ($r->status === 'waiting')<p class="catat">{{ __('The store checks the parcel in when it arrives.') }}</p>@endif</section>

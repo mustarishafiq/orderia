@@ -13,7 +13,8 @@
         $top = paksi($v);
         $pt = fn ($i, $n) => round($i / 23 * 1000, 1).','.round(200 - $n / $div / $top * 200, 1);
         $line = fn ($r, $to) => implode(' ', array_map(fn ($i) => $pt($i, $r[$i]), range(0, $to)));
-        return ['a' => $line($a, $h), 'b' => $line($b, 23), 'fill' => "0,200 ".$line($a, $h).' '.round($h / 23 * 1000, 1).',200', 'x' => $h / 23 * 100, 'y' => 100 - $a[$h] / $div / $top * 100,
+        // Jam sekarang belum habis, jadi hujungnya putus-putus supaya tak nampak macam jualan jatuh.
+        return ['a' => $line($a, max(0, $h - 1)), 'c' => $h ? $pt($h - 1, $a[$h - 1]).' '.$pt($h, $a[$h]) : '', 'b' => $line($b, 23), 'fill' => '0,200 '.$line($a, max(0, $h - 1)).' '.round(max(0, $h - 1) / 23 * 1000, 1).',200', 'x' => $h / 23 * 100, 'y' => 100 - $a[$h] / $div / $top * 100,
             'ticks' => array_map(fn ($f) => number_format($top * $f), [1, .75, .5, .25, 0]), 'av' => $a, 'bv' => $b];
     };
     $g = ['n' => $draw('n'), 'rm' => $draw('rm')];
@@ -45,7 +46,7 @@
             <div class="gk">
                 <svg viewBox="0 0 1000 200" preserveAspectRatio="none"><defs><linearGradient id="g{{ $k }}" x2="0" y2="1"><stop stop-color="#0d9486" stop-opacity=".34"/><stop offset="1" stop-color="#0d9486" stop-opacity=".02"/></linearGradient></defs>
                     @foreach ([0, 50, 100, 150, 200] as $y)<path class="grid" d="M0 {{ $y }}H1000"/>@endforeach
-                    <polygon points="{{ $x['fill'] }}" fill="url(#g{{ $k }})"/><polyline class="lb" points="{{ $x['b'] }}"/><polyline class="la" points="{{ $x['a'] }}"/></svg>
+                    <polygon points="{{ $x['fill'] }}" fill="url(#g{{ $k }})"/><polyline class="lb" points="{{ $x['b'] }}"/><polyline class="la" points="{{ $x['a'] }}"/><polyline class="la lc" points="{{ $x['c'] }}"/></svg>
                 <i class="titik" style="left: {{ $x['x'] }}%; top: {{ $x['y'] }}%"></i>
                 <div class="hv">@for ($i = 0; $i < 24; $i++)<span tabindex="-1"><em @class(['kanan' => $i > 15])><b>{{ sprintf('%02d:00', $i) }}</b>@if ($i <= $h)<span>{{ __('Today') }} {{ $k === 'rm' ? rm($x['av'][$i]) : $x['av'][$i] }}</span>@endif<span>{{ __('Yesterday') }} {{ $k === 'rm' ? rm($x['bv'][$i]) : $x['bv'][$i] }}</span></em></span>@endfor</div>
             </div>
@@ -61,7 +62,7 @@
         <div class="susun" aria-hidden="true">@foreach ($today['channels'] as $c)<i style="flex: {{ max(1, $c['rm']) }}; background: {{ $c['color'] }}"></i>@endforeach</div>
         <div class="baris">
             @foreach ($today['channels'] as $c)
-            <a class="sal" href="{{ route('orders', ['tab' => 'all', 'channel' => $c['key']]) }}"><x-tanda :c="$c" s="36" /><div><div class="du"><strong>{{ $c['name'] }}</strong><strong>{{ rm($c['rm']) }}</strong></div><div class="bar"><i style="width: {{ $c['pct'] }}%; background: {{ $c['color'] }}"></i></div><div class="du kelabu"><span>{{ __(':n orders', ['n' => number_format($c['n'])]) }}</span><span>{{ $c['pct'] }}%</span></div></div></a>
+            <a class="sal" href="{{ route('orders', ['tab' => 'all', 'channel' => $c['key']]) }}"><x-tanda :c="$c" s="36" /><div><div class="du"><strong>{{ $c['name'] }}</strong><strong>{{ rm($c['rm']) }}</strong></div><div class="bar"><i style="width: {{ $c['pct'] }}%; background: {{ $c['color'] }}"></i></div><div class="du kelabu"><span>{{ trans_choice(':n order|:n orders', (int) $c['n'], ['n' => number_format($c['n'])]) }}</span><span>{{ $c['pct'] }}%</span></div></div></a>
             @endforeach
         </div>
         @endif
@@ -72,7 +73,7 @@
         <div class="kh"><h2>{{ __('Best sellers') }}</h2><span class="kelabu">{{ __('Last 7 days') }}</span></div>
         <div class="baris">
             @forelse ($best as $p)
-            <div class="pr"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant ? $p->variant.', ' : '' }}{{ __(':n units', ['n' => number_format($p->qty)]) }}</span></div><strong>{{ rm($p->rm) }}</strong></div>
+            <div class="pr"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant ? $p->variant.', ' : '' }}{{ trans_choice(':n unit|:n units', (int) $p->qty, ['n' => number_format($p->qty)]) }}</span></div><strong>{{ rm($p->rm) }}</strong></div>
             @empty
             <p class="kosong"><x-ico n="kotak" s="30" />{{ __('No sales in the last 7 days.') }}</p>
             @endforelse

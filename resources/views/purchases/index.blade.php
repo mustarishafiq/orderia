@@ -11,7 +11,7 @@
     @php($got = $p->items->sum('got'))
     <div @class(['tb', 'tb-b', 'tiada-h' => ! $admin])>
         <div class="b1"><a class="ln" href="{{ route('purchases.show', $p) }}">{{ $p->code() }}</a><span class="kelabu">{{ $p->supplier?->name ?? __('No supplier yet') }}</span></div>
-        <div class="b2"><div class="tindih">@foreach ($p->items->take(3) as $i)<x-pic :p="$i->product" s="38" />@endforeach</div><span>{{ trans_choice(':n product|:n products', $p->items->count(), ['n' => $p->items->count()]) }}<small class="kelabu">{{ __(':n units', ['n' => number_format($qty)]) }}</small></span></div>
+        <div class="b2"><div class="tindih">@foreach ($p->items->take(3) as $i)<x-pic :p="$i->product" s="38" />@endforeach</div><span>{{ trans_choice(':n product|:n products', $p->items->count(), ['n' => $p->items->count()]) }}<small class="kelabu">{{ trans_choice(':n unit|:n units', (int) $qty, ['n' => number_format($qty)]) }}</small></span></div>
         <div class="b3"><span>{{ __(':a of :b', ['a' => number_format($got), 'b' => number_format($qty)]) }}</span><div class="bar"><i class="b-ok" style="width: {{ $qty ? round($got / $qty * 100) : 0 }}%"></i></div></div>
         <div class="b4"><small>{{ __('Expected') }}</small><span @class(['turun' => $p->isLate()])>{{ $p->expect_on ? tarikh($p->expect_on) : '-' }}</span></div>
         @if ($admin)<div class="b5"><strong>{{ rm($p->total) }}</strong>@unless (in_array($p->status, ['draft', 'cancelled']))<small @class(['naik' => $p->paid_at, 'kelabu' => ! $p->paid_at])>{{ $p->paid_at ? __('Paid') : __('Not paid') }}</small>@endunless</div>@endif

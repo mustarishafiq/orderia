@@ -1,7 +1,7 @@
 <x-layout :title="__('COD money')" at="cod">
 @if ($tab !== 'paid' && $couriers->isNotEmpty())
 <nav class="hutang" aria-label="{{ __('Courier') }}">
-    @foreach ($couriers as $x)<a href="{{ route('cod', ['tab' => $tab, 'courier' => $x->key]) }}" @if ($x->key === $c->key) aria-current="true" @endif><span class="nk"><x-tanda :c="(array) $x" s="32" /><strong>{{ __($x->name) }}</strong></span><b>{{ rm($x->rm) }}</b><span class="du"><span class="kelabu">{{ __(':n orders', ['n' => number_format($x->n)]) }}</span>@if ($x->late)<span class="st s-out">{{ __(':n late', ['n' => number_format($x->late)]) }}</span>@endif</span></a>@endforeach
+    @foreach ($couriers as $x)<a href="{{ route('cod', ['tab' => $tab, 'courier' => $x->key]) }}" @if ($x->key === $c->key) aria-current="true" @endif><span class="nk"><x-tanda :c="(array) $x" s="32" /><strong>{{ __($x->name) }}</strong></span><b>{{ rm($x->rm) }}</b><span class="du"><span class="kelabu">{{ trans_choice(':n order|:n orders', (int) $x->n, ['n' => number_format($x->n)]) }}</span>@if ($x->late)<span class="st s-out">{{ __(':n late', ['n' => number_format($x->late)]) }}</span>@endif</span></a>@endforeach
 </nav>
 @endif
 <section class="kd jadual-kd">

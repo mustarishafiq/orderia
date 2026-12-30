@@ -304,6 +304,10 @@ final class Bell
             [InvoiceLink::live(), 'invoice', 'invois', 'MyInvois', __('e-Invoices are not sent until it is connected again'), 'einvoice.link']] as [$l, $k, $icon, $name, $text, $to]) {
             $l?->broken_at && $out[] = $cut($k, $icon, $name, $text, route($to), Carbon::parse($l->broken_at));
         }
+        if ($this->me->operator && ($x = BackupDesk::trouble())) {
+            [$why, $b] = $x;
+            $out[] = self::row('backup', 'me', 'kotak', ['failed' => __('The last backup failed'), 'late' => __('No new backup in over a day'), 'copy' => __('The copy outside this server failed')][$why], __('If the server breaks now, new data is lost'), route('owner.backups'), 1, (int) $b?->id) + ['label' => __('System backup'), 'count' => $why === 'late' ? __('Late') : __('Failed')];
+        }
         if ($n = $this->nums['loose']) {
             $out[] = self::row('loose', 'ku', 'sambung', self::c(__('1 marketplace product is not matched|:n marketplace products are not matched'), $n), __('Stock is not sent for it yet'), route('market'), $n, (int) Listing::shown()->whereNull('product_id')->max('id'));
         }

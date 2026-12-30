@@ -15,8 +15,8 @@
         <label class="md">{{ __('Postcode') }}<input name="postcode" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" value="{{ $v('postcode') }}"></label>
         <label class="md">{{ __('City') }}<input name="city" required maxlength="50" value="{{ $v('city') }}"></label>
         <label class="md pj">{{ __('State') }}<select name="state" required><option value="">{{ __('Choose a state') }}</option>@foreach (config('orderia.states') as $s)<option @selected($v('state') === $s)>{{ $s }}</option>@endforeach</select></label>
-        <label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" value="{{ nomborTelefon($v('phone')) }}"></label>
-        <label class="md"><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" value="{{ $v('email') }}"></label>
+        <label class="md penuh-k">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" value="{{ nomborTelefon($v('phone')) }}"></label>
+        <label class="md penuh-k"><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" value="{{ $v('email') }}"></label>
         <label class="md pj"><span>{{ __('Count sales from') }} <small>{{ __('earlier sales are left out') }}</small></span><input name="since" type="date" required value="{{ old('since', $l->since?->format('Y-m-d')) }}"></label>
     </div>
     <label class="suis ei-auto"><input type="checkbox" role="switch" name="auto" value="1" @checked($errors->any() ? old('auto') : $l->auto)><span>{{ __('Send by itself') }}<small>{{ __('The monthly e-Invoice on the 3rd, and a note for each refund.') }}</small></span></label>

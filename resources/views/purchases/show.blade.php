@@ -39,7 +39,7 @@
         <section class="kd"><h2>{{ __('Products') }}</h2>
             <div class="baris">@foreach ($p->items as $i)<div class="pr"><x-pic :p="$i->product" s="52" /><div><strong>{{ $i->product->name }}</strong><span class="kelabu">{{ $i->product->variant ? $i->product->variant.', ' : '' }}{{ $i->product->sku }}</span>
                 @if ($i->got || $i->damaged || $p->isComing())<div class="cip-st"><span class="st {{ $i->left() ? '' : 'b-ok' }}">{{ __(':a of :b arrived', ['a' => number_format($i->got), 'b' => number_format($i->qty)]) }}</span>@if ($i->damaged)<span class="st s-out">{{ __('Damaged') }} {{ number_format($i->damaged) }}</span>@endif</div>@endif</div>
-                @if ($admin)<span class="kali">{{ number_format($i->qty) }} x {{ rm($i->cost) }}</span><strong>{{ rm($i->qty * $i->cost) }}</strong>@else<strong>{{ __(':n units', ['n' => number_format($i->qty)]) }}</strong>@endif</div>@endforeach</div>
+                @if ($admin)<span class="kali">{{ number_format($i->qty) }} x {{ rm($i->cost) }}</span><strong>{{ rm($i->qty * $i->cost) }}</strong>@else<strong>{{ trans_choice(':n unit|:n units', (int) $i->qty, ['n' => number_format($i->qty)]) }}</strong>@endif</div>@endforeach</div>
             @if ($admin)<div class="jumlah"><div class="du"><span>{{ __('Products') }}</span><span>{{ rm($p->subtotal) }}</span></div><div class="du"><span>{{ __('Shipping') }}</span><span>{{ rm($p->shipping) }}</span></div>@if ($tiada)<div class="du"><span>{{ __('Did not arrive') }}</span><span>{{ rm(-$tiada) }}</span></div>@endif<div class="du besar"><strong>{{ __('Total') }}</strong><strong>{{ rm($p->total) }}</strong></div></div>@endif
         </section>
     </div>
@@ -55,7 +55,7 @@
             @else<button class="bt l besar jarak-a" data-buka="p-bayar"><x-ico n="duit" />{{ __('Record payment') }}</button>@endif</section>
         @endif
         @if ($p->receipts->isNotEmpty())
-        <section class="kd"><h2>{{ __('Deliveries') }}</h2><ol class="sejarah">@foreach ($p->receipts as $x)<li><i></i><div><strong>{{ __(':n units', ['n' => number_format($x->good)]) }}@if ($x->damaged), {{ __(':n damaged', ['n' => number_format($x->damaged)]) }}@endif</strong>@if ($x->note)<p>{{ $x->note }}</p>@endif<span class="kelabu">{{ $gudang->isNotEmpty() && $x->warehouse ? $x->warehouse->name.', ' : '' }}{{ $x->user?->name ?? '-' }}, {{ bila($x->created_at) }}</span></div></li>@endforeach</ol></section>
+        <section class="kd"><h2>{{ __('Deliveries') }}</h2><ol class="sejarah">@foreach ($p->receipts as $x)<li><i></i><div><strong>{{ trans_choice(':n unit|:n units', (int) $x->good, ['n' => number_format($x->good)]) }}@if ($x->damaged), {{ __(':n damaged', ['n' => number_format($x->damaged)]) }}@endif</strong>@if ($x->note)<p>{{ $x->note }}</p>@endif<span class="kelabu">{{ $gudang->isNotEmpty() && $x->warehouse ? $x->warehouse->name.', ' : '' }}{{ $x->user?->name ?? '-' }}, {{ bila($x->created_at) }}</span></div></li>@endforeach</ol></section>
         @endif
     </div>
 </div>

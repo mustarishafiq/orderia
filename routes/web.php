@@ -5,6 +5,7 @@ use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutomationController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CodController;
@@ -141,6 +142,9 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::post('plans', [OwnerController::class, 'savePlan'])->name('owner.plan.new');
         Route::put('plans/{plan}', [OwnerController::class, 'savePlan'])->whereNumber('plan')->name('owner.plan');
         Route::delete('plans/{plan}', [OwnerController::class, 'dropPlan'])->whereNumber('plan');
+        Route::get('backups', [BackupController::class, 'index'])->name('owner.backups');
+        Route::post('backups', [BackupController::class, 'store'])->middleware('throttle:6,1');
+        Route::post('backups/{backup}', [BackupController::class, 'download'])->whereNumber('backup')->middleware('throttle:10,1')->name('owner.backup');
         Route::get('settings', [OwnerController::class, 'settings'])->name('owner.settings');
         Route::put('settings', [OwnerController::class, 'save']);
         Route::post('settings/power', [OwnerController::class, 'power'])->name('owner.power');

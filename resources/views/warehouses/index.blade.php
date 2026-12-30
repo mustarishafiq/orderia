@@ -15,7 +15,7 @@
     @forelse ($moves as $t)
     @php([$nama, $warna] = $t->stage())
     <a class="pd" href="{{ route('transfers.show', $t) }}"><span class="tindih">@foreach ($t->items->take(3) as $i)<x-pic :p="$i->product" s="42" />@endforeach</span>
-        <div class="pd-n"><strong>{{ $t->from->name }}<x-ico n="kanan" s="16" />{{ $t->to->name }}</strong><span class="kelabu">{{ $t->code() }}, {{ __(':n units', ['n' => number_format($t->items->sum('qty'))]) }}, {{ bila($t->created_at) }}</span></div><span class="st {{ $warna }}">{{ $nama }}</span><x-ico n="kanan" s="18" /></a>
+        <div class="pd-n"><strong>{{ $t->from->name }}<x-ico n="kanan" s="16" />{{ $t->to->name }}</strong><span class="kelabu">{{ $t->code() }}, {{ trans_choice(':n unit|:n units', (int) $t->items->sum('qty'), ['n' => number_format($t->items->sum('qty'))]) }}, {{ bila($t->created_at) }}</span></div><span class="st {{ $warna }}">{{ $nama }}</span><x-ico n="kanan" s="18" /></a>
     @empty<div class="kosong"><x-ico n="pindah" s="34" /><strong>{{ __('Nothing has been moved yet') }}</strong><p>{{ __('Move stock when one warehouse runs low and another has plenty.') }}</p></div>@endforelse
     {{ $moves->links('pager') }}
 </section>

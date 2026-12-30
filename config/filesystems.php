@@ -60,6 +60,22 @@ return [
             'report' => false,
         ],
 
+        // Salinan sandaran di luar server: Cloudflare R2, Backblaze B2, Amazon S3 atau yang serasi.
+        'offsite' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_S3_KEY'),
+            'secret' => env('BACKUP_S3_SECRET'),
+            'region' => env('BACKUP_S3_REGION', 'auto'),
+            'bucket' => env('BACKUP_S3_BUCKET'),
+            'endpoint' => env('BACKUP_S3_ENDPOINT') ?: null,
+            'use_path_style_endpoint' => (bool) env('BACKUP_S3_ENDPOINT'),
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'http' => ['connect_timeout' => 15],
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

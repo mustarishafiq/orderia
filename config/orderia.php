@@ -2,6 +2,9 @@
 
 return [
 
+    // Sandaran harian. days: simpan semua, weeks: selepas itu satu seminggu.
+    'backup' => ['path' => env('BACKUP_PATH'), 'password' => env('BACKUP_PASSWORD'), 'days' => (int) env('BACKUP_DAYS', 7), 'weeks' => (int) env('BACKUP_WEEKS', 4)],
+
     // Tempat order datang. 'manual' bermaksud boleh dipilih masa buat order sendiri.
     'channels' => [
         'whatsapp' => ['name' => 'WhatsApp', 'mark' => 'W', 'color' => '#17824a', 'manual' => true],

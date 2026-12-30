@@ -22,7 +22,7 @@
             <div class="du" data-jimat-b><span data-lebih="{{ __('Costs more than separately') }}">{{ __('Customer saves') }}</span><strong></strong></div>
             <div class="du"><span>{{ __('Cost of the goods') }}</span><span data-kos-b></span></div>
             <div class="du besar"><strong data-rugi="{{ __('Loss per bundle') }}">{{ __('Profit per bundle') }}</strong><strong data-untung-b></strong></div></div>
-        <p class="nota-kos hijau"><x-ico n="stok" s="18" /><span><b data-boleh-b></b> {{ __('bundles can be sold with the stock you have now.') }}</span></p>
+        <p class="nota-kos hijau" data-ada-b><x-ico n="stok" s="18" /><span><b data-boleh-b></b> {{ __('bundles can be sold with the stock you have now.') }}</span></p>
         <button class="bt h besar" data-simpan><x-ico n="ok" />{{ __('Save bundle') }}</button>
         @if ($p->exists)<p class="kelabu">{{ __('Orders already made keep the old contents.') }}</p>@endif
     </section>

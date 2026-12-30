@@ -51,11 +51,11 @@
     </section>
     <section class="kd"><h2>{{ __('Sales by channel') }}</h2>
         <div class="baris">@forelse ($channels as $c)
-            <div class="sal"><x-tanda :c="(array) $c" s="38" /><div><div class="du"><strong>{{ $c->name }}</strong><strong>{{ rm($c->sales) }}</strong></div><div class="bar"><i style="width: {{ max(0, $c->sales / $max * 100) }}%; background: {{ $c->color }}"></i></div><div class="du kelabu"><span>{{ __(':n orders', ['n' => number_format($c->n)]) }}</span>@if ($admin)<span>{{ __('Profit :rm', ['rm' => rm($c->profit)]) }}</span>@endif</div></div></div>
+            <div class="sal"><x-tanda :c="(array) $c" s="38" /><div><div class="du"><strong>{{ $c->name }}</strong><strong>{{ rm($c->sales) }}</strong></div><div class="bar"><i style="width: {{ max(0, $c->sales / $max * 100) }}%; background: {{ $c->color }}"></i></div><div class="du kelabu"><span>{{ trans_choice(':n order|:n orders', (int) $c->n, ['n' => number_format($c->n)]) }}</span>@if ($admin)<span>{{ __('Profit :rm', ['rm' => rm($c->profit)]) }}</span>@endif</div></div></div>
             @empty<p class="kosong"><x-ico n="order" s="30" />{{ __('No orders in this period.') }}</p>@endforelse</div></section>
     <section class="kd"><div class="kh"><h2>{{ __('Best sellers') }}</h2><a class="ln" href="{{ route('reports', $period + ['tab' => 'products']) }}">{{ __('All products') }}<x-ico n="kanan" s="16" /></a></div>
         <div class="baris">@forelse ($best as $x)
-            <div class="pr"><x-pic :p="$photos[$x->id]" s="48" /><div><strong>{{ $photos[$x->id]->name }}</strong><span class="kelabu">{{ $photos[$x->id]->variant ? $photos[$x->id]->variant.', ' : '' }}{{ __(':n units', ['n' => number_format($x->units)]) }}</span></div><strong>{{ rm($x->sales) }}</strong></div>
+            <div class="pr"><x-pic :p="$photos[$x->id]" s="48" /><div><strong>{{ $photos[$x->id]->name }}</strong><span class="kelabu">{{ $photos[$x->id]->variant ? $photos[$x->id]->variant.', ' : '' }}{{ trans_choice(':n unit|:n units', (int) $x->units, ['n' => number_format($x->units)]) }}</span></div><strong>{{ rm($x->sales) }}</strong></div>
             @empty<p class="kosong"><x-ico n="kotak" s="30" />{{ __('No orders in this period.') }}</p>@endforelse</div></section>
 </div>
 @endif

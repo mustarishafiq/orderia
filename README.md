@@ -11,6 +11,7 @@
 - **Notifications** under a bell on every page: problem orders, low stock, late COD money, disconnected marketplaces, and what came in over the last 24 hours. They are grouped, so a thousand new orders are one line, and they clear themselves once solved. Each person chooses what to see, and can also get urgent alerts, new orders and a morning summary on their phone or by email.
 - **Activity log** for the admin: who changed a price, stock, an order, a staff role or a setting, when, and what it was before. Logins and data downloads are listed too. The same work by one person within an hour is one line, so packing a thousand orders never hides a changed price. Automatic work is left out, and passwords, keys, bank accounts and customer details are only noted as changed, never copied. Entries cannot be edited, and are cleared after two years.
 - **Two-step login** with a free authenticator app: a 6-digit code after the password, plus 8 backup codes for a lost phone. Each person turns it on in My account, and an admin can require it for all staff. No SMS and no outside service.
+- **Automatic backups** every day at 3 am, holding the database and every photo. Each file is opened and compared before it counts as good. Copies can go to S3-compatible storage and be locked with a password, and one command restores them
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
@@ -326,6 +327,25 @@ php artisan orderia:two-step-off you@example.com
 ```
 
 Codes depend on the clock, so keep the server's time synchronised. The secrets are encrypted with `APP_KEY`: changing that key locks these accounts out until the command above is run.
+
+## Backups
+
+Every day at 3 am, `orderia:backup` copies the database and every photo into one zip in `storage/app/backups`. It works while orders keep coming in. The zip is read back and compared with the original before it counts as done, and login sessions are left out. The last 7 days are kept, then one a week for 4 weeks; change that with `BACKUP_DAYS` and `BACKUP_WEEKS`. Only the system owner can see the list, make one now or download one, under Subscriptions, Backups. A failed backup, or no new backup for 36 hours, shows in the owner's notifications.
+
+![Backups](docs/backups.png)
+
+A backup on the same server is lost with that server. To also send each one somewhere else, fill in `BACKUP_S3_BUCKET`, `BACKUP_S3_KEY`, `BACKUP_S3_SECRET`, `BACKUP_S3_ENDPOINT` and `BACKUP_S3_REGION` in `.env`. Any S3-compatible storage works, such as Cloudflare R2, Backblaze B2 or Amazon S3. Set `BACKUP_PASSWORD` as well, and the files are encrypted with AES-256.
+
+Keep `APP_KEY` and `BACKUP_PASSWORD` written down somewhere else. `APP_KEY` is not in the backup, and without it the marketplace, courier, WhatsApp and payment connections and two-step login cannot be read.
+
+To put a backup back, run this on the server:
+
+```bash
+php artisan orderia:restore                                # lists what there is
+php artisan orderia:restore orderia-20270101-030000.zip    # asks first, then restores
+```
+
+The system goes into maintenance mode while it runs, and everyone has to log in again. The database from before is moved aside as `database.sqlite.before-…`, not deleted. Automatic backup works with SQLite, the default. With another database, use its own backup tool.
 
 ## Import orders and products from Excel
 

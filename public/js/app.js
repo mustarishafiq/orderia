@@ -463,7 +463,7 @@ if (set) {
     // Isi satu bundle mesti datang dari gudang yang sama, jadi kira setiap gudang dulu.
     const ada2 = all.map(([d, n]) => JSON.parse(d.ada).map(x => n ? Math.floor(x / n) : 0));
     put('boleh-b', (all.length ? ada2[0].reduce((t, _, g) => t + Math.min(...ada2.map(x => x[g])), 0) : 0).toLocaleString('en'));
-    $('[data-kosong-b]', set).hidden = all.length > 0; opts.forEach(o => o.setAttribute('aria-pressed', !!has(o.dataset.id))); $('[data-simpan]', set).disabled = all.reduce((t, [, n]) => t + n, 0) < 2;
+    $('[data-kosong-b]', set).hidden = all.length > 0; $('[data-ada-b]', set).hidden = !all.length; opts.forEach(o => o.setAttribute('aria-pressed', !!has(o.dataset.id))); $('[data-simpan]', set).disabled = all.reduce((t, [, n]) => t + n, 0) < 2;
   };
   const add = (id, n) => {
     const o = opts.find(o => o.dataset.id === String(id)); if (!o || has(id)) return;
