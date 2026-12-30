@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Auth;
 class SetTenant
 {
     /** Masih boleh dibuat walaupun langganan dah tamat. */
-    private const ALWAYS = ['logout', 'account', 'billing', 'billing/*', 'owner', 'owner/*', 'orders/labels'];
+    private const ALWAYS = ['logout', 'account', 'alerts', 'alerts/*', 'billing', 'billing/*', 'owner', 'owner/*', 'orders/labels'];
 
     /** Halaman GET yang menyambung akaun baru. */
     private const MAKES = ['market.callback', 'courier.callback'];

@@ -8,6 +8,7 @@
 
 - **Getting started guide** for new shops. Five steps lead from the shop's details to its first parcel, and each one ticks itself off from what is really in the shop. Marketplaces can be skipped, and the guide can be hidden and opened again from Settings.
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
+- **Notifications** under a bell on every page: problem orders, low stock, late COD money, disconnected marketplaces, and what came in over the last 24 hours. They are grouped, so a thousand new orders are one line, and they clear themselves once solved. Each person chooses what to see.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
@@ -43,6 +44,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 
 ![Getting started guide of a new shop](docs/guide.png)
 
+![Notifications under the bell](docs/notifications.png)
+
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
@@ -54,6 +57,10 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Warehouses and the stock moving between them](docs/warehouses.png)
 
 ![Scanning products into a parcel](docs/pack.png)
+
+| Phone: bell | Phone: notifications | Phone: choosing them |
+| --- | --- | --- |
+| ![Unread count on a phone](docs/phone-bell.png) | ![Notifications on a phone](docs/phone-notifications.png) | ![Choosing notifications on a phone](docs/phone-notification-settings.png) |
 
 | Phone: new shop | Phone: step done | Phone: first order in |
 | --- | --- | --- |

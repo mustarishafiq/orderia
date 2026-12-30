@@ -3,14 +3,9 @@
     $me = auth()->user();
     // Ejen luar dapat menu sendiri, dan angka kedai tak dikira langsung untuk dia.
     $ejen = Gate::check('agent');
-    $bil = $ejen ? [] : \App\Support\Dashboard::counts();
-    $pulang = $ejen ? 0 : \App\Support\Dashboard::returns()['todo'];
-    $lambat = Gate::check('sales') ? \App\Support\CodDesk::late()->count() : 0;
-    $lepas = Gate::check('admin') ? \App\Http\Controllers\MarketController::loose() : 0;
-    $xhantar = Gate::check('sales') ? \App\Models\Message::where('status', 'failed')->where('created_at', '>=', now()->subDays(2))->count() : 0;
-    $invois = Gate::check('sales') && ($l = \App\Models\InvoiceLink::live()) ? \App\Support\InvoiceDesk::todo($l)['n'] : 0;
-    $bayaran = Gate::check('sales') && (\App\Models\GatewayLink::mine() || \App\Models\Payment::exists()) ? \App\Models\Payment::stuck()->count() : null;
-    $lewat = Gate::check('stock') ? \App\Models\Purchase::late()->count() : 0;
+    $loceng = $ejen ? null : \App\Support\Bell::of(request());
+    $kira = $loceng?->nums;
+    [$bil, $pulang, $lambat, $lepas, $xhantar, $invois, $bayaran, $lewat] = $ejen ? [[], 0, 0, 0, 0, 0, null, 0] : [$kira['orders'], $kira['returns'], $kira['cod'], $kira['loose'], $kira['unsent'], $kira['invoice']['n'] ?? 0, $kira['stuck'], $kira['purchases']];
     $gudang = Gate::check('stock') && \App\Models\Warehouse::open()->count() > 1;
     $jalan = $gudang ? \App\Models\Transfer::where('status', 'sent')->count() : 0;
     $komisen = Gate::check('admin') || (Gate::check('sales') && \App\Models\Seller::mine($me));
@@ -71,6 +66,7 @@
         <h1>{{ $title }}</h1>
         @if ($ejen && $at !== 'create')<a class="bt h baru" href="{{ route('my.create') }}"><x-ico n="tambah" />{{ __('New order') }}</a>@endif
         @if (! in_array($at, ['create', 'counter'], true) && Gate::check('sales'))<a class="bt h baru" href="{{ route('orders.create') }}"><x-ico n="tambah" />{{ __('Manual order') }}</a>@endif
+        @if ($loceng)<x-loceng :b="$loceng" />@endif
         <a class="saya" href="{{ route('account') }}" aria-label="{{ __('My account') }}" @if ($at === 'account') aria-current="page" @endif><x-muka :u="$me" /><span><strong>{{ $me->name }}</strong><small>{{ $me->team->name }}</small></span></a>
     </header>
     <main id="isi"><x-langganan :at="$at" /><x-mesej /><x-panduan-siap :at="$at" />{{ $slot }}</main>
@@ -89,5 +85,6 @@
     <button type="button" data-menu aria-controls="menu"><x-ico n="menu" s="22" />{{ __('Menu') }}</button>
     @endif
 </nav>
+@if ($loceng)<x-loceng-panel :b="$loceng" />@endif
 </body>
 </html>

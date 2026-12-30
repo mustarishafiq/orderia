@@ -43,6 +43,24 @@ function stock(kind, d) {
   $('p [data-nama]', p).textContent = d.nama; $('p [data-ada]', p).textContent = d.ada; $(`[value=${kind}]`, f).checked = true; f.qty.value = d.qty || ''; open('p-laras'); f.qty.focus();
 }
 
+/* ---------- loceng notis ---------- */
+const loceng = $('[data-loceng]');
+if (loceng) {
+  const p = $('#p-loceng'), bil = $('[data-bil]', loceng), nama = document.title, tok = loceng.dataset.kunci; let n = +bil.dataset.bil, last = Date.now(), t;
+  const set = x => { if (x > n) { loceng.classList.remove('bunyi'); void loceng.offsetWidth; loceng.classList.add('bunyi'); } n = x; bil.textContent = x > 9 ? '9+' : x; bil.hidden = !x; document.title = x ? `(${x}) ${nama}` : nama; };
+  if (n) document.title = `(${n}) ${nama}`;
+  loceng.addEventListener('click', () => {
+    p.showModal(); p.scrollTop = 0; if (!n) return; set(0); last = Date.now();
+    fetch(loceng.dataset.seen, { method: 'POST', keepalive: true, headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': tok }, body: JSON.stringify({ seen: JSON.parse($('[data-loceng-isi]', p).dataset.tanda) }) }).catch(() => {});
+  });
+  // Dibaca semula setiap minit, hanya bila halaman ni sedang dilihat dan loceng tertutup.
+  const baca = async () => {
+    if (document.hidden || p.open || Date.now() - last < 55000) return; last = Date.now();
+    try { const r = await fetch(loceng.dataset.loceng, { headers: { Accept: 'application/json' } }); if (r.status === 401 || r.status === 403) return clearInterval(t); if (!r.ok) return; const j = await r.json(); if (p.open) return; $('[data-loceng-isi]', p).outerHTML = j.html; set(j.n); } catch {}
+  };
+  t = setInterval(baca, 60000); document.addEventListener('visibilitychange', baca);
+}
+
 /* Kalau borang dalam panel ditolak, buka semula panel itu bersama mesejnya. */
 const KEY = 'panel-akhir', bad = $('.mesej.salah'), last = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY);
 const fromHash = () => /^#p-[\w-]+$/.test(location.hash) && open(location.hash.slice(1));

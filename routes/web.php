@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgentController;
+use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\BillingController;
@@ -90,6 +91,11 @@ Route::prefix('pay/{key}')->where(['key' => '[a-z0-9]{24}', 'payment' => '[0-9]{
 Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('logout', [AuthController::class, 'leave'])->name('logout');
     Route::get('/', HomeController::class)->name('home');
+    Route::middleware('can:staff')->prefix('alerts')->group(function () {
+        Route::get('/', [AlertController::class, 'show'])->name('alerts');
+        Route::put('/', [AlertController::class, 'choose']);
+        Route::post('seen', [AlertController::class, 'seen'])->name('alerts.seen');
+    });
     Route::post('guide', [HomeController::class, 'guide'])->middleware(['can:staff', 'can:admin'])->name('guide');
     Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');
     Route::get('account', [SettingController::class, 'account'])->name('account');
