@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\Import;
+use App\Models\MarketShop;
+use App\Models\PastOrder;
 use App\Models\Product;
 use App\Models\Seller;
 use App\Models\Warehouse;
 use App\Support\AutoDesk;
 use App\Support\ImportDesk;
+use App\Support\MoveDesk;
 use App\Support\Sheet;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -19,10 +23,10 @@ use Illuminate\Validation\ValidationException;
 
 class ImportController extends Controller
 {
-    /** Produk untuk admin sahaja, sama macam borang produk. */
+    /** Produk dan data sistem lama untuk admin sahaja. */
     private static function kinds(): array
     {
-        return Gate::check('admin') ? Import::kinds() : array_diff_key(Import::kinds(), ['products' => 1]);
+        return Gate::check('admin') ? Import::kinds() : array_intersect_key(Import::kinds(), ['orders' => 1]);
     }
 
     /** Had 5 MB, atau kurang kalau PHP di server ditetapkan lebih kecil. */
@@ -81,7 +85,11 @@ class ImportController extends Controller
             throw ValidationException::withMessages(['file' => __('There are no rows in this file. The first row must hold the column names.')]);
         }
         Import::tidy();
-        $i = Import::create(['user_id' => $r->user()->id, 'kind' => $d['kind'], 'name' => Str::limit(Str::squish(basename($r->file('file')->getClientOriginalName())), 146), 'map' => $map, 'opts' => self::opts($r, $d['kind']), 'total' => count($sheet['rows'])]);
+        $opts = self::opts($r, $d['kind']);
+        if ($d['kind'] === 'past') {
+            $opts['date'] = MoveDesk::order(array_map(fn ($c) => $c[$map['date'] ?? -1] ?? '', $sheet['rows']));
+        }
+        $i = Import::create(['user_id' => $r->user()->id, 'kind' => $d['kind'], 'name' => Str::limit(Str::squish(basename($r->file('file')->getClientOriginalName())), 146), 'map' => $map, 'opts' => $opts, 'total' => count($sheet['rows'])]);
         $i->keep($sheet);
 
         return redirect()->route('import.show', $i);
@@ -103,6 +111,8 @@ class ImportController extends Controller
 
         return view('import.show', ['i' => $import, 'sheet' => $sheet, 'fields' => ImportDesk::fields($import->kind), 'miss' => $miss, 'n' => $n, 'see' => $see, 'over' => ImportDesk::MAX[$import->kind] < $n['new'] + $n['change'] ? ImportDesk::MAX[$import->kind] : 0,
             'rm' => $all->where('state', 'new')->sum('rm'), 'couriers' => $r->user()->team->couriers(), 'sellers' => Seller::choices(), 'auto' => AutoDesk::rules($r->user()->team)->isNotEmpty() || ($import->opts['courier'] ?? null) === 'auto', 'channels' => array_filter(config('orderia.channels'), fn ($c) => $c['manual']), 'gudang' => $import->kind === 'products' ? Warehouse::choices() : collect(),
+            'dua' => $import->kind === 'past' && isset($import->map['date']) && MoveDesk::twoWays(array_map(fn ($c) => $c[$import->map['date']] ?? '', $sheet['rows'])),
+            'orang' => $import->kind === 'past' ? ['new' => $all->where('state', 'new')->where('link', false)->pluck('data.row.phone')->unique()->count(), 'none' => $all->where('state', 'new')->whereNull('link')->count()] : null,
             'rows' => new LengthAwarePaginator($rows->forPage($page, 25), $rows->count(), 25, $page, ['path' => $r->url(), 'query' => ['see' => $see]])]);
     }
 
@@ -166,10 +176,35 @@ class ImportController extends Controller
         return redirect()->route('import', ['kind' => $import->kind])->with('ok', __('The file was removed. Nothing was imported.'));
     }
 
+    /** Tarik balik data sistem lama yang tersalah masuk. */
+    public function undo(Import $import)
+    {
+        abort_unless(self::mine($import)->canUndo(), 404);
+        set_time_limit(300);
+        $n = MoveDesk::undo($import);
+
+        return back()->with('ok', $import->kind === 'past' ? trans_choice(':n old order removed.|:n old orders removed.', $n['orders'], ['n' => number_format($n['orders'])]) : trans_choice(':n customer removed.|:n customers removed.', $n['customers'], ['n' => number_format($n['customers'])]));
+    }
+
+    /** Tiga langkah untuk kedai yang datang daripada sistem lain. */
+    public function move()
+    {
+        $last = Import::whereIn('kind', ['products', ...ImportDesk::MOVES])->where('status', 'done')->whereNull('undone_at')->selectRaw('kind, max(done_at) as at')->groupBy('kind')->pluck('at', 'kind');
+        $past = PastOrder::toBase()->selectRaw('count(*) as n, min(placed_at) as a, max(placed_at) as b')->first();
+
+        return view('import.move', ['last' => $last, 'n' => ['products' => Product::count(), 'customers' => Customer::count(), 'past' => (int) $past->n], 'past' => $past, 'market' => MarketShop::open()->exists()]);
+    }
+
     private static function opts(Request $r, string $kind): array
     {
         if ($kind === 'products') {
             return ['stock' => $r->boolean('opts.stock'), 'warehouse' => Warehouse::choices()[$r->integer('opts.warehouse') ?: $r->user()->warehouse_id]->id ?? null];
+        }
+        if ($kind === 'customers') {
+            return ['replace' => $r->boolean('opts.replace')];
+        }
+        if ($kind === 'past') {
+            return ['date' => $r->input('opts.date') === 'mdy' ? 'mdy' : 'dmy', 'channel' => isset(config('orderia.channels')[$r->string('opts.channel')->value()]) ? $r->string('opts.channel')->value() : null];
         }
         $couriers = $r->user()->team->couriers();
         $pick = fn (string $k, array $ok) => in_array($r->input("opts.$k"), $ok, true) ? $r->input("opts.$k") : $ok[0];

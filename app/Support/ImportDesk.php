@@ -22,7 +22,10 @@ use Illuminate\Validation\ValidationException;
  */
 class ImportDesk
 {
-    public const MAX = ['products' => 2000, 'orders' => 1000];
+    public const MAX = ['products' => 2000, 'orders' => 1000, 'customers' => MoveDesk::MAX, 'past' => MoveDesk::MAX];
+
+    /** Fail daripada sistem lama, dibaca dan disimpan oleh MoveDesk. */
+    public const MOVES = ['customers', 'past'];
 
     /**
      * Medan => [nama lajur, wajib, lebar, contoh, penerangan].
@@ -31,6 +34,10 @@ class ImportDesk
      */
     public static function fields(string $kind): array
     {
+        if (in_array($kind, self::MOVES, true)) {
+            return MoveDesk::fields($kind);
+        }
+
         return $kind === 'products' ? [
             'sku' => ['SKU', true, 18, ['SG-240', 'KK-500'], __('Your own code. An existing SKU is updated, a new one is added.')],
             'name' => [__('Product name'), true, 32, [__('Sambal garing'), __('Banana chips')], __('Needed for new products.')],
@@ -89,6 +96,17 @@ class ImportDesk
 
     private const PAID = ['cod' => ['cod', 'cashondelivery', 'bayarmasaterima', 'tunaimasaterima'], 'bank' => ['banktransfer', 'bank', 'transfer', 'pindahanbank', 'unpaid', 'belumbayar', 'pending'], 'paid' => ['paid', 'onlinepayment', 'bayaranonline', 'sudahbayar', 'dahbayar', 'telahbayar', 'online', 'fpx', 'ewallet', 'qr', 'cash', 'tunai', 'card', 'lunas']];
 
+    /** @return array<string,string> nama pendek dan penuh => negeri */
+    public static function states(): array
+    {
+        $all = self::STATES;
+        foreach (config('orderia.states') as $s) {
+            $all[self::key($s)] = $s;
+        }
+
+        return $all;
+    }
+
     public static function key(string $s): string
     {
         return preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii($s)));
@@ -136,7 +154,7 @@ class ImportDesk
         }
         app()->setLocale($lang);
         $map = [];
-        foreach (self::ALSO[$kind] as $f => $also) {
+        foreach (self::ALSO[$kind] ?? MoveDesk::also($kind) as $f => $also) {
             foreach ([...array_column($names, $f), ...$also] as $k) {
                 $i = array_search($k, $keys, true);
                 if ($k !== '' && $i !== false && ! in_array($i, $map, true)) {
@@ -146,15 +164,15 @@ class ImportDesk
             }
         }
 
-        return $map;
+        return $kind === 'past' ? MoveDesk::fix($map, $keys) : $map;
     }
 
     /** Medan wajib yang belum ada lajur. */
     public static function missing(Import $i): array
     {
-        $need = $i->kind === 'products' ? ['sku'] : ['name', 'phone', 'sku'];
+        $need = ['products' => ['sku'], 'orders' => ['name', 'phone', 'sku'], 'customers' => ['name', 'phone'], 'past' => ['date', isset($i->map['price']) ? 'date' : 'total']][$i->kind];
 
-        return array_map(fn ($f) => self::fields($i->kind)[$f][0], array_values(array_filter($need, fn ($f) => ! isset($i->map[$f]))));
+        return array_map(fn ($f) => self::fields($i->kind)[$f][0], array_values(array_filter(array_unique($need), fn ($f) => ! isset($i->map[$f]))));
     }
 
     /**
@@ -166,7 +184,12 @@ class ImportDesk
     {
         $rows = array_map(fn ($c) => array_map(fn ($at) => $at === null ? '' : ($c[$at] ?? ''), $i->map + array_fill_keys(array_keys(self::fields($i->kind)), null)), $sheet['rows']);
 
-        return $i->kind === 'products' ? self::products($rows, $i->opts) : self::orders($rows, $i->opts + ['id' => $i->id], $by);
+        return match ($i->kind) {
+            'products' => self::products($rows, $i->opts),
+            'customers' => MoveDesk::customers($rows, $i->opts),
+            'past' => MoveDesk::past($rows, $i->opts),
+            default => self::orders($rows, $i->opts + ['id' => $i->id], $by),
+        };
     }
 
     // ---------- produk ----------
@@ -301,10 +324,7 @@ class ImportDesk
             }
         }
         $sold = Seller::open()->get()->mapWithKeys(fn ($s) => [self::key($s->name) => $s->id])->all();
-        $states = self::STATES;
-        foreach (config('orderia.states') as $s) {
-            $states[self::key($s)] = $s;
-        }
+        $states = self::states();
 
         $out = $same = [];
         foreach ($groups as $g) {
@@ -423,14 +443,14 @@ class ImportDesk
     }
 
     /** Pulangkan nombor telefon dalam satu bentuk. Excel buang 0 di depan, jadi 123456789 bermaksud 0123456789. */
-    private static function phone(string $v): string
+    public static function phone(string $v): string
     {
         $n = preg_match('/[a-z]/i', $v) ? '' : preg_replace('/\D/', '', $v);
 
         return telefon(! str_contains($v, '+') && preg_match('/^(1\d{8,9}|[3-9]\d{7,8})$/', $n) && ! str_starts_with($n, '60') ? '0'.$n : $n);
     }
 
-    private static function money(string $v): ?int
+    public static function money(string $v): ?int
     {
         $v = preg_replace('/^(RM|MYR)\s*/i', '', $v);
         $v = preg_match('/^\d{1,3}(,\d{3})+(\.\d+)?$/', $v) ? str_replace(',', '', $v) : $v;
@@ -438,7 +458,7 @@ class ImportDesk
         return preg_match('/^\d{1,9}(\.\d+)?$/', $v) ? (int) round((float) $v * 100) : null;
     }
 
-    private static function whole(string $v): ?int
+    public static function whole(string $v): ?int
     {
         $v = preg_match('/^\d{1,3}(,\d{3})+$/', $v) ? str_replace(',', '', $v) : $v;
 
@@ -459,10 +479,16 @@ class ImportDesk
         $why = [];
         try {
             $sheet = $i->sheet();
-            foreach (self::check($i, $sheet, $by) as $x) {
+            $all = self::check($i, $sheet, $by);
+            $move = in_array($i->kind, self::MOVES, true);
+            $move && $n = MoveDesk::save($i, $all);
+            foreach ($all as $x) {
                 if ($x['state'] === 'bad') {
                     $why += array_fill_keys($x['at'], implode('. ', $x['why']));
 
+                    continue;
+                }
+                if ($move) {
                     continue;
                 }
                 if ($x['state'] === 'same') {

@@ -73,6 +73,7 @@
     <div class="kosong besar"><x-ico :n="$f['search'] || $aktif ? 'cari' : 'order'" s="40" /><strong>{{ $f['search'] || $aktif ? __('No orders match.') : __('No orders here.') }}</strong>@if ($f['search'] || $aktif)<p>{{ __('Try another word or reset the filter.') }}</p>@elseif ($tab === 'new')@can('sales')<a class="bt h" href="{{ route('orders.create') }}"><x-ico n="tambah" />{{ __('Create an order') }}</a>@endcan @endif</div>
     @endforelse
     {{ $orders->links('pager') }}
+    @if ($lama)<a class="ol-l" href="{{ route('past', ['search' => $f['search']]) }}"><i class="ikon-g w-kl"><x-ico n="sejarah" s="20" /></i><span><strong>{{ trans_choice(':n match in old orders|:n matches in old orders', $lama, ['n' => number_format($lama)]) }}</strong><small>{{ __('From the system you used before') }}</small></span><x-ico n="kanan" s="16" /></a>@endif
 </form>
 </section>
 </x-layout>

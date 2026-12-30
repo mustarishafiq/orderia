@@ -4,7 +4,7 @@
     use App\Support\Guide;
     $n = $g->count(); $semua = count(Guide::STEPS); $kini = $g->next();
     $o = \App\Models\Platform::mine();
-    $lagi = [['courier', 'lori', 'a', __('Courier booking'), __('Compare prices and book pickups')], ['shopfront', 'beg', 'b', __('Online shop'), __('One link where buyers order by themselves')], ['gateway', 'kad', 'c', __('Online payment'), __('Online banking, card and e-wallet')], ['notices', 'wa', 'a', __('Messages to buyers'), __('Tracking numbers by WhatsApp and email')], ['staff', 'orang', 'b', __('Add staff'), __('Everyone logs in with their own account')]];
+    $lagi = [['move', 'naik', 'c', __('Move from another system'), __('Bring your products, customers and old orders')], ['courier', 'lori', 'a', __('Courier booking'), __('Compare prices and book pickups')], ['shopfront', 'beg', 'b', __('Online shop'), __('One link where buyers order by themselves')], ['gateway', 'kad', 'c', __('Online payment'), __('Online banking, card and e-wallet')], ['notices', 'wa', 'a', __('Messages to buyers'), __('Tracking numbers by WhatsApp and email')], ['staff', 'orang', 'b', __('Add staff'), __('Everyone logs in with their own account')]];
 @endphp
 @if ($g->finished())
 <section class="kd mu-r"><i class="mu-i"><x-ico n="ok" s="24" w="2.6" /></i><div><h2>{{ __('Your shop is up and running') }}</h2><p>{{ __('All :n steps are done and your first parcel is on its way.', ['n' => $semua]) }}</p></div>@if ($g->on)<form method="post" action="{{ route('guide') }}">@csrf<button class="bt h" name="do" value="on"><x-ico n="ok" />{{ __('Close the guide') }}</button></form>@endif</section>

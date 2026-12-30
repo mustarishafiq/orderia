@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\ImportDesk;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ class Import extends Model
 
     protected function casts(): array
     {
-        return ['map' => 'array', 'opts' => 'array', 'done_at' => 'datetime'];
+        return ['map' => 'array', 'opts' => 'array', 'done_at' => 'datetime', 'undone_at' => 'datetime'];
     }
 
     public function user(): BelongsTo
@@ -60,8 +61,20 @@ class Import extends Model
         return $this->bad > 0 && Storage::disk('local')->exists($this->path());
     }
 
+    /** Data daripada sistem lama boleh ditarik balik, sebab ia tak menyentuh stok atau duit. */
+    public function canUndo(): bool
+    {
+        return $this->status === 'done' && ! $this->undone_at && $this->added > 0 && in_array($this->kind, ImportDesk::MOVES, true);
+    }
+
+    /** @return array{0:string,1:string} ikon dan warna */
+    public function mark(): array
+    {
+        return ['orders' => ['order', 'a'], 'products' => ['kotak', 'c'], 'customers' => ['orang', 'b'], 'past' => ['sejarah', 'a']][$this->kind];
+    }
+
     public static function kinds(): array
     {
-        return ['orders' => __('Orders'), 'products' => __('Products')];
+        return ['orders' => __('Orders'), 'products' => __('Products'), 'customers' => __('Customers'), 'past' => __('Old orders')];
     }
 }

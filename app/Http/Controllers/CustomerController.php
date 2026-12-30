@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\PastOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -16,13 +17,28 @@ class CustomerController extends Controller
         $real = fn ($w) => $w->whereNotIn('status', Order::VOID);
 
         return view('customers.index', ['search' => $q, 'customers' => Customer::search($q)->withCount(['orders as n' => $real])->withSum(['orders as spent' => $real], 'total')->withMax(['orders as last' => $real], 'created_at')
-            ->orderByDesc('last')->orderByDesc('id')->paginate(30)->withQueryString()]);
+            ->orderByRaw("case when coalesce(last, '') >= coalesce(past_at, '') then last else past_at end desc")->orderByDesc('id')->paginate(30)->withQueryString(), 'lama' => PastOrder::exists()]);
     }
 
     public function show(Customer $customer)
     {
         return view('customers.show', ['c' => $customer, 'orders' => $customer->orders()->with('items.product')->orderByDesc('id')->paginate(20),
-            'sum' => $customer->orders()->whereNotIn('status', Order::VOID)->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first()]);
+            'sum' => $customer->orders()->whereNotIn('status', Order::VOID)->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first(),
+            'lama' => $customer->past()->orderByDesc('placed_at')->limit(10)->get(), 'banyak' => $customer->past()->count()]);
+    }
+
+    /** Order daripada sistem lama. */
+    public function past(Request $r)
+    {
+        $s = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
+        $c = $r->integer('customer') ? Customer::find($r->integer('customer')) : null;
+        $years = PastOrder::toBase()->selectRaw('min(placed_at) as a, max(placed_at) as b')->first();
+        $years = $years->a ? range((int) substr($years->b, 0, 4), (int) substr($years->a, 0, 4)) : [];
+        $y = in_array($r->integer('year'), $years, true) ? $r->integer('year') : null;
+        $q = PastOrder::search($s)->when($c, fn ($q) => $q->where('customer_id', $c->id))->when($y, fn ($q) => $q->where('placed_at', '>=', "$y-01-01")->where('placed_at', '<', ($y + 1).'-01-01'));
+        $sum = (clone $q)->toBase()->where('status', 'done')->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first();
+
+        return view('customers.past', ['search' => $s, 'c' => $c, 'years' => $years, 'year' => $y, 'sum' => $sum, 'orders' => $q->orderByDesc('placed_at')->orderByDesc('id')->paginate(30)->withQueryString()]);
     }
 
     public function update(Request $r, Customer $customer)

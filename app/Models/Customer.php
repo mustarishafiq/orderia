@@ -17,12 +17,18 @@ class Customer extends Model
 
     protected function casts(): array
     {
-        return ['tax' => 'encrypted:array'];
+        return ['tax' => 'encrypted:array', 'past_at' => 'datetime'];
     }
 
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /** Order daripada sistem lama. */
+    public function past(): HasMany
+    {
+        return $this->hasMany(PastOrder::class);
     }
 
     public function scopeSearch(Builder $q, ?string $s): void

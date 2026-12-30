@@ -229,6 +229,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('customers', [CustomerController::class, 'index'])->name('customers');
             Route::get('customers/find', [CustomerController::class, 'find'])->middleware('throttle:120,1')->name('customers.find');
             Route::get('customers/{customer}', [CustomerController::class, 'show'])->whereNumber('customer')->name('customers.show');
+            Route::get('customers/old-orders', [CustomerController::class, 'past'])->name('past');
             Route::put('customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
         });
 
@@ -368,12 +369,14 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
 
         Route::middleware('can:sales')->group(function () {
             Route::get('import', [ImportController::class, 'index'])->name('import');
-            Route::get('import/template/{kind}', [ImportController::class, 'template'])->whereIn('kind', ['products', 'orders'])->middleware('throttle:20,1')->name('import.template');
+            Route::get('import/template/{kind}', [ImportController::class, 'template'])->whereIn('kind', ['products', 'orders', 'customers', 'past'])->middleware('throttle:20,1')->name('import.template');
             Route::post('import', [ImportController::class, 'store'])->middleware('throttle:20,1')->name('import.store');
             Route::get('import/{import}', [ImportController::class, 'show'])->whereNumber('import')->name('import.show');
             Route::put('import/{import}', [ImportController::class, 'update'])->whereNumber('import')->name('import.update');
             Route::post('import/{import}/run', [ImportController::class, 'run'])->whereNumber('import')->name('import.run');
             Route::get('import/{import}/problems', [ImportController::class, 'problems'])->whereNumber('import')->name('import.problems');
+            Route::post('import/{import}/undo', [ImportController::class, 'undo'])->whereNumber('import')->middleware('can:admin')->name('import.undo');
+            Route::get('move', [ImportController::class, 'move'])->middleware('can:admin')->name('move');
             Route::delete('import/{import}', [ImportController::class, 'destroy'])->whereNumber('import')->name('import.destroy');
         });
 

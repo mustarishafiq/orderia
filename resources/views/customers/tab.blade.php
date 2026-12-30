@@ -1,0 +1,1 @@
+<nav class="tabs" aria-label="{{ __('Customers') }}"><a href="{{ route('customers') }}" @if ($tab === 'customers') aria-current="page" @endif>{{ __('Customers') }}</a><a href="{{ route('past') }}" @if ($tab === 'past') aria-current="page" @endif>{{ __('Old orders') }}</a></nav>

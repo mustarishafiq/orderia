@@ -28,6 +28,7 @@
     @endforeach
     @endif
     <p class="kelabu banding">{{ __('Compared with the :n days before, :a to :b.', ['n' => $rep->days(), 'a' => tarikh($old->from), 'b' => tarikh($a->copy()->subDay())]) }}</p>
+    @if ($lama->n)<a class="ol-l" href="{{ route('past') }}"><i class="ikon-g w-kl"><x-ico n="sejarah" s="20" /></i><span><strong>{{ __('Your old system sold :rm in these dates', ['rm' => rm((int) $lama->rm)]) }}</strong><small>{{ trans_choice(':n old order, not counted above|:n old orders, not counted above', $lama->n, ['n' => number_format($lama->n)]) }}</small></span><x-ico n="kanan" s="16" /></a>@endif
 </section>
 @if (! $t->n && ! $t->cost)
 <section class="kd"><div class="kosong besar"><x-ico n="laporan" s="40" /><strong>{{ __('No orders in this period.') }}</strong><p>{{ __('Choose other dates to see sales.') }}</p></div></section>

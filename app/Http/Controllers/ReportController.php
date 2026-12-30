@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PastOrder;
 use App\Models\Product;
 use App\Support\Report;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class ReportController extends Controller
             $old = $rep->before();
             $top = $rep->products()->take(5);
             $data += ['t' => $rep->total(), 'o' => $old->total(), 'old' => $old, 'channels' => $rep->channels(), 'dates' => $rep->dates(), 'best' => $top,
-                'photos' => Product::whereIn('id', $top->pluck('id'))->get()->keyBy('id'), 'nocost' => $data['admin'] ? $rep->withoutCost() : 0];
+                'photos' => Product::whereIn('id', $top->pluck('id'))->get()->keyBy('id'), 'lama' => PastOrder::toBase()->where('status', 'done')->where('placed_at', '>=', $rep->from)->where('placed_at', '<', $rep->to)->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first(), 'nocost' => $data['admin'] ? $rep->withoutCost() : 0];
         }
 
         return view("reports.$tab", $data);

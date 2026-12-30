@@ -188,6 +188,7 @@ class OrderDesk
             $team->increment('next_order');
             $cost = Product::whereIn('id', array_filter(array_column($lines, 'product_id')))->with('parts')->get()->mapWithKeys(fn ($p) => [$p->id => $p->unitCost()]);
             $o->items()->createMany(array_map(fn ($l) => $l + ['cost' => $cost[$l['product_id']] ?? 0], $lines));
+            $o->ext && MoveDesk::replaced($o->ext);
             self::log($o->id, null, 'created', $o->channelInfo()['name'].' '.$o->ext);
             self::reserve($o);
             self::check($o);

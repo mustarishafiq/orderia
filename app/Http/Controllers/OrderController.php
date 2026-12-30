@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\InvoiceLink;
 use App\Models\MarketShop;
 use App\Models\Order;
+use App\Models\PastOrder;
 use App\Models\Product;
 use App\Models\Seller;
 use App\Models\Warehouse;
@@ -41,7 +42,9 @@ class OrderController extends Controller
             return redirect($orders->url($orders->lastPage()));
         }
 
-        return view('orders.index', ['orders' => $orders, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'sellers' => Seller::choices(), 'market' => MarketShop::open()->distinct()->pluck('market')->all(), 'gudang' => Warehouse::choices()]);
+        $lama = trim((string) $f['search']) !== '' && Gate::allows('sales') ? PastOrder::search($f['search'])->count() : 0;
+
+        return view('orders.index', ['orders' => $orders, 'lama' => $lama, 'tab' => $tab, 'hold' => $hold, 'f' => $f, 'couriers' => config('orderia.couriers'), 'linked' => CourierLink::works(), 'sellers' => Seller::choices(), 'market' => MarketShop::open()->distinct()->pluck('market')->all(), 'gudang' => Warehouse::choices()]);
     }
 
     public function show(Order $order)

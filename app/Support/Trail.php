@@ -122,7 +122,7 @@ class Trail
                 $type === 'gateway' && $m->wasChanged('ended_at') => 'off',
                 $type === 'einvoice' && $m->wasChanged('mode') => $m->mode ? 'on' : 'off',
                 $type === 'shift' => $m->wasChanged('closed_at') ? 'closed' : null,
-                $type === 'import' => $m->wasChanged('done_at') ? 'done' : null,
+                $type === 'import' => $m->wasChanged('undone_at') ? 'undone' : ($m->wasChanged('done_at') ? 'done' : null),
                 $type === 'user' && $m->wasRecentlyCreated => null,
                 default => 'updated',
             };
@@ -209,7 +209,7 @@ class Trail
             'einvoice.on' => __('e-Invoice connected'), 'einvoice.off' => __('e-Invoice disconnected'),
             'shift.created' => __('Counter opened'), 'shift.closed' => __('Counter closed'), 'cash.in' => __('Cash put in'), 'cash.out' => __('Cash taken out'),
             'cod.created' => __('COD money recorded'), 'cod.deleted' => __('COD payment undone'), 'payout.created' => __('Commission paid'), 'payout.deleted' => __('Commission payment undone'),
-            'import.done' => __('Imported from Excel'), 'product.shown' => __('All products shown in the online shop'), 'product.hidden' => __('All products hidden from the online shop'),
+            'import.done' => __('Imported from Excel'), 'import.undone' => __('Import undone'), 'product.shown' => __('All products shown in the online shop'), 'product.hidden' => __('All products hidden from the online shop'),
         ]["$type.$kind"] ?? null;
         if ($own) {
             return $own;

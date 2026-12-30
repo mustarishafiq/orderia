@@ -14,6 +14,7 @@
 - **Automatic backups** every day at 3 am, holding the database and every photo. Each file is opened and compared before it counts as good. Copies can go to S3-compatible storage and be locked with a password, and one command restores them
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
+- **Move from another system.** Bring your customers and order history with an Excel or CSV export, up to 5,000 rows a file. Old orders show on each customer and can be searched, but stay apart from live orders, so stock, COD money, commission and e-Invoices are never miscounted. A wrong file can be undone.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
 - **Online shop.** One link where buyers pick products, use a code and place the order themselves. Stock, prices and shipping come from Orderia, buyers pay online or by bank transfer, bank transfer buyers send their receipt on the same page, and the order lands in the list ready to work on.
 - **Online payment.** Buyers pay by online banking, card or e-wallet through your own Billplz or CHIP account, and the order is confirmed by itself. Works in the online shop, and as a payment link for WhatsApp orders.
@@ -60,6 +61,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
 
 ![Checking an Excel file before the orders are saved](docs/import.png)
+
+![Orders from the old system](docs/old-orders.png)
 
 ![Putting products together in a bundle](docs/bundle.png)
 
@@ -357,6 +360,20 @@ Choose Import on the order list, or Add, Import from Excel in Products. Your own
 - A product whose SKU already exists is updated, and an empty cell changes nothing. Its stock is only corrected when you ask for it.
 
 A file can be up to 5 MB. If the server's PHP setting `upload_max_filesize` is lower, that limit applies. PHP's default is 2 MB.
+
+## Move from another system
+
+Open Settings, Move from another system. It has three steps: products, customers and old orders. Each takes an `.xlsx` or `.csv` export of up to 5,000 rows, and nothing is saved until you have checked it. Only an admin can do this.
+
+- **Customers** are matched by phone number. Customers you already have only get the details they are missing, unless you choose to replace them.
+- **Old orders** need a date and a total, or products with prices. Everything else is optional. Rows with the same reference become one order, and a customer is created for each new phone number.
+- Column names used by Shopify, WooCommerce, Shopee, TikTok Shop and Lazada exports are recognised. If one is missed, pick the column yourself. These names have not been tried against real export files yet.
+- Dates can be day first or month first. The file is checked for which one it uses, and you can change it.
+- Orders that are still running, such as unpaid or to ship, are left out. Add those as normal orders so they can be packed.
+- Uploading the same file again adds nothing. If a connected marketplace later brings in the same order number, it replaces the old copy.
+- Undo this import, on the result page, takes the old orders out again together with new customers who have no other orders and were not edited since. Details that were updated are not put back.
+
+Old orders count towards each customer's total. Reports only mention them in a separate line.
 
 ## Scan while packing
 
