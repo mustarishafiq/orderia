@@ -444,7 +444,10 @@ class DatabaseSeeder extends Seeder
                 BillDesk::settle($b, new Fact($b->ref, paid: true, amount: $b->amount, test: true, method: ['fpx', 'card', 'wallet'][$b->id % 3], at: now()));
             }
         }
+        // Kedai yang baru mendaftar, untuk melihat panduan mula dari langkah pertama.
         Carbon::setTestNow($end);
+        $t = Team::create(['name' => 'Kek Contoh', 'phone' => '60100000001', 'sub' => 'plan', 'trial_ends_at' => today()->addDays(15), 'settings' => ['guide' => ['on' => true]]]);
+        User::create(['team_id' => $t->id, 'name' => 'Salmah Contoh', 'role' => 'admin', 'email' => 'salmah@example.test', 'password' => 'password']);
         app(Tenant::class)->id = $home->id;
     }
 

@@ -73,7 +73,7 @@
         @if (! in_array($at, ['create', 'counter'], true) && Gate::check('sales'))<a class="bt h baru" href="{{ route('orders.create') }}"><x-ico n="tambah" />{{ __('Manual order') }}</a>@endif
         <a class="saya" href="{{ route('account') }}" aria-label="{{ __('My account') }}" @if ($at === 'account') aria-current="page" @endif><x-muka :u="$me" /><span><strong>{{ $me->name }}</strong><small>{{ $me->team->name }}</small></span></a>
     </header>
-    <main id="isi"><x-langganan :at="$at" /><x-mesej />{{ $slot }}</main>
+    <main id="isi"><x-langganan :at="$at" /><x-mesej /><x-panduan-siap :at="$at" />{{ $slot }}</main>
 </div>
 <nav class="dok" aria-label="{{ __('Tabs') }}">
     <a href="{{ route('home') }}" @if ($at === 'home') aria-current="page" @endif><x-ico n="utama" s="22" />{{ __('Home') }}</a>

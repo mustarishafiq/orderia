@@ -6,6 +6,7 @@
 
 ## What works today
 
+- **Getting started guide** for new shops. Five steps lead from the shop's details to its first parcel, and each one ticks itself off from what is really in the shop. Marketplaces can be skipped, and the guide can be hidden and opened again from Settings.
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
@@ -40,6 +41,8 @@
 
 Packing labels do not replace a courier consignment note. Orders booked through EasyParcel print the courier's own label instead.
 
+![Getting started guide of a new shop](docs/guide.png)
+
 | Orders | Manual order |
 | --- | --- |
 | ![Order list](docs/orders.png) | ![Manual order](docs/new-order.png) |
@@ -51,6 +54,10 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Warehouses and the stock moving between them](docs/warehouses.png)
 
 ![Scanning products into a parcel](docs/pack.png)
+
+| Phone: new shop | Phone: step done | Phone: first order in |
+| --- | --- | --- |
+| ![Guide on a phone](docs/phone-guide.png) | ![The next step shown after saving](docs/phone-guide-step.png) | ![Guide above the dashboard](docs/phone-guide-order.png) |
 
 | Phone: pick list | Phone: scan to pack | Phone: pack |
 | --- | --- | --- |
@@ -291,7 +298,7 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales), `hakim@example.test` (store) or `nurain@example.test` (agent) with the password `password`. Nadia also owns the demo server; `farid@example.test` is a shop on its free trial and `mei@example.test` one that has paid. All demo names, phone numbers and orders are made up. Do not seed a real server.
+Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales), `hakim@example.test` (store) or `nurain@example.test` (agent) with the password `password`. Nadia also owns the demo server; `salmah@example.test` is a brand-new shop with the getting started guide, `farid@example.test` is a shop on its free trial and `mei@example.test` one that has paid. All demo names, phone numbers and orders are made up. Do not seed a real server.
 
 Run the tests with `php artisan test`.
 

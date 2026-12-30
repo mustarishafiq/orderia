@@ -50,7 +50,7 @@ class AutomationController extends Controller
     {
         $n = AutoDesk::catchUp($r->user()->team, $r->user());
 
-        return back()->with('ok', __(':n orders moved to processing.', ['n' => number_format($n)]));
+        return back()->with('ok', trans_choice(':n order moved to processing.|:n orders moved to processing.', $n, ['n' => number_format($n)]));
     }
 
     public function cancel(Request $r)

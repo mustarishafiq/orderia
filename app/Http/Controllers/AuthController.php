@@ -51,7 +51,7 @@ class AuthController extends Controller
         $o = Platform::mine();
         $sub = $o->on ? ['sub' => 'plan', 'trial_ends_at' => $o->trial_days ? today()->addDays($o->trial_days + 1) : now(), 'wants_plan_id' => Plan::open()->find((int) $r->input('plan'))?->id, 'phone' => $d['phone'] ?? null] : [];
         $user = DB::transaction(function () use ($d, $sub) {
-            $team = Team::create(['name' => $d['team']] + $sub);
+            $team = Team::create(['name' => $d['team'], 'settings' => ['guide' => ['on' => true]]] + $sub);
 
             return User::create(['team_id' => $team->id, 'role' => 'admin', 'locale' => app()->getLocale(), 'name' => $d['name'], 'email' => $d['email'], 'password' => $d['password']]);
         });

@@ -19,9 +19,9 @@
     $g = ['n' => $draw('n'), 'rm' => $draw('rm')];
 @endphp
 <x-layout :title="__('Dashboard')" at="home">
-@unless ($hasProduct)
-<section class="kd mula"><img src="{{ asset('img/logo-tanda.svg') }}" alt="" width="64" height="64"><div><h2>{{ __('Welcome to Orderia') }}</h2><p>{{ __('Start by adding the products you sell. After that you can create your first order.') }}</p></div>@can('admin')<a class="bt h" href="{{ route('products') }}#p-baru"><x-ico n="tambah" />{{ __('Add product') }}</a>@endcan</section>
-@endunless
+@if ($panduan)<x-panduan :g="$panduan" :penuh="$all" />@elseif (! $hasProduct)
+<section class="kd mula"><img src="{{ asset('img/logo-tanda.svg') }}" alt="" width="64" height="64"><div><h2>{{ __('Welcome to Orderia') }}</h2><p>@can('admin'){{ __('Start by adding the products you sell. After that you can create your first order.') }}@else{{ __('Your shop admin is still setting things up. Orders show up here once they come in.') }}@endcan</p></div>@can('admin')<a class="bt h" href="{{ route('products') }}#p-baru"><x-ico n="tambah" />{{ __('Add product') }}</a>@endcan</section>
+@endif
 <section class="kd">
     <h2>{{ __('To do') }}</h2>
     <div class="tugas">

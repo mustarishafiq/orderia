@@ -102,7 +102,7 @@
             @else
             @if ($gagal)<p class="nota-kos"><x-ico n="amaran" s="18" /><span>{{ __('Last booking failed: :why', ['why' => $gagal->error]) }}</span></p>@endif
             @if ($boleh && $linked)<form method="post" action="{{ route('shipments.pick') }}">@csrf<button class="bt h penuh" name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Compare prices and book') }}</button></form>
-            @elseif ($boleh && Gate::check('admin'))<a class="ln" href="{{ route('courier') }}"><x-ico n="sambung" s="17" /> {{ __('Connect EasyParcel to book couriers here') }}</a>@endif
+            @elseif ($boleh && Gate::check('admin'))<p class="mu-c"><a class="ln" href="{{ route('courier') }}"><x-ico n="sambung" s="17" /> {{ __('Connect EasyParcel to book couriers here') }}</a></p>@endif
             @endif
             @if (! $mp && ! $s && ! in_array($o->status, Order::VOID))<form method="post" action="{{ route('orders.tracking', $o) }}" class="jejak">@csrf @method('put')<label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" autocapitalize="characters" autocomplete="off" value="{{ old('tracking', $o->tracking) }}"></label><button class="bt l"><x-ico n="ok" />{{ __('Save') }}</button></form>@endif
         </section>

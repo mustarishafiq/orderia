@@ -90,6 +90,7 @@ Route::prefix('pay/{key}')->where(['key' => '[a-z0-9]{24}', 'payment' => '[0-9]{
 Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('logout', [AuthController::class, 'leave'])->name('logout');
     Route::get('/', HomeController::class)->name('home');
+    Route::post('guide', [HomeController::class, 'guide'])->middleware(['can:staff', 'can:admin'])->name('guide');
     Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');
     Route::get('account', [SettingController::class, 'account'])->name('account');
     Route::put('account', [SettingController::class, 'saveAccount']);

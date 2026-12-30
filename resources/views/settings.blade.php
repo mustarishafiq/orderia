@@ -13,6 +13,7 @@
 </form>
 <div class="gl">
 @php($lg = \App\Support\Sub::here())
+@php($gd = \App\Support\Guide::of($team))
 @php($baris = [
     ['automation', 'main', __('Automation'), $auto ? 1 : 0, $auto ? Str::ucfirst(implode(', ', array_map(Str::lcfirst(...), $auto))) : __('Process orders and choose couriers')],
     ['courier', 'lori', __('Courier booking'), $link ? ($link->broken_at ? 2 : 1) : 0, ! $link ? __('EasyParcel is not connected') : 'EasyParcel, '.Str::lcfirst($link->broken_at ? __('Connection expired') : ($link->demo ? __('Trial mode') : __('Connected')))],
@@ -23,6 +24,7 @@
 ])
 <section class="kd"><h2>{{ __('Features and connections') }}</h2>
     <div class="st-b">@if ($lg->state !== 'free')<a href="{{ route('billing') }}"><i class="ikon-g {{ $lg->state === 'grace' || $lg->locked() ? 'w-me' : 'w-hi' }}"><x-ico n="mahkota" s="21" /></i><span><strong>{{ __('Your plan') }}</strong><small>{{ $lg->state === 'trial' ? __('Free trial until :d', ['d' => tarikh($lg::last($lg->end))]) : ($lg->end ? ($lg->plan?->name ? $lg->plan->name.', ' : '').Str::lcfirst($lg->state === 'active' ? __('Until :d', ['d' => tarikh($lg::last($lg->end))]) : __('Ended on :d', ['d' => tarikh($lg::last($lg->end))])) : '') }}</small></span><span class="st {{ ['trial' => 'o-ready', 'active' => 'b-ok'][$lg->state] ?? 's-out' }}">{{ $lg->name() }}</span><x-ico n="kanan" s="16" /></a>@endif
+    @if ($gd->fresh && ! $gd->finished())<a href="{{ route('home', ['guide' => 1]) }}"><i class="ikon-g w-kl"><x-ico n="senarai" s="21" /></i><span><strong>{{ __('Getting started guide') }}</strong><small>{{ __('From your first product to your first parcel') }}</small></span><span class="st s-off">{{ $gd->count() }}/{{ count($gd::STEPS) }}</span><x-ico n="kanan" s="16" /></a>@endif
     @foreach ($baris as $b)@php([$ke, $i, $t, $h, $d] = $b)<a href="{{ route($ke) }}"><i class="ikon-g {{ ['w-kl', 'w-hi', 'w-me'][$h] }}"><x-ico :n="$h === 2 ? 'amaran' : $i" s="21" /></i><span><strong>{{ $t }}</strong><small>{{ $d }}</small></span><span class="st {{ ['s-off', 'b-ok', 's-out'][$h] }}">{{ $b[5] ?? [__('Off'), __('On'), __('Problem')][$h] }}</span><x-ico n="kanan" s="16" /></a>@endforeach</div></section>
 <section class="kd" id="staff"><div class="kh"><h2>{{ __('Staff and access') }}</h2><button class="bt l" data-buka="p-staf"><x-ico n="tambah" />{{ __('Add staff') }}</button></div>
     @if ($i = session('invite'))<x-jemputan :i="$i" />@endif

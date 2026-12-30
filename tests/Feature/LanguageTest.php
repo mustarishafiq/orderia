@@ -38,6 +38,7 @@ class LanguageTest extends TestCase
         $this->post('/language/en')->assertCookie('bahasa', 'en');
         $this->withCookie('bahasa', 'en')->get('/login')->assertSee('Log in');
         $s = $this->shop();
+        $this->order($s);
         $this->withCookie('bahasa', 'ms')->actingAs($s->admin)->get('/')->assertSee('Perlu dibuat');
         $this->post('/language/en');
         $this->get('/')->assertSee('To do');

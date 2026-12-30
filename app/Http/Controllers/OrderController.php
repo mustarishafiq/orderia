@@ -158,8 +158,8 @@ class OrderController extends Controller
         $ids = OrderPick::ids($r, self::BULK);
         $n = OrderDesk::advance($ids, $r->input('from'), $r->user());
         $say = [
-            'new' => __(':n orders moved to processing.', ['n' => number_format($n)]), 'processing' => __(':n orders packed and waiting for pickup.', ['n' => number_format($n)]),
-            'ready' => __(':n orders handed to the courier.', ['n' => number_format($n)]), 'shipped' => __(':n orders marked as delivered.', ['n' => number_format($n)]),
+            'new' => trans_choice(':n order moved to processing.|:n orders moved to processing.', $n, ['n' => number_format($n)]), 'processing' => trans_choice(':n order packed and waiting for pickup.|:n orders packed and waiting for pickup.', $n, ['n' => number_format($n)]),
+            'ready' => trans_choice(':n order handed to the courier.|:n orders handed to the courier.', $n, ['n' => number_format($n)]), 'shipped' => trans_choice(':n order marked as delivered.|:n orders marked as delivered.', $n, ['n' => number_format($n)]),
         ][$r->input('from')];
         $skip = $ids->count() - $n;
 
