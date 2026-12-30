@@ -6,6 +6,7 @@ use App\Models\GatewayLink;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\Pay\Ask;
 use App\Support\Pay\Fact;
 use App\Support\Pay\Gateway;
 use App\Support\Pay\GatewayError;
@@ -93,7 +94,8 @@ class PayDesk
             $p = Payment::create(['order_id' => $o->id, 'gateway_link_id' => $l->id, 'amount' => $o->total, 'test' => $l->test]);
             $o->pay_key || $o->update(['pay_key' => self::key()]);
             try {
-                $x = Gateway::for($l)->create($p, $o->load('items'), route('pay.back', [$o->pay_key, $p->id]), Gateway::hook($l));
+                $x = Gateway::for($l)->create(new Ask(id: $p->id, amount: $p->amount, title: __('Order #:n', ['n' => $o->number]), detail: $o->load('items')->items->map(fn ($i) => "$i->qty x $i->name")->implode(', '), code: "#$o->number",
+                    name: $o->name, email: $o->email, phone: $o->phone, back: route('pay.back', [$o->pay_key, $p->id]), cancel: route('pay.show', $o->pay_key), demo: route('pay.demo', [$o->pay_key, $p->id]), hook: Gateway::hook($l), until: self::deadline($o, $l)));
             } catch (GatewayError $e) {
                 $p->delete();
                 self::failed($l, $e);

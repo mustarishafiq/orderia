@@ -12,6 +12,7 @@
         <button class="bt h"><x-ico n="ok" />{{ __('Save settings') }}</button></section>
 </form>
 <div class="gl">
+@php($lg = \App\Support\Sub::here())
 @php($baris = [
     ['automation', 'main', __('Automation'), $auto ? 1 : 0, $auto ? Str::ucfirst(implode(', ', array_map(Str::lcfirst(...), $auto))) : __('Process orders and choose couriers')],
     ['courier', 'lori', __('Courier booking'), $link ? ($link->broken_at ? 2 : 1) : 0, ! $link ? __('EasyParcel is not connected') : 'EasyParcel, '.Str::lcfirst($link->broken_at ? __('Connection expired') : ($link->demo ? __('Trial mode') : __('Connected')))],
@@ -21,7 +22,8 @@
     ['einvoice.link', 'invois', __('e-Invoice'), $ei?->mode ? ($ei->broken_at ? 2 : 1) : 0, 'MyInvois, '.Str::lcfirst($ei?->broken_at ? __('Connection expired') : ($ei?->modeName() ?? __('Not connected')))],
 ])
 <section class="kd"><h2>{{ __('Features and connections') }}</h2>
-    <div class="st-b">@foreach ($baris as $b)@php([$ke, $i, $t, $h, $d] = $b)<a href="{{ route($ke) }}"><i class="ikon-g {{ ['w-kl', 'w-hi', 'w-me'][$h] }}"><x-ico :n="$h === 2 ? 'amaran' : $i" s="21" /></i><span><strong>{{ $t }}</strong><small>{{ $d }}</small></span><span class="st {{ ['s-off', 'b-ok', 's-out'][$h] }}">{{ $b[5] ?? [__('Off'), __('On'), __('Problem')][$h] }}</span><x-ico n="kanan" s="16" /></a>@endforeach</div></section>
+    <div class="st-b">@if ($lg->state !== 'free')<a href="{{ route('billing') }}"><i class="ikon-g {{ $lg->state === 'grace' || $lg->locked() ? 'w-me' : 'w-hi' }}"><x-ico n="mahkota" s="21" /></i><span><strong>{{ __('Your plan') }}</strong><small>{{ $lg->state === 'trial' ? __('Free trial until :d', ['d' => tarikh($lg::last($lg->end))]) : ($lg->end ? ($lg->plan?->name ? $lg->plan->name.', ' : '').Str::lcfirst($lg->state === 'active' ? __('Until :d', ['d' => tarikh($lg::last($lg->end))]) : __('Ended on :d', ['d' => tarikh($lg::last($lg->end))])) : '') }}</small></span><span class="st {{ ['trial' => 'o-ready', 'active' => 'b-ok'][$lg->state] ?? 's-out' }}">{{ $lg->name() }}</span><x-ico n="kanan" s="16" /></a>@endif
+    @foreach ($baris as $b)@php([$ke, $i, $t, $h, $d] = $b)<a href="{{ route($ke) }}"><i class="ikon-g {{ ['w-kl', 'w-hi', 'w-me'][$h] }}"><x-ico :n="$h === 2 ? 'amaran' : $i" s="21" /></i><span><strong>{{ $t }}</strong><small>{{ $d }}</small></span><span class="st {{ ['s-off', 'b-ok', 's-out'][$h] }}">{{ $b[5] ?? [__('Off'), __('On'), __('Problem')][$h] }}</span><x-ico n="kanan" s="16" /></a>@endforeach</div></section>
 <section class="kd" id="staff"><div class="kh"><h2>{{ __('Staff and access') }}</h2><button class="bt l" data-buka="p-staf"><x-ico n="tambah" />{{ __('Add staff') }}</button></div>
     @if ($i = session('invite'))<x-jemputan :i="$i" />@endif
     <div class="baris">@foreach ($staff as $u)<div class="pr"><x-muka :u="$u" s="44" /><div><strong>{{ $u->name }}</strong><span class="kelabu">{{ $u->email ?? __('Has not joined yet') }}</span></div><span class="st {{ $u->active ? ['admin' => 'o-ready', 'sales' => 'o-new', 'store' => 'o-processing'][$u->role] : 's-off' }}">{{ $u->active ? $u->roleName() : __('Closed') }}</span><button class="bt" data-buka="p-s{{ $u->id }}" aria-label="{{ __('Edit :n', ['n' => $u->name]) }}"><x-ico n="ubah" /></button></div>@endforeach</div>

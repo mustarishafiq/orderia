@@ -4,7 +4,6 @@ namespace App\Support\Pay;
 
 use App\Models\GatewayLink;
 use App\Models\Order;
-use App\Models\Payment;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -34,7 +33,7 @@ abstract class Gateway
     abstract public function check(): void;
 
     /** @return array{ref:string,url:string,test:bool} */
-    abstract public function create(Payment $p, Order $o, string $back, ?string $hook): array;
+    abstract public function create(Ask $a): array;
 
     abstract public function find(string $ref): Fact;
 
@@ -68,7 +67,7 @@ abstract class Gateway
     /** Alamat berita mesti boleh dicapai dari internet. Kosong kalau tak boleh. */
     public static function hook(GatewayLink $l): ?string
     {
-        $u = parse_url($url = route('webhooks.payments', $l->hook));
+        $u = parse_url($url = $l->news());
 
         return ($u['scheme'] ?? '') === 'https' && ! isset($u['port']) && ! in_array($u['host'] ?? '', ['localhost', '127.0.0.1'], true) ? $url : null;
     }

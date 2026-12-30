@@ -3,7 +3,6 @@
 namespace App\Support\Pay;
 
 use App\Models\Order;
-use App\Models\Payment;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -36,17 +35,17 @@ class Billplz extends Gateway
 
     public function needsEmail(Order $o): bool
     {
-        return ! $o->email && ! self::mobile($o);
+        return ! $o->email && ! self::mobile($o->phone);
     }
 
-    public function create(Payment $p, Order $o, string $back, ?string $hook): array
+    public function create(Ask $a): array
     {
         $r = $this->call('post', '/api/v3/bills', array_filter([
-            'collection_id' => $this->link->account, 'email' => $o->email, 'mobile' => self::mobile($o), 'name' => Str::limit($o->name, 250, ''), 'amount' => $p->amount,
-            'description' => Str::limit(__('Order #:n', ['n' => $o->number]).', '.$o->items->map(fn ($i) => "$i->qty x $i->name")->implode(', '), 190),
-            'callback_url' => $hook, 'redirect_url' => $back, 'reference_1_label' => 'Order', 'reference_1' => (string) $o->number,
+            'collection_id' => $this->link->account, 'email' => $a->email, 'mobile' => self::mobile($a->phone), 'name' => Str::limit($a->name, 250, ''), 'amount' => $a->amount,
+            'description' => Str::limit("$a->title, $a->detail", 190),
+            'callback_url' => $a->hook, 'redirect_url' => $a->back, 'reference_1_label' => 'Order', 'reference_1' => ltrim($a->code, '#'),
         ]) + ['deliver' => false])->json();
-        if (! is_string($r['id'] ?? null) || ($r['amount'] ?? null) !== $p->amount) {
+        if (! is_string($r['id'] ?? null) || ($r['amount'] ?? null) !== $a->amount) {
             throw new GatewayError(__(':g gave an answer Orderia does not understand.', ['g' => 'Billplz']));
         }
 
@@ -129,8 +128,8 @@ class Billplz extends Gateway
         return implode('|', $all);
     }
 
-    private static function mobile(Order $o): ?string
+    private static function mobile(?string $phone): ?string
     {
-        return preg_match('/^601\d{8,9}$/', (string) $o->phone) ? "+$o->phone" : null;
+        return preg_match('/^601\d{8,9}$/', (string) $phone) ? "+$phone" : null;
     }
 }

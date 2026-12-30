@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\SetLocale;
+use App\Models\Plan;
+use App\Models\Platform;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -31,20 +33,25 @@ class AuthController extends Controller
         return redirect()->intended('/');
     }
 
-    public function register()
+    public function register(Request $r)
     {
-        return view('auth.register');
+        // Pelan yang dipilih di halaman harga dibawa sampai ke halaman langganan.
+        $o = Platform::mine();
+
+        return view('auth.register', ['days' => $o->on ? $o->trial_days : null, 'plan' => $o->on ? Plan::open()->find((int) $r->query('plan')) : null]);
     }
 
     public function signUp(Request $r)
     {
-        $r->merge(['email' => Str::lower((string) $r->input('email'))]);
+        $r->merge(['email' => Str::lower((string) $r->input('email')), 'phone' => telefon(is_string($r->input('phone')) ? $r->input('phone') : null) ?: null]);
         $d = $r->validate([
-            'team' => 'required|string|max:80', 'name' => 'required|string|max:80',
+            'team' => 'required|string|max:80', 'name' => 'required|string|max:80', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'],
             'email' => 'required|email|max:190|unique:users', 'password' => 'required|string|min:8|max:200',
         ]);
-        $user = DB::transaction(function () use ($d) {
-            $team = Team::create(['name' => $d['team']]);
+        $o = Platform::mine();
+        $sub = $o->on ? ['sub' => 'plan', 'trial_ends_at' => $o->trial_days ? today()->addDays($o->trial_days + 1) : now(), 'wants_plan_id' => Plan::open()->find((int) $r->input('plan'))?->id, 'phone' => $d['phone'] ?? null] : [];
+        $user = DB::transaction(function () use ($d, $sub) {
+            $team = Team::create(['name' => $d['team']] + $sub);
 
             return User::create(['team_id' => $team->id, 'role' => 'admin', 'locale' => app()->getLocale(), 'name' => $d['name'], 'email' => $d['email'], 'password' => $d['password']]);
         });

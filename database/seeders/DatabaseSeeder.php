@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\BillingLink;
 use App\Models\Coupon;
 use App\Models\CourierLink;
 use App\Models\CourierRule;
@@ -11,12 +12,15 @@ use App\Models\MarketShop;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\Plan;
+use App\Models\Platform;
 use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Promo;
 use App\Models\Purchase;
 use App\Models\Seller;
 use App\Models\Shopfront;
+use App\Models\SubBill;
 use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\TillShift;
@@ -24,6 +28,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
 use App\Support\AutoDesk;
+use App\Support\BillDesk;
 use App\Support\BuyerDesk;
 use App\Support\CodDesk;
 use App\Support\Commission;
@@ -393,6 +398,7 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
+        $this->langganan($u['nadia'], $team, $end);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }
@@ -411,6 +417,35 @@ class DatabaseSeeder extends Seeder
                 $how && PayDesk::settle($b, new Fact($b->ref, paid: true, amount: $o->total, test: true, method: $how, at: now()));
             }
         }
+    }
+
+    /** Kedai lain yang melanggan, dengan Nadia sebagai pemilik sistem. Farid masuk ke kedai dalam tempoh percuma, Mei ke kedai yang dah bayar. */
+    private function langganan(User $owner, Team $home, Carbon $end): void
+    {
+        $owner->forceFill(['operator' => true])->save();
+        $home->forceFill(['created_at' => $end->copy()->subDays(120)])->save();
+        Platform::mine()->update(['on' => true, 'name' => 'Syarikat Contoh', 'reg_no' => '000000-X', 'address' => '1, Jalan Contoh 1, 43000 Kajang, Selangor', 'phone' => '60100000000', 'email' => 'help@example.test', 'bank_name' => 'Bank Contoh', 'bank_account' => '1234 5678 9012', 'bank_holder' => 'Syarikat Contoh']);
+        $l = BillingLink::create(['user_id' => $owner->id, 'kind' => 'billplz', 'secret' => 'demo', 'hook' => Str::lower(Str::random(40)), 'test' => true, 'demo' => true]);
+        $plan = Plan::orderBy('month')->get();
+        // Nama, admin, hari sejak daftar, pelan, bulan, order sebulan, dan hari sejak bayaran terakhir.
+        foreach ([['Butik Seri Contoh', 'Laila Contoh', 96, 1, 1, 214, 6], ['Dapur Contoh', 'Mei Contoh', 80, 1, 1, 128, 12], ['Kasut Contoh', 'Kumar Contoh', 70, 2, 12, 330, 40], ['Gajet Contoh', 'Irfan Contoh', 52, 0, 1, 61, 34], ['Buku Contoh', 'Anita Contoh', 47, 0, 1, 24, 60],
+            ['Kosmetik Contoh', 'Balqis Contoh', 40, 1, 12, 187, 22], ['Mainan Contoh', 'Daniel Contoh', 26, 0, 1, 43, 9], ['Kraf Contoh', 'Rohana Contoh', 19, null, 0, 5, 0], ['Tudung Contoh', 'Farid Contoh', 11, null, 0, 38, 0], ['Kopi Contoh', 'Hidayah Contoh', 3, null, 0, 9, 0]] as [$n, $who, $ago, $p, $m, $order, $paid]) {
+            Carbon::setTestNow($end->copy()->subDays($ago)->setTime(10, 20));
+            $t = Team::create(['name' => $n, 'phone' => '6010000'.str_pad((string) $ago, 4, '0', STR_PAD_LEFT), 'sub' => 'plan', 'trial_ends_at' => today()->addDays(15)]);
+            app(Tenant::class)->id = $t->id;
+            $a = User::create(['team_id' => $t->id, 'name' => $who, 'role' => 'admin', 'email' => Str::lower(Str::before($who, ' ')).'@example.test', 'password' => 'password']);
+            User::create(['team_id' => $t->id, 'name' => 'Staf Contoh', 'role' => 'sales', 'email' => "staf$t->id@example.test", 'password' => 'password']);
+            Order::insert(array_map(fn ($i) => ['team_id' => $t->id, 'number' => $i, 'channel' => 'whatsapp', 'status' => 'done', 'pay' => 'bank', 'courier' => 'jt', 'name' => 'Pembeli Contoh', 'phone' => '60100000001', 'address' => '1, Jalan Contoh', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor', 'total' => 2500, 'subtotal' => 2500,
+                'created_at' => $x = $end->copy()->subHours(($i * 37) % min(696, max(24, $ago * 24))), 'updated_at' => $x], range(1, $order)));
+            for ($d = $paid + ($m === 1 ? 31 * intdiv(max(0, $ago - 14 - $paid), 31) : 0); $p !== null && $d >= $paid; $d -= 31) {
+                Carbon::setTestNow($end->copy()->subDays($d)->setTime(11, 5));
+                $b = SubBill::create(['team_id' => $t->id, 'user_id' => $a->id, 'plan_id' => $plan[$p]->id, 'plan_name' => $plan[$p]->name, 'months' => $m, 'amount' => $plan[$p]->price($m), 'billing_link_id' => $l->id, 'test' => true]);
+                $b->update(['ref' => "DEMOSUB$b->id", 'url' => route('billing.demo', $b->id)]);
+                BillDesk::settle($b, new Fact($b->ref, paid: true, amount: $b->amount, test: true, method: ['fpx', 'card', 'wallet'][$b->id % 3], at: now()));
+            }
+        }
+        Carbon::setTestNow($end);
+        app(Tenant::class)->id = $home->id;
     }
 
     /** Resit pindahan contoh, dilukis terus supaya tiada gambar orang sebenar. */

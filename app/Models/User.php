@@ -25,7 +25,7 @@ class User extends Authenticatable implements HasLocalePreference
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'invite_expires_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'operator' => 'boolean', 'invite_expires_at' => 'datetime'];
     }
 
     protected static function booted(): void

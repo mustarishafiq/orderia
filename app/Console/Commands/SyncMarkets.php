@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\MarketShop;
 use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
+use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Console\Command;
 
@@ -17,6 +18,9 @@ class SyncMarkets extends Command
     public function handle(Tenant $tenant): int
     {
         foreach (MarketShop::withoutGlobalScope('team')->open()->whereNull('broken_at')->where('demo', false)->orderBy('synced_at')->get() as $s) {
+            if (Sub::shut($s->team_id)) {
+                continue;
+            }
             $tenant->id = $s->team_id;
             try {
                 $this->line("Shop $s->id: ".MarketDesk::sync($s).' orders');

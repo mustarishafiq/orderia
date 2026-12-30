@@ -5,5 +5,5 @@
     <button class="bt h besar"><x-ico n="keluar" />{{ __('Log in') }}</button>
     <a class="ln" href="{{ route('password.request') }}">{{ __('Forgot password?') }}</a>
 </form>
-<p class="kelabu">{{ __('No shop yet?') }} <a class="ln" href="{{ route('register') }}">{{ __('Register your shop') }}</a></p>
+<p class="kelabu">{{ __('No shop yet?') }} <a class="ln" href="{{ route('register') }}">{{ __('Register your shop') }}</a>@if (\App\Models\Platform::running()) {{ __('or') }} <a class="ln" href="{{ route('pricing') }}">{{ __('see the plans') }}</a>@endif</p>
 </x-auth>

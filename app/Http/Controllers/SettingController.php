@@ -12,6 +12,7 @@ use App\Models\WhatsAppLink;
 use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\Photos;
+use App\Support\Sub;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -49,9 +50,15 @@ class SettingController extends Controller
     public function addStaff(Request $r)
     {
         $d = $r->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(User::ROLES)]]);
+        $this->room($r);
         $u = User::create($d + ['team_id' => $r->user()->team_id, 'locale' => app()->getLocale()]);
 
         return redirect(route('settings').'#staff')->with('invite', ['name' => $u->name, 'url' => $u->newInvite()]);
+    }
+
+    private function room(Request $r): void
+    {
+        ($why = Sub::full($r->user()->team, 'staff')) && throw ValidationException::withMessages(['staff' => $why]);
     }
 
     public function saveStaff(Request $r, User $user)
@@ -62,6 +69,7 @@ class SettingController extends Controller
         if ($user->is($r->user()) && (! $d['active'] || $d['role'] !== 'admin')) {
             throw ValidationException::withMessages(['role' => __('You cannot remove your own admin access. Ask another admin.')]);
         }
+        $d['active'] && ! $user->active && $this->room($r);
         $user->update($d);
 
         return redirect(route('settings').'#staff')->with('ok', __('Saved.'));

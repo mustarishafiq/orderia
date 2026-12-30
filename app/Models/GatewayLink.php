@@ -38,6 +38,12 @@ class GatewayLink extends Model
         return self::whereNull('ended_at')->latest('id')->first();
     }
 
+    /** Alamat untuk berita bayaran. */
+    public function news(): string
+    {
+        return route('webhooks.payments', $this->hook);
+    }
+
     public function info(): array
     {
         return self::KINDS[$this->kind];

@@ -3,7 +3,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0 }
 body { font: 15px/1.45 Figtree, sans-serif; color: #142a2b; background: #dcebe8; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
 .bar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #c8d6d5; font-size: 18px }
-.bar button { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 10px; background: #0a7d72; color: #fff; font: 600 15px Figtree, sans-serif; cursor: pointer }
+.bar strong { white-space: nowrap } .bar button { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 10px; background: #0a7d72; color: #fff; font: 600 15px Figtree, sans-serif; cursor: pointer }
 main { max-width: 794px; min-height: 900px; margin: 20px auto; padding: 48px; background: #fff }
 header { display: flex; justify-content: space-between; gap: 30px; padding-bottom: 22px; border-bottom: 3px solid #0a7d72 } header > :last-child { text-align: right; flex: none }
 h1 { font-size: 26px; line-height: 1.2 } h2 { font-size: 20px } header p { max-width: 320px }

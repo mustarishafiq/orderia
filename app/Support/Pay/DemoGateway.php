@@ -2,7 +2,6 @@
 
 namespace App\Support\Pay;
 
-use App\Models\Order;
 use App\Models\Payment;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
@@ -13,9 +12,9 @@ class DemoGateway extends Gateway
 {
     public function check(): void {}
 
-    public function create(Payment $p, Order $o, string $back, ?string $hook): array
+    public function create(Ask $a): array
     {
-        return ['ref' => "DEMO$p->id", 'url' => route('pay.demo', [$o->pay_key, $p->id]), 'test' => true];
+        return ['ref' => ($a->code[0] === '#' ? 'DEMO' : 'DEMOSUB').$a->id, 'url' => $a->demo, 'test' => true];
     }
 
     public function find(string $ref): Fact

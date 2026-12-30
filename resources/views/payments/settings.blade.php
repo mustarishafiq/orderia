@@ -3,7 +3,6 @@
     $ok = $l && ! $l->broken_at;
     $jam = fn ($h) => $h === 0 ? __('Never, I cancel them myself') : ($h < 24 ? trans_choice(':n hour|:n hours', $h, ['n' => $h]) : trans_choice(':n day|:n days', intdiv($h, 24), ['n' => intdiv($h, 24)]));
     $tahu = ['billplz' => __('Online banking, card and e-wallet'), 'chip' => __('Online banking, card, DuitNow QR and e-wallet')];
-    $gagal = old('kind');
 @endphp
 <x-layout :title="__('Online payment')" at="settings" :back="route('settings')">
 <div class="g2 sama">
@@ -41,15 +40,6 @@
     <button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></form>
 @endif
 </div>
-@foreach (GatewayLink::KINDS as $k => $g)
-@php($ini = $gagal === $k)
-<x-panel id="p-{{ $k }}" :title="__('Connect :g', ['g' => $g['name']])"><form method="post" autocomplete="off">@csrf<input type="hidden" name="kind" value="{{ $k }}">
-    <p class="kelabu">{{ $k === 'billplz' ? __('In Billplz, open Settings and copy the secret key and X Signature key. The collection ID is in Billing.') : __('In CHIP Collect, open Developers. Copy the brand ID and create a key.') }}</p>
-    <label class="md">{{ __('Mode') }}<select name="mode"><option value="live" @selected(! ($ini ? old('mode') === 'test' : $l?->kind === $k && $l->test && ! $l->demo))>{{ __('Real payments') }}</option><option value="test" @selected($ini ? old('mode') === 'test' : $l?->kind === $k && $l->test && ! $l->demo)>{{ $k === 'billplz' ? __('Test account (Billplz Sandbox)') : __('Test key') }}</option></select></label>
-    <label class="md">{{ $k === 'billplz' ? __('Collection ID') : __('Brand ID') }}<input name="account" required maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ $ini ? old('account') : ($l?->kind === $k ? $l->account : '') }}"></label>
-    <label class="md">{{ __('Secret key') }}<input name="secret" type="password" required maxlength="300" autocomplete="new-password"></label>
-    @if ($k === 'billplz')<label class="md">{{ __('X Signature key') }}<input name="sign" type="password" required maxlength="300" autocomplete="new-password"></label>@endif
-    <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="sambung" />{{ __('Connect') }}</button></div></form></x-panel>
-@endforeach
+<x-gerbang-panel :l="$l" :action="route('gateway')" />
 @if ($l)<x-panel id="p-putus" :title="__('Stop online payment?')"><form method="post">@csrf @method('delete')<p>{{ $tunggu ? trans_choice(':n buyer has an open payment page. It will be closed, unless the money is already in.|:n buyers have an open payment page. They will be closed, unless the money is already in.', $tunggu, ['n' => $tunggu]) : __('Buyers can no longer pay online. Past payments stay in the list.') }}</p><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Stay connected') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Disconnect') }}</button></div></form></x-panel>@endif
 </x-layout>

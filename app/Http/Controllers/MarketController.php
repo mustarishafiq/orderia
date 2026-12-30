@@ -11,6 +11,7 @@ use App\Support\Market\Client;
 use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
 use App\Support\OrderDesk;
+use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +50,9 @@ class MarketController extends Controller
         $api = Client::ALL[$m];
         abort_unless($api::configured(), 404);
         if ($api::demo()) {
+            if ($why = $this->room($r, $m, 'demo-'.$r->user()->team_id)) {
+                return back()->withErrors(['market' => $why]);
+            }
             $s = $this->keep($r, $m, 'demo-'.$r->user()->team_id, ['name' => $r->user()->team->name, 'access_token' => 'demo', 'demo' => true]);
 
             return $this->pull($s, __('Trial mode is on. The orders are made up.'));
@@ -56,6 +60,12 @@ class MarketController extends Controller
         $r->session()->put(self::STATE, [$m, $state = Str::random(40)]);
 
         return redirect()->away($api::loginUrl($state));
+    }
+
+    /** Pelan kedai dah penuh? Menyambung semula kedai yang sama sentiasa boleh. */
+    private function room(Request $r, string $market, string $id, int &$new = 0): ?string
+    {
+        return MarketShop::where('claim', "$market:$id")->exists() ? null : Sub::full($r->user()->team, 'shops', ++$new);
     }
 
     /** Marketplace hantar admin balik ke sini. $state pastikan admin ni sendiri yang mula. */
@@ -67,8 +77,15 @@ class MarketController extends Controller
         if (! $state || ! is_string($r->query('state')) || ! hash_equals($state, $r->query('state')) || ! is_string($code) || in_array($code, ['', 'null'], true) || strlen($code) > 2000) {
             return $fail(__('The connection was not finished. Try connecting again.'));
         }
-        $free = fn (string $id) => MarketShop::withoutGlobalScope('team')->where('claim', "$m:$id")->where('team_id', '!=', $r->user()->team_id)->exists()
-            && throw new MarketError(__('This :m shop is already connected to another company in Orderia.', ['m' => Client::ALL[$m]::title()]));
+        $new = 0;
+        $free = function (string $id) use ($m, $r, &$new) {
+            if (MarketShop::withoutGlobalScope('team')->where('claim', "$m:$id")->where('team_id', '!=', $r->user()->team_id)->exists()) {
+                throw new MarketError(__('This :m shop is already connected to another company in Orderia.', ['m' => Client::ALL[$m]::title()]));
+            }
+            if ($why = $this->room($r, $m, $id, $new)) {
+                throw new MarketError($why);
+            }
+        };
         try {
             // Satu log masuk TikTok Shop boleh membuka beberapa kedai.
             $shops = collect(Client::ALL[$m]::connect($code, $r->query(), $free))->map(fn ($d, $id) => $this->keep($r, $m, (string) $id, $d + ['demo' => false]))->values();

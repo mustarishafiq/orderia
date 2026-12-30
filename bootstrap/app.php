@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BillWebhook;
 use App\Http\Controllers\EasyParcelWebhook;
 use App\Http\Controllers\MarketWebhook;
 use App\Http\Controllers\PayWebhook;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::get('webhooks/whatsapp/{hook}', [WhatsAppWebhook::class, 'verify'])->name('webhooks.whatsapp');
             Route::post('webhooks/whatsapp/{hook}', [WhatsAppWebhook::class, 'news']);
             Route::post('webhooks/payments/{hook}', PayWebhook::class)->name('webhooks.payments');
+            Route::post('webhooks/billing/{hook}', BillWebhook::class)->name('webhooks.billing');
             Route::post('webhooks/easyparcel', EasyParcelWebhook::class)->name('webhooks.easyparcel');
             Route::post('webhooks/shopee', [MarketWebhook::class, 'shopee'])->name('webhooks.shopee');
             Route::post('webhooks/tiktok', [MarketWebhook::class, 'tiktok'])->name('webhooks.tiktok');

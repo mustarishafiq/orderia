@@ -10,7 +10,7 @@ class Team extends Model
 
     protected function casts(): array
     {
-        return ['settings' => 'array'];
+        return ['settings' => 'array', 'trial_ends_at' => 'datetime', 'blocked_at' => 'datetime'];
     }
 
     protected static function booted(): void

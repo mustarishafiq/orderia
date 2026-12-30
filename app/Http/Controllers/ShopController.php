@@ -14,6 +14,7 @@ use App\Support\PayDesk;
 use App\Support\Photos;
 use App\Support\PriceDesk;
 use App\Support\ShopDesk;
+use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -210,7 +211,11 @@ class ShopController extends Controller
         $f = Shopfront::withoutGlobalScope('team')->where('slug', $slug)->firstOrFail();
         app(Tenant::class)->id = $f->team_id;
 
-        return [$f, Team::findOrFail($f->team_id)];
+        $t = Team::findOrFail($f->team_id);
+        // Langganan kedai dah tamat. Halaman order pembeli masih boleh dibuka.
+        Sub::of($t)->locked() && $f->open = false;
+
+        return [$f, $t];
     }
 
     /** Kedai yang tutup masih boleh dilihat oleh stafnya sendiri sebelum dibuka. */

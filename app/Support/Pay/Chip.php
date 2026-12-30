@@ -3,8 +3,6 @@
 namespace App\Support\Pay;
 
 use App\Models\Order;
-use App\Models\Payment;
-use App\Support\PayDesk;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -41,17 +39,16 @@ class Chip extends Gateway
         return ! $o->email;
     }
 
-    public function create(Payment $p, Order $o, string $back, ?string $hook): array
+    public function create(Ask $a): array
     {
-        $end = PayDesk::deadline($o, $this->link);
         $r = $this->call('post', '/api/v1/purchases/', array_filter([
-            'brand_id' => $this->link->account, 'reference' => "#$o->number", 'creator_agent' => 'Orderia',
-            'client' => array_filter(['email' => $o->email, 'full_name' => Str::limit($o->name, 120, ''), 'phone' => preg_match('/^60\d{8,11}$/', (string) $o->phone) ? '+60 '.substr($o->phone, 2) : null]),
-            'purchase' => ['currency' => 'MYR', 'language' => app()->getLocale(), 'products' => [['name' => __('Order #:n', ['n' => $o->number]), 'price' => $p->amount]]] + ($end ? ['due_strict' => true] : []),
-            'due' => $end?->isFuture() ? $end->getTimestamp() : null,
-            'success_callback' => $hook, 'success_redirect' => $back, 'failure_redirect' => $back, 'cancel_redirect' => route('pay.show', $o->pay_key),
-        ]), ['Idempotency-Key' => hash('sha256', "{$this->link->hook}|$p->id")])->json();
-        if (! is_string($r['id'] ?? null) || ($r['purchase']['total'] ?? null) !== $p->amount) {
+            'brand_id' => $this->link->account, 'reference' => $a->code, 'creator_agent' => 'Orderia',
+            'client' => array_filter(['email' => $a->email, 'full_name' => Str::limit($a->name, 120, ''), 'phone' => preg_match('/^60\d{8,11}$/', (string) $a->phone) ? '+60 '.substr($a->phone, 2) : null]),
+            'purchase' => ['currency' => 'MYR', 'language' => app()->getLocale(), 'products' => [['name' => $a->title, 'price' => $a->amount]]] + ($a->until ? ['due_strict' => true] : []),
+            'due' => $a->until?->isFuture() ? $a->until->getTimestamp() : null,
+            'success_callback' => $a->hook, 'success_redirect' => $a->back, 'failure_redirect' => $a->back, 'cancel_redirect' => $a->cancel,
+        ]), ['Idempotency-Key' => hash('sha256', "{$this->link->hook}|$a->id")])->json();
+        if (! is_string($r['id'] ?? null) || ($r['purchase']['total'] ?? null) !== $a->amount) {
             throw new GatewayError(__(':g gave an answer Orderia does not understand.', ['g' => 'CHIP']));
         }
 

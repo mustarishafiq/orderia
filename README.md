@@ -34,6 +34,7 @@
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
 - **Staff access** for admins, sales and store, through one-time invite links.
+- **Subscriptions**, off until you turn them on. Run Orderia as a service: shops register by themselves, try it for free, pick a plan and pay monthly or yearly into your own account.
 - **English and Malay**, chosen by each user. Malay is the default.
 - Works from 320px phones to tablets and desktops.
 
@@ -212,6 +213,42 @@ Both connections follow the official documents and are covered by tests with sam
 | --- | --- | --- |
 | ![Payment page on a phone](docs/phone-pay.png) | ![Sample bank on a phone](docs/phone-pay-bank.png) | ![Paid order on a phone](docs/phone-pay-done.png) |
 
+## Subscriptions for the shops you host
+
+For whoever runs the server. Leave it off and every shop is free with no limits.
+
+```bash
+php artisan orderia:owner you@example.com
+```
+
+This gives an existing shop admin the Subscriptions page and keeps their own shop free. It can only be done from the server. Then:
+
+1. **Plans.** Three sample plans are ready. Change the names, prices and limits to your own. Every plan has every feature; only the number of orders, staff logins and marketplace shops differs.
+2. **Settings.** Fill in your business details, then connect your Billplz or CHIP account, or add a bank account for transfers.
+3. **Turn on.** The price page opens at `/pricing`, and shops that register from then on start with a free trial. Shops you already have stay free until you change their terms.
+
+How it works:
+
+- **No automatic charges.** Shops get an email 7 days and 1 day before a plan ends, then pay when they are ready. The new period starts after the current one, so paying early loses nothing.
+- **Changing plan.** A bigger plan starts at once, and what is left of the old one becomes extra days. A smaller plan starts after the current period.
+- **When a plan ends.** Shops that have paid before get 7 more days (you can change this). After that the shop is read only: everything can still be opened and downloaded, but nothing new can be added, the online shop closes and marketplace orders stop coming in. It opens again as soon as they pay.
+- **Orders are never blocked for being over the limit.** The shop sees a notice, and has to pick a plan that fits next time. Staff logins and marketplace shops stop at the limit.
+- **Bank transfers** are recorded by you on the shop's page. You can also give free time, make a shop free for good, or pause it.
+- **Payments with a different amount** add no time. They wait under Payments until you accept or refund them.
+- You see each shop's name, admins and usage, not its orders or customers.
+
+Receipts are plain receipts, not e-Invoices. Run `php artisan schedule:run` every minute: `billing:sync` checks open payments every 5 minutes and sends the reminders once a day. The connections are the same as for buyers, and have not been tried with a real account yet either.
+
+![Price page](docs/pricing.png)
+
+![A shop's plan](docs/plan.png)
+
+![Shops on the owner's page](docs/subscriptions.png)
+
+| Phone: choose a plan | Phone: pay | Phone: owner |
+| --- | --- | --- |
+| ![Plan on a phone](docs/phone-plan.png) | ![Paying for a plan on a phone](docs/phone-plan-pay.png) | ![Shops on the owner's phone](docs/phone-subscriptions.png) |
+
 ## Commission
 
 Open Commission to add your agents and sales staff, then choose the seller when you make or import an order. Staff linked to a seller are chosen by default, and they see only their own commission.
@@ -254,7 +291,7 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales), `hakim@example.test` (store) or `nurain@example.test` (agent) with the password `password`. All demo names, phone numbers and orders are made up. Do not seed a real server.
+Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales), `hakim@example.test` (store) or `nurain@example.test` (agent) with the password `password`. Nadia also owns the demo server; `farid@example.test` is a shop on its free trial and `mei@example.test` one that has paid. All demo names, phone numbers and orders are made up. Do not seed a real server.
 
 Run the tests with `php artisan test`.
 

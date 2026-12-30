@@ -8,6 +8,7 @@ use App\Support\Market\MarketError;
 use App\Support\Market\Shopee;
 use App\Support\Market\TikTok;
 use App\Support\MarketDesk;
+use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -58,7 +59,7 @@ class MarketWebhook extends Controller
         app(Tenant::class)->id = $s->team_id;
         $off && $s->update(['broken_at' => now()]);
         $sn = array_values(array_filter(is_array($sn) ? $sn : [$sn], fn ($x) => is_string($x) && preg_match('/^\w{8,40}$/', $x)));
-        if ($sn && $s->works()) {
+        if ($sn && $s->works() && ! Sub::shut($s->team_id)) {
             app()->terminating(function () use ($s, $sn) {
                 app(Tenant::class)->id = $s->team_id;
                 try {

@@ -57,6 +57,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('admin', fn ($user) => $user->isAdmin());
         // Senarai yang dibenarkan, supaya peranan baru tak masuk ke halaman kedai tanpa sengaja.
         Gate::define('staff', fn ($user) => in_array($user->role, User::ROLES, true));
+        // Pemilik sistem, dilantik dengan orderia:owner. Bukan peranan dalam kedai.
+        Gate::define('operator', fn ($user) => $user->operator && $user->active && $user->isAdmin());
         Gate::define('agent', fn ($user) => $user->isAgent());
         Gate::define('commission', fn ($user) => in_array($user->role, ['admin', 'sales', 'agent'], true));
         Gate::define('sales', fn ($user) => in_array($user->role, ['admin', 'sales'], true));

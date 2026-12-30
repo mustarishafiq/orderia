@@ -3,6 +3,7 @@
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutomationController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\CodController;
 use App\Http\Controllers\CommissionController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\PackController;
 use App\Http\Controllers\PayController;
 use App\Http\Controllers\PaymentController;
@@ -39,6 +41,7 @@ use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
 
 Route::post('language/{locale}', [SettingController::class, 'language'])->middleware('throttle:60,1')->name('language');
+Route::get('pricing', [BillingController::class, 'plans'])->middleware('throttle:awam')->name('pricing');
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'login'])->name('login');
     Route::post('login', [AuthController::class, 'enter'])->middleware('throttle:masuk');
@@ -90,6 +93,38 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');
     Route::get('account', [SettingController::class, 'account'])->name('account');
     Route::put('account', [SettingController::class, 'saveAccount']);
+
+    // Langganan kedai ni sendiri.
+    Route::middleware(['can:staff', 'can:admin'])->prefix('billing')->group(function () {
+        Route::get('/', [BillingController::class, 'index'])->name('billing');
+        Route::get('checkout', [BillingController::class, 'checkout'])->name('billing.checkout');
+        Route::post('checkout', [BillingController::class, 'pay'])->middleware('throttle:10,1');
+        Route::get('{bill}', [BillingController::class, 'back'])->whereNumber('bill')->name('billing.back');
+        Route::match(['get', 'post'], '{bill}/demo', [BillingController::class, 'demo'])->whereNumber('bill')->name('billing.demo');
+        Route::get('{bill}/receipt', [BillingController::class, 'receipt'])->whereNumber('bill')->name('billing.receipt');
+    });
+
+    // Pemilik sistem sahaja.
+    Route::middleware(['can:staff', 'can:operator'])->prefix('owner')->group(function () {
+        Route::get('/', [OwnerController::class, 'index'])->name('owner');
+        Route::get('shops/{team}', [OwnerController::class, 'show'])->whereNumber('team')->name('owner.shop');
+        Route::post('shops/{team}/payments', [OwnerController::class, 'record'])->whereNumber('team')->name('owner.record');
+        Route::put('shops/{team}/terms', [OwnerController::class, 'terms'])->whereNumber('team')->name('owner.terms');
+        Route::post('shops/{team}/pause', [OwnerController::class, 'pause'])->whereNumber('team')->name('owner.pause');
+        Route::get('payments', [OwnerController::class, 'bills'])->name('owner.bills');
+        Route::get('payments/export.csv', [OwnerController::class, 'csv'])->middleware('throttle:10,1')->name('owner.csv');
+        Route::get('payments/{bill}/receipt', [OwnerController::class, 'receipt'])->whereNumber('bill')->name('owner.receipt');
+        Route::post('payments/{bill}/settle', [OwnerController::class, 'solve'])->whereNumber('bill')->name('owner.solve');
+        Route::get('plans', [OwnerController::class, 'plans'])->name('owner.plans');
+        Route::post('plans', [OwnerController::class, 'savePlan'])->name('owner.plan.new');
+        Route::put('plans/{plan}', [OwnerController::class, 'savePlan'])->whereNumber('plan')->name('owner.plan');
+        Route::delete('plans/{plan}', [OwnerController::class, 'dropPlan'])->whereNumber('plan');
+        Route::get('settings', [OwnerController::class, 'settings'])->name('owner.settings');
+        Route::put('settings', [OwnerController::class, 'save']);
+        Route::post('settings/power', [OwnerController::class, 'power'])->name('owner.power');
+        Route::post('settings/gateway', [OwnerController::class, 'connect'])->middleware('throttle:10,1')->name('owner.gateway');
+        Route::delete('settings/gateway', [OwnerController::class, 'disconnect']);
+    });
 
     // Staf jualan dan ejen hanya nampak komisen sendiri. Semakan ada dalam controller.
     Route::middleware('can:commission')->group(function () {

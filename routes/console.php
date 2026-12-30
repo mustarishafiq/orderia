@@ -9,6 +9,8 @@ Schedule::command('messages:send')->everyMinute()->withoutOverlapping(5);
 Schedule::command('messages:send --check')->hourlyAt(20)->withoutOverlapping(10);
 Schedule::command('orders:expire')->hourlyAt(35)->withoutOverlapping(30);
 Schedule::command('payments:sync')->everyFiveMinutes()->withoutOverlapping(15);
+Schedule::command('billing:sync')->everyFiveMinutes()->withoutOverlapping(15);
+Schedule::command('billing:sync --remind')->dailyAt('09:10')->withoutOverlapping(60);
 Schedule::command('einvoice:sync')->everyMinute()->withoutOverlapping(10);
 Schedule::command('einvoice:sync --books')->hourlyAt(50)->withoutOverlapping(30);
 Schedule::call(fn () => Import::tidy())->dailyAt('03:40')->name('import:tidy');
