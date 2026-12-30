@@ -10,11 +10,13 @@
         ['GET', '/products', __('Products on sale with price and stock. Filter with search or updated_since.')],
         ['GET', '/products/{sku}', __('One product.')],
         ['PUT', '/stock/{sku}', __('Set the units on the shelf. Send quantity, and warehouse if you have more than one.')],
-        ['GET', '/orders', __('Newest first. Filter with status, reference, channel, created_since or updated_since.')],
+        ['GET', '/orders', __('Newest first. Filter with status, reference, channel, created_since or updated_since. Add from_api=1 for only the orders that came in here.')],
         ['POST', '/orders', __('Send in a new order.')],
         ['GET', '/orders/{number}', __('One order.')],
         ['POST', '/orders/{number}/paid', __('Mark an order as paid.')],
         ['POST', '/orders/{number}/cancel', __('Cancel an order that has not left the shop. You can send a reason.')],
+        ['PUT', '/webhook', __('Let your system add its own webhook. Send url and events. The answer has the secret, and deleting the key deletes the webhook.')],
+        ['DELETE', '/webhook', __('Remove the webhook made with this key.')],
     ];
     $medan = [
         ['reference', false, __('Your own order number. Sending the same one again returns the first order instead of making another.')],
@@ -64,6 +66,7 @@
 <div class="dv-l">
 <nav aria-label="{{ __('In this guide') }}">@foreach (['start' => __('Start here'), 'order' => __('Send an order'), 'all' => __('Everything you can call'), 'webhooks' => __('Hear what happens'), 'check' => __('Check the sender'), 'errors' => __('When it fails')] as $k => $n)<a href="#{{ $k }}">{{ $n }}</a>@endforeach</nav>
 <div>
+<section id="woo" class="kd dv-o"><i class="ikon-g kc"><x-ico n="troli" s="22" /></i><div><h2>{{ __('Using WooCommerce?') }}</h2><p>{{ __('Install this plugin in WordPress and paste one key. No code needed.') }}</p></div><a class="bt" href="{{ route('docs.woo') }}"><x-ico n="turun" />{{ __('Download plugin') }}</a></section>
 <section id="start"><h2>{{ __('Start here') }}</h2>
     <p>{{ __('The shop admin makes a key under Settings, API and webhooks. Send it with every request. Keep it on your server and never put it in a page that visitors can open.') }}</p>
     <x-kod-api :label="__('Try it')" :text="$cuba" />

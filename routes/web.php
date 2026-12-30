@@ -48,6 +48,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('language/{locale}', [SettingController::class, 'language'])->middleware('throttle:60,1')->name('language');
 Route::get('docs/api', [DeveloperController::class, 'guide'])->middleware('throttle:awam')->name('docs');
+Route::get('docs/woocommerce.zip', [DeveloperController::class, 'woo'])->middleware('throttle:20,1,woo')->name('docs.woo');
 Route::get('pricing', [BillingController::class, 'plans'])->middleware('throttle:awam')->name('pricing');
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'login'])->name('login');

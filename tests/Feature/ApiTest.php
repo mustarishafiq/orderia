@@ -306,6 +306,64 @@ class ApiTest extends TestCase
         $this->assertSame(0, ApiKey::count());
     }
 
+    public function test_sistem_luar_pasang_webhook_sendiri_dan_ia_mati_bersama_kunci(): void
+    {
+        $k = $this->key();
+        $b = ['url' => 'https://web.contoh.my/wp-json/orderia/v1/webhook', 'events' => ['order.shipped', 'stock.changed']];
+        $this->putJson('/api/v1/webhook', $b, $this->key(false))->assertStatus(403);
+        $this->putJson('/api/v1/webhook', ['url' => 'http://10.0.0.1/x'] + $b, $k)->assertStatus(422)->assertJsonValidationErrors('url');
+        $r = $this->putJson('/api/v1/webhook', $b, $k)->assertStatus(201)->json('data.secret');
+        $this->assertStringStartsWith('whsec_', $r);
+        $this->in($this->s->team);
+        Hook::sole()->update(['broken_at' => now()]);
+        $this->putJson('/api/v1/webhook', ['events' => ['order.shipped']] + $b, $k)->assertStatus(200)->assertJsonPath('data.secret', $r)->assertJsonPath('data.active', true);
+        $this->in($this->s->team);
+        $h = Hook::sole();
+        $this->assertSame([null, ['order.shipped']], [$h->broken_at, $h->events]);
+        // Alamat baru dapat rahsia baru.
+        $this->assertNotSame($r, $this->putJson('/api/v1/webhook', ['url' => 'https://lain.contoh.my/h'] + $b, $k)->json('data.secret'));
+        $this->actingAs($this->s->admin)->get('/settings/developer')->assertOk()->assertSee('Laman web. It keeps the secret by itself.');
+        $this->post("/settings/developer/webhooks/$h->id/secret")->assertNotFound();
+        $this->in($this->s->team);
+        $h->fresh()->api_key_id && $this->delete("/settings/developer/keys/$h->api_key_id")->assertSessionHas('ok');
+        $this->in($this->s->team);
+        $this->assertSame(0, Hook::count());
+        $k = $this->key();
+        $this->putJson('/api/v1/webhook', $b, $k)->assertStatus(201);
+        // Kunci baru untuk laman web yang sama menggantikan webhook kunci lama.
+        $k = $this->key();
+        $this->putJson('/api/v1/webhook', $b, $k)->assertStatus(201);
+        $this->in($this->s->team);
+        $this->assertSame(1, Hook::count());
+        $this->deleteJson('/api/v1/webhook', [], $k)->assertOk();
+        $this->in($this->s->team);
+        $this->assertSame(0, Hook::count());
+    }
+
+    public function test_tapis_order_dari_api_sahaja(): void
+    {
+        $this->order($this->s);
+        $k = $this->key();
+        $this->postJson('/api/v1/orders', $this->body(), $k)->assertStatus(201);
+        $this->getJson('/api/v1/orders', $k)->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/orders?from_api=1', $k)->assertJsonCount(1, 'data')->assertJsonPath('data.0.reference', 'WEB-1');
+    }
+
+    public function test_plugin_woocommerce_dimuat_turun_dengan_alamat_siap(): void
+    {
+        $r = $this->get('/docs/woocommerce.zip')->assertOk()->assertHeader('Content-Type', 'application/zip');
+        $path = $r->baseResponse->getFile()->getPathname();
+        $z = new \ZipArchive;
+        $this->assertTrue($z->open($path));
+        $this->assertStringContainsString(var_export(url('/'), true), $z->getFromName('orderia-for-woocommerce/address.php'));
+        $this->assertStringContainsString('Plugin Name: Orderia for WooCommerce', $z->getFromName('orderia-for-woocommerce/orderia-for-woocommerce.php'));
+        foreach (['src/Api.php', 'src/Admin.php', 'assets/admin.css', 'languages/orderia-for-woocommerce-ms_MY.l10n.php', 'uninstall.php'] as $f) {
+            $this->assertNotFalse($z->locateName("orderia-for-woocommerce/$f"), $f);
+        }
+        $z->close();
+        unlink($path);
+    }
+
     public function test_panduan_awam(): void
     {
         $this->get('/docs/api')->assertOk()->assertSee('/api/v1')->assertSee('Orderia-Signature');

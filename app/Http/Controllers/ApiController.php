@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\ApiKey;
+use App\Models\Hook;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shopfront;
 use App\Models\Team;
 use App\Models\Warehouse;
 use App\Support\ApiShape;
+use App\Support\HookDesk;
+use App\Support\HookUrl;
 use App\Support\ImportDesk;
 use App\Support\OrderDesk;
 use App\Support\PriceDesk;
@@ -76,12 +79,13 @@ class ApiController extends Controller
     {
         $d = $r->validate([
             'status' => ['nullable', Rule::in(ApiShape::STATUS)], 'reference' => 'nullable|string|max:60', 'channel' => ['nullable', Rule::in(array_keys(config('orderia.channels')))],
-            'created_since' => 'nullable|date', 'updated_since' => 'nullable|date',
+            'created_since' => 'nullable|date', 'updated_since' => 'nullable|date', 'from_api' => 'nullable|boolean',
         ] + $this->paging());
         $page = Order::with(ApiShape::ORDER_WITH)
             ->when($d['status'] ?? null, fn ($q, $s) => $q->where('status', array_search($s, ApiShape::STATUS, true)))
             ->when($d['reference'] ?? null, fn ($q, $s) => $q->where('token', ApiShape::TOKEN.$s))
             ->when($d['channel'] ?? null, fn ($q, $s) => $q->where('channel', $s))
+            ->when($r->boolean('from_api'), fn ($q) => $q->whereNotNull('api_key_id'))
             ->when($d['created_since'] ?? null, fn ($q, $t) => $q->where('created_at', '>=', $this->time($t)))
             ->when($d['updated_since'] ?? null, fn ($q, $t) => $q->where('updated_at', '>=', $this->time($t)))
             ->orderByDesc('id')->simplePaginate((int) ($d['per_page'] ?? self::PER_PAGE));
@@ -146,6 +150,35 @@ class ApiController extends Controller
         $o->status === 'cancelled' || OrderDesk::cancel($o, null, implode(', ', array_filter([$this->key($r)->name, $why])));
 
         return $this->showOrder($o->fresh());
+    }
+
+    /**
+     * Satu webhook untuk setiap kunci. Kunci yang boleh membuat order dah boleh membaca semua yang
+     * webhook bawa, jadi ia tak memberi kuasa baru. Rahsia kekal sama supaya panggilan berulang selamat.
+     */
+    public function webhook(Request $r): JsonResponse
+    {
+        $d = $r->validate(['url' => 'required|string|max:500', 'events' => 'required|array|min:1', 'events.*' => ['string', 'distinct', Rule::in(array_keys(HookDesk::events()))]]);
+        HookUrl::fine($d['url']) || throw ValidationException::withMessages(['url' => __('Use a full public address that starts with https://, such as https://example.com/webhook.')]);
+        $k = $this->key($r);
+        // Kunci ditukar: webhook kunci lama ke alamat yang sama dah tak boleh disahkan di sana.
+        Hook::whereNotNull('api_key_id')->where('api_key_id', '!=', $k->id)->get()->where('url', $d['url'])->each->delete();
+        $h = Hook::where('api_key_id', $k->id)->first();
+        if (! $h && Hook::count() >= Hook::MAX) {
+            throw ValidationException::withMessages(['url' => __('You have reached :n webhooks. Delete one that is no longer used.', ['n' => Hook::MAX])]);
+        }
+        $new = ! $h || $h->url !== $d['url'];
+        $h ??= new Hook(['api_key_id' => $k->id]);
+        $h->fill(['url' => $d['url'], 'events' => array_values($d['events']), 'failing_at' => null, 'broken_at' => null] + ($new ? ['secret' => HookDesk::secret()] : []))->save();
+
+        return response()->json(['data' => ['url' => $h->url, 'events' => $h->events, 'secret' => $h->secret, 'active' => (bool) $h->active]], $h->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function dropWebhook(Request $r): JsonResponse
+    {
+        Hook::where('api_key_id', $this->key($r)->id)->get()->each->delete();
+
+        return response()->json(['data' => null]);
     }
 
     /** @return array{0:array<int,int>,1:array<int,int>} id produk => bilangan, dan id produk => harga dalam sen */

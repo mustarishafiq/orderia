@@ -7,6 +7,7 @@ use App\Models\Hook;
 use App\Models\HookSend;
 use App\Support\HookDesk;
 use App\Support\HookUrl;
+use App\Support\WooPlugin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,12 @@ class DeveloperController extends Controller
     public function guide()
     {
         return view('docs', ['events' => HookDesk::events()]);
+    }
+
+    /** Kod plugin memang terbuka, jadi orang yang membina laman web boleh memuat turunnya tanpa log masuk. */
+    public function woo()
+    {
+        return response()->download(WooPlugin::zip(url('/')), WooPlugin::NAME.'-'.WooPlugin::version().'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
     public function key(Request $r)
@@ -84,6 +91,8 @@ class DeveloperController extends Controller
 
     public function secret(Hook $hook)
     {
+        // Rahsia webhook yang dibuat sistem luar dipegang oleh sistem tu, jadi menukarnya di sini akan memutuskannya.
+        abort_if($hook->api_key_id !== null, 404);
         $hook->update(['secret' => HookDesk::secret()]);
 
         return redirect()->route('developer')->with('ok', __('New secret made. Put it in your system so it accepts the next events.'));

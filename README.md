@@ -38,6 +38,7 @@
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
 - **API and webhooks.** Let your own website send orders in and hear when they are paid, packed or shipped. The admin makes the keys, and a guide for the website builder is part of the app at `/docs/api`.
+- **WooCommerce plugin.** Orders, payments, tracking and stock stay the same in WordPress and Orderia after pasting one key.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
@@ -405,6 +406,25 @@ Run `php artisan schedule:run` every minute: `webhooks:send` delivers what is wa
 Webhooks go only to public `https` addresses on port 443 or 8443. To try one against your own computer, set `ORDERIA_HOOKS_LOCAL=true` in `.env`. Leave it off on a server that hosts other people's shops.
 
 ![API and webhooks](docs/api.png)
+
+## WooCommerce
+
+A shop that runs on WordPress and WooCommerce connects with a plugin, without a developer:
+
+1. In Orderia, open Settings, API and webhooks and press Download plugin. The zip already knows the address of your server.
+2. In WordPress, open Plugins, Add New, Upload Plugin and choose the zip.
+3. In Orderia, make a key that can read and make orders. In WordPress, open WooCommerce, Orderia and paste it.
+
+New orders then go to Orderia once they are paid, or placed with cash on delivery or bank transfer. Payments, cancellations and full refunds follow. Orderia sends back the courier and tracking number, completes the order when it is shipped, and sets the WooCommerce stock to what can still be sold. Orders wait and try again when Orderia cannot be reached.
+
+- Products are matched by SKU. The plugin page lists the ones that do not match.
+- Orders with digital products only are left out, and so are orders in other currencies. Partial refunds and changes made to an order after it was sent are not passed on.
+- News arrives within a minute or so when the WordPress site has a public `https` address. Otherwise the plugin asks every 15 minutes.
+- WordPress 6.5, WooCommerce 8.2 and PHP 7.4 or later. Tried with WordPress 7.2, WooCommerce 11.4 and PHP 8.3, with both ways WooCommerce stores orders.
+
+The source is in `integrations/woocommerce`.
+
+![The Orderia page in WooCommerce](docs/woocommerce.png)
 
 ## Scan while packing
 

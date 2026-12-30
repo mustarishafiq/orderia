@@ -9,6 +9,7 @@
 <section class="kd dv-k" role="status"><i class="ikon-g w-hi"><x-ico n="kunci" s="21" /></i><div><h2>{{ __('Copy the key for :n now', ['n' => $baru['name']]) }}</h2><p>{{ __('It is shown only once. Give it to the person who builds your website.') }}</p></div>
     <div class="salin-m"><input readonly value="{{ $baru['full'] }}" aria-label="{{ __('API key') }}"><button type="button" data-salin="{{ $baru['full'] }}" title="{{ __('Copy') }}"><x-ico n="salin" /><span class="sr">{{ __('Copy') }}</span></button></div></section>
 @endif
+<section class="kd dv-o"><i class="ikon-g kc"><x-ico n="troli" s="22" /></i><div><h2>{{ __('Using WooCommerce?') }}</h2><p class="kelabu">{{ __('Install this plugin in WordPress and paste one key. No code needed.') }}</p></div><a class="bt" href="{{ route('docs.woo') }}"><x-ico n="turun" />{{ __('Download plugin') }}</a></section>
 <div class="g2 sama dv-g">
 <section class="kd jadual-kd"><div class="la-h kh"><div><h2>{{ __('API keys') }}</h2><p class="kelabu">{{ __('Let another system in') }}</p></div><button type="button" @class(['bt', 'h' => $keys->isEmpty(), 'l' => $keys->isNotEmpty()]) data-buka="p-kunci"><x-ico n="tambah" />{{ __('New key') }}</button></div>
     @forelse ($keys as $k)
@@ -70,8 +71,10 @@
     <form method="post" action="{{ route('developer.hook.save', $h) }}" id="f-h{{ $h->id }}">@csrf @method('put')
         <label class="suis dv-s"><input type="checkbox" role="switch" name="active" value="1" @checked($h->active)><span>{{ __('Send events') }}</span></label>
         <x-berita-api :events="$events" :on="$h->events" /></form>
+    @if ($h->api_key_id)<p class="kelabu dv-r">{{ __('Made by the system that uses key :n. It keeps the secret by itself.', ['n' => $keys->firstWhere('id', $h->api_key_id)?->name]) }}</p>@else
     <div class="md dv-r"><span>{{ __('Secret to check that it comes from us') }}</span><div class="salin-m"><input readonly value="{{ $h->secret }}" aria-label="{{ __('Secret') }}"><button type="button" data-salin="{{ $h->secret }}" title="{{ __('Copy') }}"><x-ico n="salin" /><span class="sr">{{ __('Copy') }}</span></button></div>
         <form method="post" action="{{ route('developer.secret', $h) }}">@csrf<button class="ln"><x-ico n="semula" s="16" />{{ __('Make a new secret') }}</button></form></div>
+    @endif
     <div class="panel-bawah"><button type="button" class="bt x" data-buka="p-x{{ $h->id }}"><x-ico n="silang" />{{ __('Delete') }}</button><button class="bt h" form="f-h{{ $h->id }}"><x-ico n="ok" />{{ __('Save') }}</button></div></x-panel>
 <x-panel id="p-x{{ $h->id }}" :title="__('Delete this webhook?')"><form method="post" action="{{ route('developer.hook.save', $h) }}">@csrf @method('delete')
     <p>{{ __(':h no longer hears about orders, and its sending record is deleted.', ['h' => $h->host()]) }}</p>

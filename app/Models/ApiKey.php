@@ -20,6 +20,12 @@ class ApiKey extends Model
 
     protected $hidden = ['hash'];
 
+    protected static function booted(): void
+    {
+        // Sistem luar yang dah tak dibenarkan masuk tak patut terus menerima berita.
+        self::deleted(fn (self $k) => Hook::where('api_key_id', $k->id)->get()->each->delete());
+    }
+
     protected function casts(): array
     {
         return ['write' => 'boolean', 'used_at' => 'datetime'];

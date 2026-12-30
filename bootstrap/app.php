@@ -45,6 +45,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 Route::get('orders/{number}', [ApiController::class, 'order'])->where('number', '[0-9]{1,9}');
                 Route::post('orders/{number}/paid', [ApiController::class, 'paid'])->where('number', '[0-9]{1,9}');
                 Route::post('orders/{number}/cancel', [ApiController::class, 'cancel'])->where('number', '[0-9]{1,9}');
+                Route::put('webhook', [ApiController::class, 'webhook']);
+                Route::delete('webhook', [ApiController::class, 'dropWebhook']);
             });
         },
     )
