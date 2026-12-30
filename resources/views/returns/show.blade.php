@@ -9,7 +9,7 @@
 <section class="kd">
     @if ($r->status === 'cancelled')<div class="batal"><x-ico n="silang" /><strong>{{ __('Return cancelled') }}</strong></div>
     @else<ol class="langkah n{{ count($langkah) }}">@foreach ($langkah as [$i, $n, $t])<li @class(['dah' => $t, 'kini' => $t && ($loop->last || ! $langkah[$loop->index + 1][2])])><i><x-ico :n="$i" /></i><strong>{{ $n }}</strong><small>{{ $t ? bila($t) : '' }}</small></li>@endforeach</ol>@endif
-    <div class="tindak"><a class="bt" href="{{ route('orders.show', $o) }}"><x-ico n="order" />{{ __('View order') }}</a><a class="bt" href="https://wa.me/{{ $o->phone }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@if ($r->canCancel())<button class="bt x" data-buka="p-batal"><x-ico n="silang" />{{ __('Cancel return') }}</button>@endif</div>
+    <div class="tindak"><a class="bt" href="{{ route('orders.show', $o) }}"><x-ico n="order" />{{ __('View order') }}</a>@if ($o->canCall())<a class="bt" href="https://wa.me/{{ $o->phone }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@endif @if ($r->canCancel())<button class="bt x" data-buka="p-batal"><x-ico n="silang" />{{ __('Cancel return') }}</button>@endif</div>
 </section>
 <div class="g2">
     <div class="gl">
@@ -41,6 +41,7 @@
                 <p>{{ __('Send the money to the customer yourself, then record it here.') }}</p>
                 <label class="md">{{ __('Amount (RM)') }}<input name="refund" required inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ old('refund', number_format($r->refund / 100, 2, '.', '')) }}"></label>
                 <label class="md"><span>{{ __('Reference') }} <small>{{ __('(optional)') }}</small></span><input name="ref" maxlength="100" placeholder="{{ __('Example: transfer reference') }}" value="{{ old('ref') }}"></label>
+                @if ($till)<label class="tik"><input type="checkbox" name="till" value="1"><span>{{ __('Paid in cash from the till') }}</span></label>@endif
                 <button class="bt h besar"><x-ico n="duit" />{{ __('Money sent') }}</button>
                 <p class="kelabu">{{ __('Up to :rm. Enter 0 to close without a refund.', ['rm' => rm($max)]) }}</p></form>
             @else

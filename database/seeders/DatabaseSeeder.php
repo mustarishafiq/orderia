@@ -13,6 +13,7 @@ use App\Models\Purchase;
 use App\Models\Seller;
 use App\Models\Supplier;
 use App\Models\Team;
+use App\Models\TillShift;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
@@ -32,6 +33,7 @@ use App\Support\ReturnDesk;
 use App\Support\ShipDesk;
 use App\Support\StockDesk;
 use App\Support\Tenant;
+use App\Support\TillDesk;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -272,7 +274,9 @@ class DatabaseSeeder extends Seeder
         foreach (PickDesk::lines($l)->take(3) as $i => $x) {
             PickDesk::tick($l, $x->product->id, $i === 2 ? max(1, $x->need - 1) : $x->need, $u['hakim']);
         }
-        PickDesk::make(PickDesk::waiting()->where('warehouse_id', $johor->id)->orderBy('id')->limit(4)->pluck('id'), $u['rosli']);
+        // Awal pagi, Johor mungkin belum ada order yang diproses. make() terus proses yang baru.
+        $j = Order::where('warehouse_id', $johor->id)->whereNull('hold')->whereNull('pick_list_id')->whereNull('ext')->whereIn('status', ['processing', 'new'])->orderBy('id')->limit(4)->pluck('id');
+        $j->isNotEmpty() && PickDesk::make($j, $u['rosli']);
 
         // Automasi: peraturan courier, order website yang dah dibayar terus diproses, dan pindahan bank yang tak dibayar dibatalkan.
         foreach ([['poslaju', ['states' => CourierRule::EAST]], ['dhl', ['min_grams' => 3000]], ['ninja', ['pays' => ['cod'], 'max_total' => 10000]]] as $i => [$k, $x]) {
@@ -315,6 +319,29 @@ class DatabaseSeeder extends Seeder
             InvoiceAsk::ask($o, InvoiceLink::live(), ($i === 1 ? ['type' => 'company', 'name' => 'Rasa Contoh Trading', 'tin' => 'C00000000009', 'id_type' => 'BRN', 'id_no' => '202600000009'] : ['type' => 'person', 'name' => $o->name, 'tin' => 'EI00000000010', 'id_type' => 'NRIC', 'id_no' => '00000000001'.$i])
                 + ['sst' => 'NA', 'email' => ''] + $o->only(['phone', 'address', 'postcode', 'city', 'state']));
         }
+        Carbon::setTestNow($end);
+
+        // Kaunter: dua syif semalam dan kelmarin yang dah ditutup, dan satu yang sedang berjalan.
+        $jual = fn (TillShift $k, array $isi, string $by, array $x = []) => OrderDesk::sell($k, $x + ['token' => Str::random(20), 'expected' => collect($isi)->map(fn ($q, $i) => $p[$i]->price * $q)->sum() - ($x['discount'] ?? 0), 'discount' => 0, 'pay_by' => $by, 'pay_ref' => null, 'tendered' => null, 'name' => null, 'phone' => null, 'seller_id' => null], collect($isi)->mapWithKeys(fn ($q, $i) => [$p[$i]->id => $q])->all(), $u['aisyah']);
+        foreach ([[2, 'nadia', 0, [[[0 => 2], 'cash'], [[3 => 1, 4 => 1], 'qr'], [[2 => 3], 'cash'], [[7 => 1], 'card'], [[5 => 2], 'qr']]], [1, 'aisyah', -200, [[[4 => 2], 'card'], [[0 => 1, 1 => 1], 'cash'], [[8 => 1], 'qr'], [[2 => 2, 5 => 1], 'cash'], [[1 => 2], 'transfer'], [[3 => 2], 'cash']]]] as [$hari, $siapa, $beza, $jualan]) {
+            $h = $end->copy()->subDays($hari)->setTime(9, 58);
+            Carbon::setTestNow($h);
+            $k = TillDesk::open($kajang->id, 15000, $u[$siapa]);
+            foreach ($jualan as $i => [$isi, $by]) {
+                Carbon::setTestNow($h->copy()->addMinutes(40 + $i * 75));
+                $jual($k, $isi, $by);
+            }
+            Carbon::setTestNow($h->copy()->addHours(8));
+            $hari === 1 && TillDesk::move($k, 'out', 5000, 'Masuk bank', null, $u[$siapa]);
+            TillDesk::close($k, TillDesk::sums($k)->expected + $beza, $beza ? 'Mungkin tersalah beri baki.' : null, $u[$siapa]);
+        }
+        Carbon::setTestNow($end->copy()->subHours(4)->max($end->copy()->startOfDay()));
+        $k = TillDesk::open($kajang->id, 15000, $u['nadia']);
+        foreach ([[[0 => 1, 2 => 2], 'cash', ['tendered' => 5000]], [[4 => 1], 'qr', []], [[3 => 1, 5 => 1], 'cash', ['tendered' => 4000, 'name' => 'Hanis Contoh', 'phone' => '60110003001']], [[7 => 1], 'card', ['pay_ref' => 'A1B2C3']], [[1 => 1, 0 => 1], 'qr', ['discount' => 340]]] as $i => [$isi, $by, $x]) {
+            Carbon::setTestNow($k->created_at->copy()->addMinutes(($i + 1) * 40)->min($end));
+            $jual($k, $isi, $by, $x);
+        }
+        TillDesk::move($k, 'out', 1250, 'Beli beg plastik', null, $u['aisyah']);
         Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);

@@ -36,6 +36,7 @@
         <a href="{{ route('orders', ['tab' => $k]) }}" @if ($at === 'orders' && $tab === $k) aria-current="page" @endif><span>{{ $n }}</span><em class="k{{ $w }}">{{ number_format($bil[$k]) }}</em></a>
         @endforeach
     </div>
+    @can('sales')<a href="{{ route('counter') }}" @if ($at === 'counter') aria-current="page" @endif><x-ico n="kaunter" /><span>{{ __('Counter') }}</span></a>@endcan
     @can('stock')<a href="{{ route('pack') }}" @if ($at === 'pack') aria-current="page" @endif><x-ico n="imbas" /><span>{{ __('Pick and pack') }}</span></a>@endcan
     <a href="{{ route('returns') }}" @if ($at === 'returns') aria-current="page" @endif><x-ico n="pulang" /><span>{{ __('Returns') }}</span>@if ($pulang)<em class="kb">{{ number_format($pulang) }}</em>@endif</a>
     @can('sales')
@@ -64,7 +65,7 @@
         @if ($back)<a class="bulat" href="{{ $back }}" aria-label="{{ __('Back') }}"><x-ico n="kiri" /></a>@elseif ($ejen)<img class="ham tj-l" src="{{ asset('img/logo-tanda.svg') }}" alt="" width="34" height="34">@else<button class="bulat ham" data-menu aria-label="{{ __('Menu') }}" aria-controls="menu" aria-expanded="false"><x-ico n="menu" /></button>@endif
         <h1>{{ $title }}</h1>
         @if ($ejen && $at !== 'create')<a class="bt h baru" href="{{ route('my.create') }}"><x-ico n="tambah" />{{ __('New order') }}</a>@endif
-        @if ($at !== 'create' && Gate::check('sales'))<a class="bt h baru" href="{{ route('orders.create') }}"><x-ico n="tambah" />{{ __('Manual order') }}</a>@endif
+        @if (! in_array($at, ['create', 'counter'], true) && Gate::check('sales'))<a class="bt h baru" href="{{ route('orders.create') }}"><x-ico n="tambah" />{{ __('Manual order') }}</a>@endif
         <a class="saya" href="{{ route('account') }}" aria-label="{{ __('My account') }}" @if ($at === 'account') aria-current="page" @endif><x-muka :u="$me" /><span><strong>{{ $me->name }}</strong><small>{{ $me->team->name }}</small></span></a>
     </header>
     <main id="isi"><x-mesej />{{ $slot }}</main>

@@ -1,0 +1,2 @@
+@php([$t, $w] = $s->result())
+<a class="tb tb-sy" href="{{ route('counter.shift', $s) }}"><span class="sy1"><strong>{{ tarikh($s->created_at) }}, {{ $s->created_at->format('H:i') }}</strong><small class="kelabu">{{ $many ? $s->warehouse->name.', ' : '' }}{{ $s->user?->name ?? '-' }}</small></span><span class="sy2">{{ trans_choice(':n sale|:n sales', $s->orders_count, ['n' => number_format($s->orders_count)]) }}</span><strong class="sy3">{{ rm((int) $s->sold) }}</strong><span class="st {{ $w }}">{{ $t }}</span></a>

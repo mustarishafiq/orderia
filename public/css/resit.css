@@ -1,0 +1,14 @@
+@font-face { font-family: Figtree; src: url(../font/figtree.woff2) format('woff2'); font-weight: 300 900 }
+@page { margin: 0 }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font: 3.5mm/1.35 Figtree, sans-serif; color: #000; background: #dcebe8; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; padding-bottom: 24px }
+.bar { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #c8d6d5; font-size: 17px }
+.bar button { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 10px; background: #0a7d72; color: #fff; font: 600 15px Figtree, sans-serif; cursor: pointer; white-space: nowrap }
+main { width: 100%; max-width: 80mm; margin: 20px auto 0; padding: 5mm 4mm 7mm; background: #fff }
+header { text-align: center; padding-bottom: 3mm } h1 { font-size: 5.2mm; line-height: 1.2 } h2 { font-size: 4.2mm; text-align: center; padding-bottom: 2mm }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8mm 3mm; padding: 2.5mm 0; border-top: .3mm dashed } dd { text-align: right } .b { font-size: 4.8mm; font-weight: 700; padding: .6mm 0 }
+ul { list-style: none; padding: 2.5mm 0; border-top: .3mm dashed; display: grid; gap: 1.6mm } li { display: grid; grid-template-columns: 1fr auto } li b { grid-column: 1 / -1; font-weight: 600 }
+.qr { padding: 3mm 0; border-top: .3mm dashed; text-align: center } .qr svg { display: block; width: 24mm; height: 24mm; margin: 0 auto 1.5mm }
+.c { padding-top: 3mm; border-top: .3mm dashed; text-align: center; white-space: pre-line } .qr + .c { padding-top: 2.5mm }
+.ttd { height: 16mm; margin: 0 6mm 3mm; border-bottom: .3mm solid; display: flex; align-items: flex-end; font-size: 3mm }
+@media print { body { background: none; padding: 0 } .bar { display: none } main { margin: 0; max-width: none; padding: 2mm 3mm 6mm } }

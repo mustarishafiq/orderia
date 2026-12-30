@@ -10,8 +10,8 @@
             <label class="md pj j-company"><span>{{ __('SST number') }} <small>{{ __('(optional)') }}</small></span><input name="sst" maxlength="35" autocomplete="off" value="{{ $v('sst') }}"></label>
         </div></section>
     <section class="kd"><h2>{{ $awam ? __('Email and address') : __('Contact and address') }}</h2><div class="medan2">
-        @unless ($awam)<label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="off" value="{{ nomborTelefon($v('phone')) }}"></label>@endunless
-        <label class="md {{ $awam ? 'pj' : '' }}"><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" autocomplete="off" value="{{ $v('email') }}"></label>
+        @unless ($awam && $o->phone)<label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" inputmode="tel" autocomplete="off" value="{{ nomborTelefon($v('phone')) }}"></label>@endunless
+        <label class="md {{ $awam && $o->phone ? 'pj' : '' }}"><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" autocomplete="off" value="{{ $v('email') }}"></label>
         <label class="md pj">{{ __('Address') }}<input name="address" required maxlength="300" autocomplete="off" value="{{ $v('address') }}"></label>
         <label class="md">{{ __('Postcode') }}<input name="postcode" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off" value="{{ $v('postcode') }}"></label>
         <label class="md">{{ __('City') }}<input name="city" required maxlength="50" autocomplete="off" value="{{ $v('city') }}"></label>

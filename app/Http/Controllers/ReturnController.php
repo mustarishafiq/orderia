@@ -7,7 +7,9 @@ use App\Models\OrderReturn;
 use App\Models\Warehouse;
 use App\Support\Dashboard;
 use App\Support\InvoiceDesk;
+use App\Support\PickDesk;
 use App\Support\ReturnDesk;
+use App\Support\TillDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -28,7 +30,9 @@ class ReturnController extends Controller
     /** Taip atau scan nombor order atau tracking pada parcel yang balik. */
     public function find(Request $r)
     {
-        $s = ltrim(trim((string) $r->validate(['order' => 'required|string|max:60'])['order']), '#');
+        $s = trim((string) $r->validate(['order' => 'required|string|max:200'])['order']);
+        // QR pada label dan resit membawa alamat halaman e-Invois. Nombor ordernya ada di hujung.
+        $s = PickDesk::number($s) ?? ltrim($s, '#');
         $o = Order::where(fn ($q) => $q->where('tracking', $s)->when(ctype_digit($s) && strlen($s) < 10, fn ($w) => $w->orWhere('number', (int) $s)))->orderByDesc('id')->first();
         if (! $o) {
             throw ValidationException::withMessages(['order' => __('No order has that number or tracking.')]);
@@ -50,7 +54,7 @@ class ReturnController extends Controller
             return redirect()->route('orders.show', $order);
         }
 
-        return view('returns.create', ['o' => $order->load('items.product'), 'left' => $left, 'max' => ReturnDesk::refundable($order)]);
+        return view('returns.create', ['till' => $order->atCounter() && Gate::allows('sales') ? TillDesk::here(request()) : null, 'o' => $order->load('items.product'), 'left' => $left, 'max' => ReturnDesk::refundable($order)]);
     }
 
     public function store(Request $r, Order $order)
@@ -64,6 +68,15 @@ class ReturnController extends Controller
         // Orang stor boleh buka pulangan, tapi jumlah duit dikira sistem dan disahkan bahagian jualan.
         $d['refund'] = Gate::allows('sales') && isset($d['refund']) ? sen($d['refund']) : null;
         $d['parcel'] = $r->boolean('parcel') || ! Gate::allows('sales');
+        if ($order->atCounter() && Gate::allows('sales')) {
+            $till = $r->input('back') === 'cash' ? TillDesk::here($r) : null;
+            if ($r->input('back') === 'cash' && ! $till) {
+                throw ValidationException::withMessages(['back' => __('Open the counter first, or refund another way.')]);
+            }
+            $x = ReturnDesk::counter($order, $d + ['ref' => $r->validate(['ref' => 'nullable|string|max:100'])['ref'] ?? ($till ? __('Cash from the till') : null)], array_map('intval', $d['qty']), $r->boolean('good'), $till, $r->user());
+
+            return redirect()->route('returns.show', $x)->with('ok', $x->refunded_at ? __('Return done. Give the customer :rm.', ['rm' => rm($till ? TillDesk::cash($x->refund) : $x->refund)]) : __('Return done.'));
+        }
         $x = ReturnDesk::open($order, $d, array_map('intval', $d['qty']), $r->user());
 
         return redirect()->route('returns.show', $x)->with('ok', $x->parcel ? __('Return saved. Check the parcel in when it arrives.') : __('Return saved. Send the money, then confirm it here.'));
@@ -71,7 +84,7 @@ class ReturnController extends Controller
 
     public function show(OrderReturn $ret)
     {
-        return view('returns.show', ['ei' => Gate::allows('sales') ? InvoiceDesk::card($ret->order) : null, 'r' => $ret->load(['order', 'items.item.product', 'user', 'warehouse']), 'gudang' => Warehouse::choices(), 'max' => ReturnDesk::refundable($ret->order, $ret)]);
+        return view('returns.show', ['till' => Gate::allows('sales') && $ret->status === 'refund' ? TillDesk::here(request()) : null, 'ei' => Gate::allows('sales') ? InvoiceDesk::card($ret->order) : null, 'r' => $ret->load(['order', 'items.item.product', 'user', 'warehouse']), 'gudang' => Warehouse::choices(), 'max' => ReturnDesk::refundable($ret->order, $ret)]);
     }
 
     public function receive(Request $r, OrderReturn $ret)
@@ -92,7 +105,11 @@ class ReturnController extends Controller
     public function refund(Request $r, OrderReturn $ret)
     {
         $d = $r->validate(['refund' => 'required|numeric|min:0|max:999999', 'ref' => 'nullable|string|max:100']);
-        ReturnDesk::refund($ret, sen($d['refund']), $d['ref'] ?? null, $r->user());
+        $till = $r->boolean('till') ? TillDesk::here($r) : null;
+        if ($r->boolean('till') && ! $till) {
+            throw ValidationException::withMessages(['till' => __('Open the counter first, or refund another way.')]);
+        }
+        ReturnDesk::refund($ret, sen($d['refund']), $d['ref'] ?? ($till ? __('Cash from the till') : null), $r->user(), $till);
 
         return back()->with('ok', sen($d['refund']) ? __('Refund of :rm recorded.', ['rm' => rm(sen($d['refund']))]) : __('Closed without a refund.'));
     }

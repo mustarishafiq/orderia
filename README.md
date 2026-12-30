@@ -9,6 +9,7 @@
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
+- **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
 - **Order list** with search, filters, tabs for every status, and bulk actions on ticked orders or on every order that matches (2,000 at a time).
 - **Needs attention** holds back orders with an incomplete address, not enough stock or an unconfirmed payment, and releases them once the problem is solved.
 - **Packing labels** in A6 with a QR code of the order number, COD amount, items and packing note.
@@ -104,6 +105,25 @@ Open Settings, then Automation. There are three switches, and each one works alo
 Every automatic step is written in the order's history under the name Orderia. Automation never books a courier, so it never spends money.
 
 ![Automation](docs/automation.png)
+
+## Sell at the counter
+
+Open Counter to sell to customers who walk in. Stock leaves the shelf and the order is finished in the same moment.
+
+- **Open a shift.** Count the cash in the till, then start selling. Each warehouse or shop has its own till, and its stock is the stock that is sold.
+- **Fill the cart.** Scan a barcode with a USB scanner or the camera, type a name, or press a picture. Press F2 to take payment. A sale can be put on hold while the customer fetches something else. The cart and held sales stay in that browser.
+- **Take payment.** Cash, QR, card or bank transfer. Cash is rounded to the nearest 5 sen and the change is worked out. QR, card and transfer are only recorded, so check that the money arrived first. One sale takes one kind of payment.
+- **Receipt.** Prints on 58 mm or 80 mm paper through the browser, or goes out by WhatsApp. If e-Invoice requests are on, the receipt has a QR code that opens the form for that sale.
+- **Returns.** Open the order and choose Return. Stock and money are settled at once, and cash can come from the open till.
+- **Close the shift.** Count the till. Orderia compares it with what should be there and keeps the report.
+
+Selling needs an internet connection.
+
+![Counter](docs/counter.png)
+
+| Phone: products | Phone: payment | Phone: sale done |
+| --- | --- | --- |
+| ![Counter on a phone](docs/phone-counter.png) | ![Taking payment on a phone](docs/phone-counter-pay.png) | ![Change to give on a phone](docs/phone-counter-done.png) |
 
 ## Commission
 

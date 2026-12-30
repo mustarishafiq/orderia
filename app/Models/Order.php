@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\TillDesk;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -90,6 +91,46 @@ class Order extends Model
     public function fromMarket(): bool
     {
         return $this->ext !== null;
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(TillShift::class, 'till_shift_id');
+    }
+
+    /** Dijual di kaunter: tiada parcel, courier atau alamat. */
+    public function atCounter(): bool
+    {
+        return $this->pay_by !== null;
+    }
+
+    /** Cara bayar yang sebenar untuk jualan kaunter. */
+    public function payName(): string
+    {
+        return $this->pay_by ? TillDesk::payNames()[$this->pay_by] : self::payNames()[$this->pay];
+    }
+
+    /** Baki yang diberi kepada pelanggan. */
+    public function change(): int
+    {
+        return $this->tendered === null ? 0 : $this->tendered - $this->due();
+    }
+
+    /** Yang pelanggan betul-betul bayar di kaunter, selepas tunai dibundarkan. */
+    public function due(): int
+    {
+        return $this->total + $this->rounding;
+    }
+
+    /** Tanda pada resit yang membuktikan pemegangnya memang pembeli, sebab pelanggan kaunter mungkin tiada nombor telefon. */
+    public function slip(): string
+    {
+        return substr(hash_hmac('sha256', "resit|$this->id|$this->number", config('app.key')), 0, 12);
     }
 
     /** Marketplace sembunyikan sebahagian nombor pembeli. */
@@ -208,7 +249,7 @@ class Order extends Model
 
     public function place(): string
     {
-        return $this->city ?: ($this->state ?: __('No city yet'));
+        return $this->atCounter() ? nomborTelefon($this->phone) : ($this->city ?: ($this->state ?: __('No city yet')));
     }
 
     public function fullAddress(): string

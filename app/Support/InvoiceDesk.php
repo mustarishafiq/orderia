@@ -140,7 +140,7 @@ class InvoiceDesk
             $o->shipping && $lines[] = ['code' => '022', 'text' => __('Shipping'), 'qty' => 1, 'price' => $o->shipping, 'sum' => $o->shipping];
             $total = $o->total - self::back($o);
             $i = self::add($l, 'invoice', ['user_id' => $by?->id, 'order_id' => $o->id, 'slot' => "o$o->id", 'total' => $total, 'discount' => array_sum(array_column($lines, 'sum')) - $total,
-                'pay' => ['cod' => '01', 'bank' => '03'][$o->pay] ?? null, 'data' => ['buyer' => $buyer, 'lines' => $lines]]);
+                'pay' => ['cod' => '01', 'bank' => '03', 'cash' => '01', 'transfer' => '03'][$o->pay_by ?? $o->pay] ?? null, 'data' => ['buyer' => $buyer, 'lines' => $lines]]);
             $i->covers()->attach($o->id, ['amount' => $total, 'live' => $l->mode]);
             $o->customer?->update(['tax' => array_intersect_key($buyer, array_flip(['type', 'name', 'tin', 'id_type', 'id_no', 'sst']))]);
             // Permintaan pembeli selesai, walaupun staf yang menaip butirannya.

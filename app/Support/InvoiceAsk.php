@@ -37,7 +37,7 @@ class InvoiceAsk
 
     public static function url(?InvoiceLink $l, ?Order $o = null): ?string
     {
-        return $l?->mode && $l->ask && $l->code && ! $o?->fromMarket() ? ($o ? route('ask.order', [$l->code, $o->number]) : route('ask', $l->code)) : null;
+        return $l?->mode && $l->ask && $l->code && ! $o?->fromMarket() ? ($o ? route('ask.order', [$l->code, $o->number] + ($o->atCounter() ? ['r' => $o->slip()] : [])) : route('ask', $l->code)) : null;
     }
 
     /** Jualan dah jadi: duit masuk atau parcel sampai. */

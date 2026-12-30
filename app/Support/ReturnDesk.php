@@ -7,6 +7,7 @@ use App\Models\OrderReturn;
 use App\Models\Product;
 use App\Models\ReturnItem;
 use App\Models\StockMove;
+use App\Models\TillShift;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Support\Facades\DB;
@@ -121,10 +122,35 @@ class ReturnDesk
         return $back ? OrderDesk::fill($back) : 0;
     }
 
-    /** Sahkan duit dah dipulangkan. Kosong bermaksud tutup tanpa pulangkan duit. */
-    public static function refund(OrderReturn $r, int $sen, ?string $ref, User $by): void
+    /**
+     * Pelanggan datang semula ke kaunter: barang diterima dan duit dipulangkan dalam satu langkah.
+     *
+     * @param  array<int,int>  $qty  id baris order => bilangan
+     * @param  bool  $good  barang masih elok dan masuk semula ke rak
+     * @param  ?TillShift  $till  laci yang duitnya diambil, atau null kalau dipulangkan cara lain
+     */
+    public static function counter(Order $o, array $d, array $qty, bool $good, ?TillShift $till, User $by): OrderReturn
     {
-        DB::transaction(function () use ($r, $sen, $ref, $by) {
+        return DB::transaction(function () use ($o, $d, $qty, $good, $till, $by) {
+            $till && $till = TillDesk::lock($till);
+            $r = self::open($o, $d, $qty, $by);
+            if (! $r->wasRecentlyCreated) {
+                return $r;
+            }
+            if ($r->parcel) {
+                self::receive($r, $r->items()->pluck('qty', 'id')->map(fn ($n) => ['good' => $good ? $n : 0, 'damaged' => $good ? 0 : $n])->all(), $by, $till?->warehouse_id);
+            }
+            $r->refresh()->status === 'refund' && self::refund($r, $r->refund, $d['ref'] ?? null, $by, $till);
+
+            return $r->refresh();
+        }, 3);
+    }
+
+    /** Sahkan duit dah dipulangkan. Kosong bermaksud tutup tanpa pulangkan duit. */
+    public static function refund(OrderReturn $r, int $sen, ?string $ref, User $by, ?TillShift $till = null): void
+    {
+        DB::transaction(function () use ($r, $sen, $ref, $by, $till) {
+            $till && $till = TillDesk::lock($till);
             [$o, $r] = self::lock($r);
             if ($r->status !== 'refund') {
                 self::no('status', __('This refund was already handled.'));
@@ -134,6 +160,7 @@ class ReturnDesk
                 self::no('refund', __('The refund cannot be more than :rm.', ['rm' => rm($max)]));
             }
             $r->update(['refund' => $sen, 'refund_ref' => $ref, 'refunded_at' => $sen ? now() : null, 'status' => 'done']);
+            $till && $sen && TillDesk::refund($till, $r, $sen, $by);
             Commission::settle($o);
             OrderDesk::log($o->id, $by, $sen ? 'refunded' : 'norefund', $sen ? rm($sen).($ref ? ", $ref" : '') : $ref);
         }, 3);

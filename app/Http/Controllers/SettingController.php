@@ -32,7 +32,7 @@ class SettingController extends Controller
         $r->merge(['phone' => telefon($r->input('phone')) ?: null]);
         $all = config('orderia.couriers');
         $d = $r->validate([
-            'name' => 'required|string|max:80', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'], 'address' => 'nullable|string|max:300',
+            'name' => 'required|string|max:80', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'], 'address' => 'nullable|string|max:300', 'receipt' => 'nullable|string|max:200',
             'couriers' => 'required|array', 'couriers.*' => ['string', Rule::in(array_keys($all))], 'fee' => 'array', 'fee.*' => 'nullable|numeric|min:0|max:9999',
         ], ['couriers.required' => __('Choose at least one courier.')]);
         $mine = [];
@@ -40,7 +40,7 @@ class SettingController extends Controller
             $mine[$k] = isset($d['fee'][$k]) ? sen($d['fee'][$k]) : $all[$k]['fee'];
         }
         $team = $r->user()->team;
-        $team->update(['name' => $d['name'], 'phone' => $d['phone'] ?? null, 'address' => $d['address'] ?? null, 'settings' => ['couriers' => $mine] + ($team->settings ?? [])]);
+        $team->update(['name' => $d['name'], 'phone' => $d['phone'] ?? null, 'address' => $d['address'] ?? null, 'settings' => ['couriers' => $mine, 'receipt' => $d['receipt'] ?? null] + ($team->settings ?? [])]);
 
         return back()->with('ok', __('Saved.'));
     }

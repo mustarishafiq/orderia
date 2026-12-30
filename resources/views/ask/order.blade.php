@@ -10,7 +10,7 @@
         default => ['silang', 'kn', __('No e-Invoice for this order'), __('The order was cancelled, returned or has nothing to pay. Contact the shop if this is wrong.')],
     };
     // Email tak diisi awal, sebab ia tiada pada label.
-    $b = ['type' => 'person'] + $o->only(['name', 'address', 'postcode', 'city', 'state']);
+    $b = ['type' => 'person'] + ($o->phone ? [] : ['name' => '']) + $o->only(['name', 'address', 'postcode', 'city', 'state']);
 @endphp
 <x-awam :title="__('e-Invoice for #:n', ['n' => $o->number])" :t="$t" :sempit="! $tunjuk">
 @if ($tunjuk)

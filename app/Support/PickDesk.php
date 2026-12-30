@@ -123,11 +123,17 @@ class PickDesk
         }, 3);
     }
 
+    /** Nombor order daripada QR e-Invois pada label atau resit. */
+    public static function number(string $code): ?string
+    {
+        return preg_match('~/e/[a-z0-9]{8}/(\d{1,9})(?:\?r=[0-9a-f]+)?$~', trim($code), $m) ? $m[1] : null;
+    }
+
     /** Cari apa yang diimbas: tracking, nombor order marketplace, atau nombor order kita. */
     public static function find(string $code): Order|PickList|null
     {
-        // QR e-Invois pada label yang sama mungkin terimbas dulu. Nombor ordernya ada di hujung.
-        $s = preg_match('~/e/[a-z0-9]{8}/(\d{1,9})$~', trim($code), $m) ? $m[1] : ltrim(trim($code), '#');
+        // QR e-Invois pada label yang sama mungkin terimbas dulu.
+        $s = self::number($code) ?? ltrim(trim($code), '#');
         if ($s === '') {
             return null;
         }

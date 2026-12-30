@@ -26,6 +26,7 @@ use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TillController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\WarehouseController;
 use App\Support\Photos;
@@ -98,6 +99,16 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('orders/{order}/seller', [OrderController::class, 'seller'])->whereNumber('order')->middleware('can:admin')->name('orders.seller');
             Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
             Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+
+            Route::get('counter', [TillController::class, 'index'])->name('counter');
+            Route::post('counter', [TillController::class, 'open'])->middleware('throttle:20,1');
+            Route::get('counter/shifts', [TillController::class, 'shifts'])->name('counter.shifts');
+            Route::get('counter/shifts/{shift}', [TillController::class, 'show'])->whereNumber('shift')->name('counter.shift');
+            Route::post('counter/shifts/{shift}/sell', [TillController::class, 'sell'])->whereNumber('shift')->name('counter.sell');
+            Route::post('counter/shifts/{shift}/cash', [TillController::class, 'cash'])->whereNumber('shift')->name('counter.cash');
+            Route::post('counter/shifts/{shift}/close', [TillController::class, 'close'])->whereNumber('shift')->name('counter.close');
+            Route::get('counter/shifts/{shift}/print', [TillController::class, 'sheet'])->whereNumber('shift')->name('counter.print');
+            Route::get('orders/{order}/receipt', [TillController::class, 'receipt'])->whereNumber('order')->name('counter.receipt');
 
             Route::get('messages', [MessageController::class, 'index'])->name('messages');
             Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');

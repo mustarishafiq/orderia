@@ -192,7 +192,7 @@ class OrderController extends Controller
             $m = fn ($sen) => number_format($sen / 100, 2, '.', '');
             OrderPick::find($tab, $hold, $f)->with(['items', 'warehouse', 'seller'])->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
                 $o->number, $o->created_at->format('Y-m-d H:i'), $o->channelInfo()['name'], $o->statusName(), $o->name, nomborTelefon($o->phone), (string) $o->address, (string) $o->postcode, (string) $o->city, (string) $o->state,
-                $o->items->map(fn ($i) => "$i->qty x $i->name".($i->variant ? " $i->variant" : ''))->implode('; '), __($o->courierInfo()['name']), (string) $o->tracking, Order::payNames()[$o->pay],
+                $o->items->map(fn ($i) => "$i->qty x $i->name".($i->variant ? " $i->variant" : ''))->implode('; '), __($o->courierInfo()['name']), (string) $o->tracking, $o->payName(),
                 $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total), $m((int) $o->refunded), (string) $o->warehouse?->name, (string) $o->seller?->name, ...($admin ? [$m($o->commissionNow())] : []),
             ]), ',', '"', ''));
         }, 'orderia-'.today()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

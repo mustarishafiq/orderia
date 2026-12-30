@@ -22,6 +22,8 @@ return [
         'spx' => ['name' => 'SPX Express', 'mark' => 'SX', 'color' => '#d9531e', 'fee' => 700],
         'dhl' => ['name' => 'DHL eCommerce', 'mark' => 'DH', 'color' => '#a86a00', 'fee' => 900],
         'self' => ['name' => 'Self pickup', 'mark' => 'SP', 'color' => '#4d6366', 'fee' => 0],
+        // Pelanggan bawa balik sendiri dari kaunter. Tak boleh dipilih untuk order manual.
+        'counter' => ['name' => 'Counter', 'mark' => 'K', 'color' => '#8a5a00', 'fee' => 0, 'hidden' => true],
         // Courier yang marketplace pilih sendiri. Tak boleh dipilih untuk order manual.
         'market' => ['name' => 'Marketplace courier', 'mark' => 'MP', 'color' => '#4a5fa8', 'fee' => 0, 'hidden' => true],
     ],

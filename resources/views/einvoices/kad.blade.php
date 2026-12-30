@@ -12,7 +12,7 @@
     @if ($ei->req?->status === 'declined')<p class="nota-kos"><x-ico n="amaran" s="18" /><span>{{ __('Request declined: :why', ['why' => $ei->req->reason]) }}</span></p>@endif
     <div class="ei-ada"><p class="kelabu">{{ $ei->big ? __('This sale is over RM10,000, so it needs its own e-Invoice.') : __('Only needed if the buyer asks. Otherwise it goes into the monthly e-Invoice.') }}</p>
     <a class="bt {{ $ei->big ? 'h' : '' }}" href="{{ route('einvoices.create', $o) }}"><x-ico n="invois" />{{ __('Create for buyer') }}</a></div>
-    @if ($ei->url && ! $ei->req)<div class="ei-ada ei-borang"><p class="kelabu">{{ __('Or let the buyer fill in the details.') }}</p><a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode(__('Hi :name, fill in your details here for the e-Invoice of order #:n: :url', ['name' => $o->name, 'n' => $o->number, 'url' => $ei->url])) }}" target="_blank" rel="noopener"><x-ico n="wa" />{{ __('Send form') }}</a></div>@endif
+    @if ($ei->url && ! $ei->req && $o->canCall())<div class="ei-ada ei-borang"><p class="kelabu">{{ __('Or let the buyer fill in the details.') }}</p><a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode(__('Hi :name, fill in your details here for the e-Invoice of order #:n: :url', ['name' => $o->name, 'n' => $o->number, 'url' => $ei->url])) }}" target="_blank" rel="noopener"><x-ico n="wa" />{{ __('Send form') }}</a></div>@endif
     @endif
 </section>
 @endif

@@ -51,6 +51,6 @@ class StockMove extends Model
 
     public function kindName(): string
     {
-        return ['in' => __('Stock added'), 'out' => __('Stock removed'), 'count' => __('Counted'), 'ship' => __('Shipped'), 'return' => __('Returned'), 'buy' => __('From supplier'), 'move' => $this->qty < 0 ? __('Moved out') : __('Moved in')][$this->kind] ?? $this->kind;
+        return ['in' => __('Stock added'), 'out' => __('Stock removed'), 'count' => __('Counted'), 'ship' => __('Shipped'), 'sale' => __('Sold at the counter'), 'return' => __('Returned'), 'buy' => __('From supplier'), 'move' => $this->qty < 0 ? __('Moved out') : __('Moved in')][$this->kind] ?? $this->kind;
     }
 }

@@ -36,7 +36,7 @@ class InvoiceAskController extends Controller
         $o = ctype_digit($n) && strlen($n) < 10 && strlen($p) >= 8 ? Order::whereNull('ext')->where('number', (int) $n)->where('phone', $p)->first() : null;
         // Satu ayat sahaja untuk semua sebab, supaya orang tak tahu nombor mana yang betul.
         $o || throw ValidationException::withMessages(['number' => __('No order matches this number and phone. Check both, or ask the shop.')]);
-        $r->session()->put($this->key($o), ['phone' => $p, 'until' => now()->addMinutes(self::MINUTES)->timestamp]);
+        $this->allow($r, $o);
 
         return redirect()->route('ask.order', [$code, $o->number]);
     }
@@ -44,6 +44,12 @@ class InvoiceAskController extends Controller
     public function show(Request $r, string $code, string $number)
     {
         [$l, $t] = $this->shop($code);
+        // QR pada resit kaunter membawa tanda sendiri. Resitnya yang jadi bukti, bukan nombor telefon.
+        if (is_string($r->query('r')) && $this->on($l) && ($o = Order::whereNotNull('pay_by')->where('number', (int) $number)->first()) && hash_equals($o->slip(), $r->query('r'))) {
+            $this->allow($r, $o);
+
+            return redirect()->route('ask.order', [$code, $o->number]);
+        }
         $o = $this->order($r, $l, $number);
         if (! $o) {
             return $this->page('ask.find', ['l' => $l, 't' => $t, 'number' => (int) $number]);
@@ -62,7 +68,7 @@ class InvoiceAskController extends Controller
         if (! $o) {
             return redirect()->route('ask.order', [$code, (int) $number])->withErrors(['number' => __('This page was open too long. Confirm your phone number again.')]);
         }
-        InvoiceAsk::ask($o, $l, Buyer::from($r, $o->phone));
+        InvoiceAsk::ask($o, $l, Buyer::from($r, $o->phone ?: null));
 
         return redirect()->route('ask.order', [$code, $o->number]);
     }
@@ -74,6 +80,11 @@ class InvoiceAskController extends Controller
         app(Tenant::class)->id = $l->team_id;
 
         return [$l, Team::findOrFail($l->team_id)];
+    }
+
+    private function allow(Request $r, Order $o): void
+    {
+        $r->session()->put($this->key($o), ['phone' => $o->phone, 'until' => now()->addMinutes(self::MINUTES)->timestamp]);
     }
 
     private function on(InvoiceLink $l): bool

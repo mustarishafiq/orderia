@@ -5,7 +5,8 @@
     <section class="kd"><h2>{{ __('Shop profile') }}</h2><p class="kelabu">{{ __('Printed on every label as the sender.') }}</p><div class="medan2">
         <label class="md pj-f">{{ __('Shop name') }}<input name="name" required maxlength="80" value="{{ old('name', $team->name) }}"></label>
         <label class="md pj-f">{{ __('Phone') }}<input name="phone" type="tel" maxlength="20" value="{{ nomborTelefon(old('phone', $team->phone)) }}"></label>
-        <label class="md pj">{{ __('Address') }}<input name="address" maxlength="300" value="{{ old('address', $team->address) }}"></label></div></section>
+        <label class="md pj">{{ __('Address') }}<input name="address" maxlength="300" value="{{ old('address', $team->address) }}"></label>
+        <label class="md pj"><span>{{ __('Message at the bottom of receipts') }} <small>{{ __('(optional)') }}</small></span><textarea name="receipt" rows="2" maxlength="200" placeholder="{{ __('Thank you for shopping with us!') }}">{{ old('receipt', $team->settings['receipt'] ?? '') }}</textarea></label></div></section>
     <section class="kd"><h2>{{ __('Couriers and shipping charge') }}</h2><p class="kelabu">{{ __('The charge is filled in for you in every manual order.') }}</p>
         <div class="baris">@foreach (array_filter(config('orderia.couriers'), fn ($c) => empty($c['hidden'])) as $k => $c)<div class="kur"><label><input type="checkbox" name="couriers[]" value="{{ $k }}" @checked(isset($mine[$k]))><x-tanda :c="$c" s="38" /><strong>{{ __($c['name']) }}</strong></label><label class="caj"><span>RM</span><input name="fee[{{ $k }}]" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ number_format(($mine[$k] ?? $c)['fee'] / 100, 2, '.', '') }}" aria-label="{{ __('Shipping charge for :c', ['c' => __($c['name'])]) }}"></label></div>@endforeach</div>
         <button class="bt h"><x-ico n="ok" />{{ __('Save settings') }}</button></section>

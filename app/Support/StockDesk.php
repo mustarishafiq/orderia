@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockMove;
 use App\Models\Team;
+use App\Models\TillShift;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -171,6 +172,7 @@ class StockDesk
             $n && self::no('warehouse', __('Move the :n units out of :w first.', ['n' => number_format($n), 'w' => $w->name]));
             Transfer::where('status', 'sent')->where(fn ($q) => $q->where('to_id', $w->id)->orWhere('from_id', $w->id))->exists() && self::no('warehouse', __('Stock is still on the way for :w.', ['w' => $w->name]));
             Order::where('warehouse_id', $w->id)->whereIn('status', ['new', 'processing', 'ready'])->exists() && self::no('warehouse', __('Some open orders are still sent from :w.', ['w' => $w->name]));
+            TillShift::open()->where('warehouse_id', $w->id)->exists() && self::no('warehouse', __('Close the counter shift at :w first.', ['w' => $w->name]));
             $w->update(['active' => false]);
             // Yang paling atas mesti sentiasa bernombor 0.
             Warehouse::open()->pluck('id')->each(fn ($id, $i) => Warehouse::whereKey($id)->update(['rank' => $i]));

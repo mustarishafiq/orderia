@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Stock;
 use App\Models\StockMove;
 use App\Models\Team;
+use App\Models\TillShift;
 use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Support\Collection;
@@ -42,10 +43,7 @@ class OrderDesk
             if ($o = $old()) {
                 return $o;
             }
-            $products = Product::where('active', true)->whereIn('id', array_keys($qty))->with('parts')->orderBy('id')->get();
-            if ($products->isEmpty() || $products->count() !== count($qty)) {
-                throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Choose again.')]);
-            }
+            $products = self::goods($qty);
             $sub = $products->sum(fn ($p) => $p->price * $qty[$p->id]);
             $auto = $d['courier'] === 'auto' ? AutoDesk::courier($team, ['state' => $d['state'] ?? null, 'pay' => $d['pay'], 'channel' => $d['channel']] + AutoDesk::goods($team, $products, $qty)) : null;
             if ($auto) {
@@ -69,10 +67,7 @@ class OrderDesk
                 'total' => $sub + $d['shipping'] - $d['discount'], 'note' => $d['note'] ?? null,
             ]);
             $team->increment('next_order');
-            $o->items()->createMany($products->map(fn ($p) => [
-                'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
-                'price' => $p->price, 'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
-            ]));
+            self::lines($o, $products, $qty);
             $o->seller_id && Commission::stamp($o);
             self::log($o->id, $by, 'created');
             $auto && self::chosen($o, $auto);
@@ -82,6 +77,77 @@ class OrderDesk
 
             return $o;
         }, 3);
+    }
+
+    /**
+     * Jualan di kaunter. Barang dan duit bertukar tangan sekarang, jadi order terus siap dan stok terus keluar dari tempat kaunter tu.
+     *
+     * @param  array{token:string,expected:int,discount:int,pay_by:string,pay_ref:?string,tendered:?int,name:?string,phone:?string,seller_id:?int}  $d
+     * @param  array<int,int>  $qty  id produk => bilangan
+     */
+    public static function sell(TillShift $s, array $d, array $qty, User $by): Order
+    {
+        return DB::transaction(function () use ($s, $d, $qty, $by) {
+            if ($o = Order::where('token', $d['token'])->first()) {
+                return $o;
+            }
+            $s = TillDesk::lock($s);
+            // Tekan dua kali: yang kedua menunggu kunci syif, kemudian jumpa jualan yang pertama.
+            if ($o = Order::where('token', $d['token'])->first()) {
+                return $o;
+            }
+            $team = Team::lockForUpdate()->find($by->team_id);
+            $products = self::goods($qty);
+            $sub = $products->sum(fn ($p) => $p->price * $qty[$p->id]);
+            $total = $sub - $d['discount'];
+            $no = fn (string $k, string $why) => throw ValidationException::withMessages([$k => $why]);
+            $total < 0 && $no('discount', __('The discount is more than the order total.'));
+            $total === $d['expected'] || $no('expected', __('A price changed while you were selling. The total is now :rm. Check it with the customer and try again.', ['rm' => rm($total)]));
+            $cash = $d['pay_by'] === 'cash';
+            $cash && $d['tendered'] !== null && $d['tendered'] < TillDesk::cash($total) && $no('tendered', __('The cash received is less than the total.'));
+            $c = $d['phone'] ? Customer::firstOrNew(['phone' => $d['phone']]) : null;
+            if ($c && (! $c->exists || $d['name'])) {
+                $c->fill(['name' => $d['name'] ?: ($c->name ?? __('Walk-in customer'))])->save();
+            }
+            $o = Order::create([
+                'warehouse_id' => $s->warehouse_id, 'till_shift_id' => $s->id, 'number' => $team->next_order, 'channel' => 'walkin', 'token' => $d['token'],
+                'customer_id' => $c?->id, 'user_id' => $by->id, 'seller_id' => $d['seller_id'], 'name' => $c?->name ?? ($d['name'] ?: __('Walk-in customer')), 'phone' => (string) $d['phone'], 'email' => $c?->email,
+                'courier' => 'counter', 'pay' => 'paid', 'paid_at' => now(), 'pay_by' => $d['pay_by'], 'pay_ref' => $cash ? null : $d['pay_ref'], 'tendered' => $cash ? $d['tendered'] ?? TillDesk::cash($total) : null, 'rounding' => $cash ? TillDesk::cash($total) - $total : 0,
+                'subtotal' => $sub, 'shipping' => 0, 'discount' => $d['discount'], 'total' => $total,
+            ]);
+            $team->increment('next_order');
+            self::lines($o, $products, $qty);
+            $o->seller_id && Commission::stamp($o);
+            if (! self::reserve($o)) {
+                $w = $s->warehouse()->first();
+                $p = $products->load(['stocks', 'parts.stocks'])->first(fn ($p) => $p->freeAt($w->id) < $qty[$p->id]);
+                $no('qty', $p ? __('Only :n units of :p are left at :w.', ['n' => max(0, $p->freeAt($w->id)), 'p' => trim("$p->name $p->variant"), 'w' => $w->name]) : __(':w does not have enough stock for this order.', ['w' => $w->name]));
+            }
+            self::takeOut(collect([$o->id]), $by, 'sale');
+            $o->update(['status' => 'done', 'done_at' => now()]);
+            self::log($o->id, $by, 'sold');
+
+            return $o;
+        }, 3);
+    }
+
+    /** Produk yang masih dijual, ikut id. @param array<int,int> $qty */
+    private static function goods(array $qty): Collection
+    {
+        $products = Product::where('active', true)->whereIn('id', array_keys($qty))->with('parts')->orderBy('id')->get();
+        if ($products->isEmpty() || $products->count() !== count($qty)) {
+            throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Choose again.')]);
+        }
+
+        return $products;
+    }
+
+    private static function lines(Order $o, Collection $products, array $qty): void
+    {
+        $o->items()->createMany($products->map(fn ($p) => [
+            'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
+            'price' => $p->price, 'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
+        ]));
     }
 
     /**
@@ -204,7 +270,7 @@ class OrderDesk
     }
 
     /** Barang keluar dari rak: on_hand dan reserved turun sama banyak. */
-    private static function takeOut(Collection $orderIds, ?User $by): void
+    private static function takeOut(Collection $orderIds, ?User $by, string $kind = 'ship'): void
     {
         $rows = OrderPart::rows()->whereIn('orders.id', $orderIds)->groupBy('orders.id', 'order_parts.product_id', 'orders.warehouse_id')->orderBy('orders.id')->orderBy('order_parts.product_id')->selectRaw('orders.id as order_id, orders.warehouse_id, order_parts.product_id, sum('.OrderPart::UNITS.') as qty')->get();
         $products = Product::whereIn('id', $rows->pluck('product_id')->unique())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -217,7 +283,7 @@ class OrderDesk
                 $x->on_hand -= $r->qty;
                 $x->reserved -= $r->qty;
             }
-            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'warehouse_id' => $r->warehouse_id, 'user_id' => $by?->id, 'order_id' => $r->order_id, 'kind' => 'ship', 'qty' => -$r->qty, 'balance' => $s->on_hand, 'created_at' => now()];
+            $moves[] = ['team_id' => $p->team_id, 'product_id' => $p->id, 'warehouse_id' => $r->warehouse_id, 'user_id' => $by?->id, 'order_id' => $r->order_id, 'kind' => $kind, 'qty' => -$r->qty, 'balance' => $s->on_hand, 'created_at' => now()];
         }
         $products->each->save();
         $stocks->each->save();

@@ -36,6 +36,8 @@
     <div class="batal"><x-ico n="silang" /><strong>{{ __('Cancelled') }}</strong><span class="kelabu">{{ bila($o->cancelled_at) }}</span></div>
     @elseif ($o->status === 'returned')
     <div class="batal"><x-ico n="pulang" /><strong>{{ __('Returned') }}</strong><span class="kelabu">{{ bila($o->returned_at) }}</span></div>
+    @elseif ($o->atCounter())
+    <div class="batal kn-jual"><x-ico n="kaunter" /><strong>{{ __('Sold at the counter') }}</strong><span class="kelabu">{{ bila($o->done_at) }}</span></div>
     @else
     <ol class="langkah">@foreach ($langkah as $k => [$i, $n, $t])<li @class(['dah' => $loop->index <= $ke, 'kini' => $loop->index === $ke]) @if ($loop->index === $ke) aria-current="step" @endif><i><x-ico :n="$i" /></i><strong>{{ $n }}</strong><small>{{ $loop->index <= $ke && $t ? bila($t) : '' }}</small></li>@endforeach</ol>
     @endif
@@ -44,7 +46,8 @@
         @if ($o->status === 'processing' && ! $minta && Gate::check('stock'))<a class="bt l" href="{{ route('pack.show', $o) }}"><x-ico n="imbas" />{{ __('Scan and pack') }}</a>@endif
         @if ($aturS)<form method="post" action="{{ route('market.pick') }}">@csrf<button @class(['bt', 'h' => ! $gerak, 'l' => $gerak]) name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Arrange shipment') }}</button></form>@endif
         @if ($o->canReturn())<a class="bt" href="{{ route('returns.create', $o) }}"><x-ico n="pulang" />{{ __('Return') }}</a>@endif
-        @if (! in_array($o->status, Order::VOID))<a class="bt" href="{{ route('orders.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Print label') }}</a>@endif
+        @if ($o->atCounter() && Gate::check('sales'))<a class="bt h" href="{{ route('counter.receipt', $o) }}" target="_blank" data-resit><x-ico n="cetak" />{{ __('Print receipt') }}</a>@endif
+        @if (! in_array($o->status, Order::VOID) && ! $o->atCounter())<a class="bt" href="{{ route('orders.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Print label') }}</a>@endif
         @if ($o->canCall())<a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode($mesej) }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@endif
         @can('sales')@if ($o->isOpen())<button class="bt" data-buka="p-ubah"><x-ico n="ubah" />{{ __('Edit') }}</button><button class="bt x" data-buka="p-batal"><x-ico n="silang" />{{ __('Cancel order') }}</button>@endif @endcan
     </div>
@@ -53,10 +56,10 @@
     <div class="gl">
         <section class="kd"><h2>{{ __('Products') }}</h2>
             <div class="baris">@foreach ($o->items as $i)<div class="pr"><x-pic :p="$i->product" :name="$i->name" s="52" /><div><strong>{{ $i->name }}</strong><span class="kelabu">{{ $i->variant ? $i->variant.', ' : '' }}{{ $i->sku }}</span>@if ($t = $i->contents())<span class="kelabu isi-t"><x-ico n="set" s="15" />{{ $t }}</span>@endif</div><span class="kali">{{ $i->qty }} x {{ rm($i->price) }}</span><strong>{{ rm($i->qty * $i->price) }}</strong></div>@endforeach</div>
-            <div class="jumlah"><div class="du"><span>{{ __('Products') }}</span><span>{{ rm($o->subtotal) }}</span></div><div class="du"><span>{{ __('Shipping') }}</span><span>{{ rm($o->shipping) }}</span></div>@if ($o->discount)<div class="du"><span>{{ __('Discount') }}</span><span>{{ rm(-$o->discount) }}</span></div>@endif<div class="du besar"><strong>{{ __('Total') }}</strong><strong>{{ rm($o->total) }}</strong></div></div>
+            <div class="jumlah"><div class="du"><span>{{ __('Products') }}</span><span>{{ rm($o->subtotal) }}</span></div>@unless ($o->atCounter())<div class="du"><span>{{ __('Shipping') }}</span><span>{{ rm($o->shipping) }}</span></div>@endunless @if ($o->discount)<div class="du"><span>{{ __('Discount') }}</span><span>{{ rm(-$o->discount) }}</span></div>@endif<div class="du besar"><strong>{{ __('Total') }}</strong><strong>{{ rm($o->total) }}</strong></div></div>
         </section>
         @include('einvoices.kad')
-        @if (! $mp && ($plan || $o->messages->isNotEmpty()))
+        @if (! $mp && ($o->messages->isNotEmpty() || ($plan && ! $o->atCounter())))
         <section class="kd akhir"><div class="kh"><h2>{{ __('Messages to buyer') }}</h2>@unless ($o->notify)<span class="st">{{ __('Turned off for this order') }}</span>@endunless</div>
             @if ($o->customer?->wa_stopped_at)<p class="nota-kos"><x-ico n="wa" s="18" /><span>{{ __('This buyer asked to stop WhatsApp messages.') }}</span></p>@endif
             @forelse ($o->messages as $m)@if ($loop->first)<div class="mesej2">@endif<x-pesanan :m="$m" :names="\App\Support\Message\BuyerText::names()" inside />@if ($loop->last)</div>@endif @empty<p class="kelabu">{{ __('Nothing sent yet.') }}</p>@endforelse
@@ -70,9 +73,10 @@
         @if ($o->returns->isNotEmpty())
         <section class="kd"><h2>{{ __('Returns') }}</h2><div class="baris">@foreach ($o->returns as $r)<a class="pr" href="{{ route('returns.show', $r) }}"><i class="ikon-r r-{{ $r->reason }}"><x-ico :n="$r::REASONS[$r->reason]" /></i><div><strong>{{ $r->reasonName() }}</strong><span class="kelabu">{{ bila($r->created_at) }}@if ($r->refund), {{ rm($r->refund) }}@endif</span></div><span class="st r-{{ $r->status }}">{{ $r->statusName() }}</span></a>@endforeach</div></section>
         @endif
-        <section class="kd"><h2>{{ __('Receiver') }}</h2>
-            <dl class="butir"><dt>{{ __('Name') }}</dt><dd>@if ($o->customer && Gate::check('sales'))<a class="ln" href="{{ route('customers.show', $o->customer) }}">{{ $o->name }}</a>@else{{ $o->name }}@endif</dd><dt>{{ __('Phone') }}</dt><dd>@if ($o->canCall())<a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a>@else{{ $o->phone ?: __('Hidden by the marketplace') }}@endif</dd>@if ($o->email)<dt>{{ __('Email') }}</dt><dd><a class="ln" href="mailto:{{ $o->email }}">{{ $o->email }}</a></dd>@endif<dt>{{ __('Address') }}</dt><dd>{{ $o->fullAddress() ?: __('Not filled in yet') }}</dd>@if ($o->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $o->note }}</dd>@endif</dl>
+        <section class="kd"><h2>{{ $o->atCounter() ? __('Customer') : __('Receiver') }}</h2>
+            <dl class="butir"><dt>{{ __('Name') }}</dt><dd>@if ($o->customer && Gate::check('sales'))<a class="ln" href="{{ route('customers.show', $o->customer) }}">{{ $o->name }}</a>@else{{ $o->name }}@endif</dd><dt>{{ __('Phone') }}</dt><dd>@if ($o->canCall())<a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a>@else{{ $o->phone ?: ($mp ? __('Hidden by the marketplace') : '-') }}@endif</dd>@if ($o->email)<dt>{{ __('Email') }}</dt><dd><a class="ln" href="mailto:{{ $o->email }}">{{ $o->email }}</a></dd>@endif @unless ($o->atCounter())<dt>{{ __('Address') }}</dt><dd>{{ $o->fullAddress() ?: __('Not filled in yet') }}</dd>@endunless @if ($o->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $o->note }}</dd>@endif</dl>
         </section>
+        @unless ($o->atCounter())
         <section class="kd"><h2>{{ __('Courier') }}</h2>
             <div class="du"><span class="nk"><x-tanda :c="$o->courierInfo()" s="34" /><strong>{{ __($o->courierInfo()['name']) }}</strong></span></div>
             @if ($mp)
@@ -101,6 +105,7 @@
             @endif
             @if (! $mp && ! $s && ! in_array($o->status, Order::VOID))<form method="post" action="{{ route('orders.tracking', $o) }}" class="jejak">@csrf @method('put')<label class="md">{{ __('Tracking number') }}<input name="tracking" maxlength="60" autocapitalize="characters" autocomplete="off" value="{{ old('tracking', $o->tracking) }}"></label><button class="bt l"><x-ico n="ok" />{{ __('Save') }}</button></form>@endif
         </section>
+        @endunless
         @if ($mp)
         <section class="kd"><h2>{{ __('Marketplace') }}</h2>
             <div class="du"><span class="nk"><x-tanda :c="$o->channelInfo()" s="34" /><strong>{{ $o->shop?->name ?? $o->channelInfo()['name'] }}</strong></span></div>
@@ -108,9 +113,14 @@
         </section>
         @endif
         <section class="kd"><h2>{{ __('Payment') }}</h2>
+            @if ($o->atCounter())
+            <div class="du"><span>{{ $o->payName() }}</span><span class="st b-ok">{{ __('Paid') }}</span></div>
+            <dl class="butir jarak-a">@if ($o->rounding)<dt>{{ __('Rounding') }}</dt><dd>{{ rm($o->rounding) }}</dd>@endif @if ($o->tendered !== null)<dt>{{ __('Received') }}</dt><dd>{{ rm($o->tendered) }}</dd><dt>{{ __('Change given') }}</dt><dd>{{ rm($o->change()) }}</dd>@endif @if ($o->pay_ref)<dt>{{ __('Reference') }}</dt><dd>{{ $o->pay_ref }}</dd>@endif<dt>{{ __('Shift') }}</dt><dd>@can('sales')<a class="ln" href="{{ route('counter.shift', $o->till_shift_id) }}">{{ __('View shift') }}</a>@else-@endcan</dd></dl>
+            @else
             <div class="du"><span>{{ $o->pay === 'paid' && $o->paid_at ? bila($o->paid_at) : Order::payNames()[$o->pay] }}</span><span class="st b-{{ $o->paid_at ? 'ok' : ($o->pay === 'cod' ? 'cod' : 'low') }}">{{ $o->paid_at ? __('Paid') : ($o->pay === 'cod' ? __('Collect :rm', ['rm' => rm($o->total)]) : __('Not paid')) }}</span></div>
             @if ($mp && $o->paid_at && $o->market_fee === null)<p class="kelabu">{{ __(':m keeps the money until the order is completed.', ['m' => $o->channelInfo()['name']]) }}</p>@endif
             @if ($o->paid_at)@if ($o->pay !== 'paid')<p class="kelabu">{{ bila($o->paid_at) }}</p>@endif @if ($o->payout && Gate::check('sales'))<a class="ln" href="{{ route('cod.show', $o->payout) }}">{{ __('View courier payment') }}</a>@endif @elseif ($o->pay === 'cod' && in_array($o->status, ['shipped', 'done']) && Gate::check('sales'))<form method="post" action="{{ route('orders.paid', $o) }}">@csrf<button class="bt"><x-ico n="duit" />{{ __('COD money received') }}</button></form>@endif
+            @endif
         </section>
         @if (Gate::check('sales') && ($o->seller || $sellers->isNotEmpty()))
         @php($nampak = Gate::check('admin') || ($o->seller?->user_id && $o->seller->user_id === auth()->id()))
