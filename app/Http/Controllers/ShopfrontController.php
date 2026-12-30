@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\Shopfront;
 use App\Support\Photos;
 use App\Support\ShopDesk;
+use App\Support\Trail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -95,6 +96,7 @@ class ShopfrontController extends Controller
     {
         $on = $r->boolean('shop');
         Product::where('active', true)->update(['shop' => $on]);
+        Trail::note('product', 'product', $on ? 'shown' : 'hidden');
 
         return back()->with('ok', $on ? __('All products are now in the shop.') : __('All products are hidden from the shop.'));
     }

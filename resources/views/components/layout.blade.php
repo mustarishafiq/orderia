@@ -55,6 +55,7 @@
     <a href="{{ route('market') }}" @if ($at === 'market') aria-current="page" @endif><x-ico n="kedai" /><span>{{ __('Marketplace') }}</span>@if ($lepas)<em class="kb">{{ number_format($lepas) }}</em>@endif</a>
     <p>{{ __('System') }}</p>
     <a href="{{ route('settings') }}" @if ($at === 'settings') aria-current="page" @endif><x-ico n="tetapan" /><span>{{ __('Settings') }}</span></a>
+    <a href="{{ route('activity') }}" @if ($at === 'activity') aria-current="page" @endif><x-ico n="sejarah" /><span>{{ __('Activity log') }}</span></a>
     @endcan
     @can('operator')<a href="{{ route('owner') }}" @if ($at === 'owner') aria-current="page" @endif><x-ico n="mahkota" /><span>{{ __('Subscriptions') }}</span></a>@endcan
     @endif

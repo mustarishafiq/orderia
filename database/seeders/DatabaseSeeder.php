@@ -48,7 +48,9 @@ use App\Support\ShopDesk;
 use App\Support\StockDesk;
 use App\Support\Tenant;
 use App\Support\TillDesk;
+use App\Support\Trail;
 use Illuminate\Database\Seeder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -398,9 +400,34 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
+        $this->jejak($team, $u, $p, $end);
         $this->langganan($u['nadia'], $team, $end);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
+    }
+
+    /** Beberapa perubahan sebenar supaya log aktiviti ada isi. */
+    private function jejak(Team $team, array $u, array $p, Carbon $end): void
+    {
+        $p = array_map(fn ($x) => $x->fresh(), array_values($p));
+        $go = function (string $who, int $day, int $h, int $m, callable $do) use ($u, $end) {
+            Carbon::setTestNow($end->copy()->subDays($day)->setTime($h, $m)->min($end));
+            app(Tenant::class)->by = $u[$who];
+            $do();
+        };
+        $log = fn (string $who, int $day, int $h, string $ua) => $go($who, $day, $h, 5, fn () => Trail::login($u[$who], Request::create('/', server: ['REMOTE_ADDR' => '203.0.113.'.(10 + $day), 'HTTP_USER_AGENT' => $ua])));
+        $log('hakim', 3, 8, 'Mozilla/5.0 (Linux; Android 14) Chrome/140.0');
+        $go('nadia', 3, 15, 20, fn () => $team->fresh()->update(['phone' => '60123450000']));
+        $go('nadia', 2, 10, 12, fn () => array_map(fn ($x) => $x->update(['price' => $x->price + 100, 'cost' => $x->cost + 40]), array_slice($p, 0, 3)));
+        $go('aisyah', 2, 11, 30, fn () => Trail::note('access', 'export', 'export', name: 'orders.csv'));
+        $log('aisyah', 1, 9, 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0');
+        $go('nadia', 1, 14, 5, fn () => Warehouse::main()->update(['phone' => '60123450000']));
+        $go('nadia', 1, 16, 40, fn () => Seller::where('user_id', $u['aisyah']->id)->first()?->update(['com_kind' => 'percent', 'com_value' => 650]));
+        $go('nadia', 0, 8, 10, fn () => $p[4]->update(['price' => $p[4]->price - 150, 'low_at' => $p[4]->low_at + 5]));
+        $go('hakim', 0, 8, 25, fn () => OrderDesk::adjust($p[1], 24, false, $u['hakim'], 'Kotak baru dari dapur'));
+        $go('nadia', 0, 8, 40, fn () => Coupon::first()?->update(['off_kind' => 'percent', 'off_value' => 1500]));
+        app(Tenant::class)->by = null;
+        Carbon::setTestNow($end);
     }
 
     /** Bayaran online dalam mod cubaan: beberapa yang dah dibayar, seorang masih membayar, dan seorang terbayar dua kali. */

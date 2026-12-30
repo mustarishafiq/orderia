@@ -9,6 +9,7 @@
 - **Getting started guide** for new shops. Five steps lead from the shop's details to its first parcel, and each one ticks itself off from what is really in the shop. Marketplaces can be skipped, and the guide can be hidden and opened again from Settings.
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
 - **Notifications** under a bell on every page: problem orders, low stock, late COD money, disconnected marketplaces, and what came in over the last 24 hours. They are grouped, so a thousand new orders are one line, and they clear themselves once solved. Each person chooses what to see, and can also get urgent alerts, new orders and a morning summary on their phone or by email.
+- **Activity log** for the admin: who changed a price, stock, an order, a staff role or a setting, when, and what it was before. Logins and data downloads are listed too. The same work by one person within an hour is one line, so packing a thousand orders never hides a changed price. Automatic work is left out, and passwords, keys, bank accounts and customer details are only noted as changed, never copied. Entries cannot be edited, and are cleared after two years.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
@@ -45,6 +46,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Getting started guide of a new shop](docs/guide.png)
 
 ![Notifications under the bell](docs/notifications.png)
+
+![Activity log with old and new prices](docs/activity.png)
 
 ![Morning summary by email](docs/morning-email.png)
 

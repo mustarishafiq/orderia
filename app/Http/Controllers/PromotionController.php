@@ -8,6 +8,7 @@ use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Promo;
 use App\Support\PriceDesk;
+use App\Support\Trail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -159,8 +160,11 @@ class PromotionController extends Controller
             $last = array_values($x);
         }
         DB::transaction(function () use ($product, $rows) {
+            $pair = fn ($c) => $c->map(fn ($x) => [$x['min_qty'], $x['price']])->all();
+            $old = $pair(PriceTier::where('product_id', $product->id)->orderBy('min_qty')->get());
             PriceTier::where('product_id', $product->id)->delete();
             $rows->each(fn ($x) => PriceTier::create(['product_id' => $product->id] + $x));
+            $old === $pair($rows) || Trail::note('product', 'tier', 'updated', $product, changes: ['tiers' => [$old, $pair($rows)]]);
         });
 
         return redirect()->route('promotions', ['tab' => 'wholesale'])->with('ok', $rows->isEmpty() ? __(':p no longer has a wholesale price.', ['p' => $product->name]) : __(':p saved.', ['p' => $product->name]));

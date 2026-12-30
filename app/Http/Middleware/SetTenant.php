@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Seller;
 use App\Support\Sub;
 use App\Support\Tenant;
+use App\Support\Trail;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,15 @@ class SetTenant
             return $request->expectsJson() ? response()->json(['message' => $why], 423) : ($user->isAdmin() ? redirect()->route('billing') : back())->withErrors(['plan' => $why]);
         }
 
-        return $next($request);
+        app(Tenant::class)->by = $user;
+        try {
+            $out = $next($request);
+            // Data kedai yang dibawa keluar turut direkod.
+            $out->getStatusCode() === 200 && $request->routeIs('orders.csv', 'payments.csv', 'commission.csv', 'commission.orders', 'reports.csv') && Trail::note('access', 'export', 'export', name: $request->route()->getName());
+
+            return $out;
+        } finally {
+            app(Tenant::class)->by = null;
+        }
     }
 }

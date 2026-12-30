@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Support\Tenant;
+use App\Support\Trail;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -28,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Trail::listen();
         Model::preventLazyLoading(! $this->app->isProduction());
         if ($p = config('app.trusted_proxies')) {
             TrustProxies::at($p === '*' ? '*' : array_map('trim', explode(',', $p)));

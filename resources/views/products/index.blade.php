@@ -22,7 +22,7 @@
 </div></x-panel>
 <x-panel id="p-baru" :title="__('Add product')" wide><form method="post" action="{{ route('products.store') }}" enctype="multipart/form-data">@csrf<x-product-form :gudang="$pilihan" /><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save product') }}</button></div></form></x-panel>
 @foreach ($products->where('bundle', false) as $p)
-<x-panel id="p-{{ $p->id }}" :title="__('Edit product')" wide><form method="post" action="{{ route('products.update', $p) }}" enctype="multipart/form-data">@csrf @method('put')<x-product-form :p="$p" :gudang="$pilihan" :rak="$p->stocks->firstWhere('shelf', '!=', null)?->shelf" /><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
+<x-panel id="p-{{ $p->id }}" :title="__('Edit product')" wide><form method="post" action="{{ route('products.update', $p) }}" enctype="multipart/form-data">@csrf @method('put')<x-product-form :p="$p" :gudang="$pilihan" :rak="$p->stocks->firstWhere('shelf', '!=', null)?->shelf" />@can('admin')<p class="ak-p"><a class="ln" href="{{ route('activity', ['on' => "product.$p->id"]) }}">{{ __('Change history') }}</a></p>@endcan<div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
 @endforeach
 @endcan
 </x-layout>

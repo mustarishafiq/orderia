@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AuthController;
@@ -383,6 +384,8 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('shopfront/products', [ShopfrontController::class, 'products'])->name('shopfront.products');
             Route::put('shopfront/products', [ShopfrontController::class, 'all'])->name('shopfront.all');
             Route::put('shopfront/products/{product}', [ShopfrontController::class, 'one'])->whereNumber('product')->name('shopfront.one');
+            Route::get('activity', [ActivityController::class, 'index'])->name('activity');
+            Route::get('activity/{src}', [ActivityController::class, 'show'])->whereIn('src', ['log', 'order', 'stock'])->name('activity.show');
             Route::get('settings', [SettingController::class, 'index'])->name('settings');
             Route::put('settings', [SettingController::class, 'save']);
             Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');

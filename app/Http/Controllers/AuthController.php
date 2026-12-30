@@ -8,6 +8,7 @@ use App\Models\Platform;
 use App\Models\PushDevice;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Trail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => __('Wrong e-mail or password.')]);
         }
         $r->session()->regenerate();
+        Trail::login($r->user(), $r);
 
         return redirect()->intended('/');
     }
@@ -99,7 +101,10 @@ class AuthController extends Controller
         $d = $r->validate(['token' => 'required', 'email' => 'required|email', 'password' => 'required|string|min:8|max:200']);
         $d['password_confirmation'] = $d['password'];
         $d['email'] = Str::lower($d['email']);
-        $ok = Password::reset($d, fn (User $u, string $p) => $u->forceFill(['password' => $p, 'remember_token' => Str::random(60)])->save());
+        $ok = Password::reset($d, function (User $u, string $p) use ($r) {
+            $u->forceFill(['password' => $p, 'remember_token' => Str::random(60)])->save();
+            Trail::login($u, $r, 'reset');
+        });
         if ($ok !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages(['email' => __('This link has expired or the e-mail does not match.')]);
         }
@@ -130,6 +135,7 @@ class AuthController extends Controller
         $r->session()->invalidate();
         Auth::login($u, true);
         $r->session()->regenerate();
+        Trail::login($u, $r, 'joined');
 
         return redirect('/');
     }
