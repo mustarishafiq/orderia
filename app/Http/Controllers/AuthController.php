@@ -9,6 +9,7 @@ use App\Models\PushDevice;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\Trail;
+use App\Support\TwoStep;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -27,13 +28,11 @@ class AuthController extends Controller
     public function enter(Request $r)
     {
         $d = $r->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (! Auth::attempt(['email' => Str::lower($d['email']), 'password' => $d['password'], 'active' => true], true)) {
+        if (! Auth::validate(['email' => Str::lower($d['email']), 'password' => $d['password'], 'active' => true])) {
             throw ValidationException::withMessages(['email' => __('Wrong e-mail or password.')]);
         }
-        $r->session()->regenerate();
-        Trail::login($r->user(), $r);
 
-        return redirect()->intended('/');
+        return $this->let($r, Auth::getLastAttempted(), 'login');
     }
 
     public function register(Request $r)
@@ -133,11 +132,24 @@ class AuthController extends Controller
         $u->forceFill($d + ['invite_hash' => null, 'invite_expires_at' => null, 'remember_token' => Str::random(60)])->save();
         // Orang lain mungkin masih masuk dalam browser ni.
         $r->session()->invalidate();
+
+        return $this->let($r, $u, 'joined');
+    }
+
+    /** Kata laluan dah betul. Masuk terus, atau minta kod dulu kalau dua langkah dihidupkan. */
+    private function let(Request $r, User $u, string $kind)
+    {
+        if ($u->two_at) {
+            $r->session()->regenerate();
+            $r->session()->put(TwoStep::WAITING, ['id' => $u->id, 'at' => now()->getTimestamp(), 'hash' => hash('sha256', (string) $u->password)]);
+
+            return redirect()->route('login.code');
+        }
         Auth::login($u, true);
         $r->session()->regenerate();
-        Trail::login($u, $r, 'joined');
+        Trail::login($u, $r, $kind);
 
-        return redirect('/');
+        return redirect()->intended('/');
     }
 
     private function invited(string $token): User

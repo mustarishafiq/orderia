@@ -41,7 +41,7 @@ class AgentTest extends TestCase
         $this->withoutMiddleware(ThrottleRequests::class);
         $n = 0;
         foreach (Route::getRoutes() as $r) {
-            if (! in_array('tenant', $r->gatherMiddleware(), true) || in_array($r->getName(), $boleh, true) || $r->uri() === 'account') {
+            if (! in_array('tenant', $r->gatherMiddleware(), true) || in_array($r->getName(), $boleh, true) || str_starts_with($r->uri(), 'account')) {
                 continue;
             }
             $u = '/'.preg_replace('/\{[^}]+\}/', (string) $o->id, str_replace('{month}', '2026-11', $r->uri()));

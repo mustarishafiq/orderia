@@ -10,6 +10,7 @@
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
 - **Notifications** under a bell on every page: problem orders, low stock, late COD money, disconnected marketplaces, and what came in over the last 24 hours. They are grouped, so a thousand new orders are one line, and they clear themselves once solved. Each person chooses what to see, and can also get urgent alerts, new orders and a morning summary on their phone or by email.
 - **Activity log** for the admin: who changed a price, stock, an order, a staff role or a setting, when, and what it was before. Logins and data downloads are listed too. The same work by one person within an hour is one line, so packing a thousand orders never hides a changed price. Automatic work is left out, and passwords, keys, bank accounts and customer details are only noted as changed, never copied. Entries cannot be edited, and are cleared after two years.
+- **Two-step login** with a free authenticator app: a 6-digit code after the password, plus 8 backup codes for a lost phone. Each person turns it on in My account, and an admin can require it for all staff. No SMS and no outside service.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
@@ -48,6 +49,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Notifications under the bell](docs/notifications.png)
 
 ![Activity log with old and new prices](docs/activity.png)
+
+![Setting up two-step login](docs/two-step.png)
 
 ![Morning summary by email](docs/morning-email.png)
 
@@ -313,6 +316,16 @@ php artisan serve
 Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@example.test` (sales), `hakim@example.test` (store) or `nurain@example.test` (agent) with the password `password`. Nadia also owns the demo server; `salmah@example.test` is a brand-new shop with the getting started guide, `farid@example.test` is a shop on its free trial and `mei@example.test` one that has paid. All demo names, phone numbers and orders are made up. Do not seed a real server.
 
 Run the tests with `php artisan test`.
+
+## Two-step login
+
+If someone loses both their phone and backup codes, an admin turns two-step login off for them in Settings, Staff and access. If the only admin is locked out, run this on the server:
+
+```bash
+php artisan orderia:two-step-off you@example.com
+```
+
+Codes depend on the clock, so keep the server's time synchronised. The secrets are encrypted with `APP_KEY`: changing that key locks these accounts out until the command above is run.
 
 ## Import orders and products from Excel
 

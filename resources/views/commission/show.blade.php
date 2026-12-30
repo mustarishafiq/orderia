@@ -26,6 +26,7 @@
             @if ($u?->active)<div class="nk gd-o"><i class="ikon-g"><x-ico :n="$u->email ? 'ok' : 'jam'" s="21" /></i><div><strong>{{ $u->email ? __('Can log in') : __('Has not joined yet') }}</strong><span class="kelabu">{{ $u->email ?? __('Waiting for the agent to open the link') }}</span></div></div>
             @if ($i = session('invite'))<x-jemputan :i="$i" :phone="$s->phone" :text="__('Hi :n, use this link to set up your :shop agent login: :url', ['n' => $s->name, 'shop' => $team->name, 'url' => $i['url']])" />@endif
             <div class="tindak lg-b"><form method="post" action="{{ route('sellers.login', $s) }}">@csrf<button class="bt"><x-ico n="sambung" />{{ __('New link') }}</button></form><button type="button" class="bt x" data-buka="p-tutup"><x-ico n="silang" />{{ __('Turn off login') }}</button></div>
+            @if ($u->two_at)<p class="dl-r"><x-ico n="perisai" s="18" /><span>{{ __('Two-step login is on') }}</span><button type="button" class="ln" data-buka="p-dua{{ $u->id }}">{{ __('Lost their phone?') }}</button></p>@endif
             @else<p class="kelabu">{{ $u ? __('The login is off. Their orders and commission are still here.') : __('They can enter orders and see only their own orders and commission.') }}</p><form method="post" action="{{ route('sellers.login', $s) }}" class="tindak">@csrf<button class="bt h"><x-ico n="sambung" />{{ $u ? __('Turn on again') : __('Give login') }}</button></form>@endif
         </section>
         @endif
@@ -37,6 +38,7 @@
 <x-panel id="p-ubah" :title="__('Edit seller')" wide><form method="post" action="{{ route('sellers.update', $s) }}">@csrf @method('put')<x-penjual-form :s="$s" :staff="$s->user?->isAgent() ? collect() : $staff" :usual="\App\Support\Commission::say(\App\Support\Commission::usual($team))" />
     <label class="suis"><input type="checkbox" name="active" value="1" @checked($s->active)><span>{{ __('Can be chosen for new orders') }}</span></label><p class="kelabu petua">{{ __('A new rate is used for new orders only.') }}</p>
     <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div></form></x-panel>
+@if ($s->user?->isAgent() && $s->user->two_at)<x-dua-mati :u="$s->user" />@endif
 @if ($s->user?->isAgent() && $s->user->active)<x-panel id="p-tutup" :title="__('Turn off this login?')"><form method="post" action="{{ route('sellers.logout', $s) }}">@csrf @method('delete')<p>{{ __(':n will be logged out straight away. Their orders and commission stay in the shop.', ['n' => $s->name]) }}</p><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep it on') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Turn off login') }}</button></div></form></x-panel>@endif
 @endif
 </x-layout>

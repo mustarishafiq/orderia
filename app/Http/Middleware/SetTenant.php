@@ -6,6 +6,7 @@ use App\Models\Seller;
 use App\Support\Sub;
 use App\Support\Tenant;
 use App\Support\Trail;
+use App\Support\TwoStep;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 class SetTenant
 {
     /** Masih boleh dibuat walaupun langganan dah tamat. */
-    private const ALWAYS = ['logout', 'account', 'alerts', 'alerts/*', 'billing', 'billing/*', 'owner', 'owner/*', 'orders/labels'];
+    private const ALWAYS = ['logout', 'account', 'account/*', 'alerts', 'alerts/*', 'billing', 'billing/*', 'owner', 'owner/*', 'orders/labels'];
 
     /** Halaman GET yang menyambung akaun baru. */
     private const MAKES = ['market.callback', 'courier.callback'];
@@ -37,6 +38,10 @@ class SetTenant
             $request->session()->invalidate();
 
             return redirect()->route('login')->withErrors(['email' => __('This shop is paused. Contact :app support.', ['app' => config('app.name')])]);
+        }
+        // Kedai mewajibkan dua langkah: sediakan dulu, baru boleh buka halaman lain.
+        if (! $user->two_at && TwoStep::must($user) && ! $request->is('logout', 'account', 'account/*', 'photos/*')) {
+            return $request->expectsJson() ? response()->json(['message' => __('Set up two-step login first.')], 423) : redirect()->route('two');
         }
         $request->attributes->set('sub', $sub = Sub::of($user->team));
         // Data tak pernah ditahan: semua halaman dan muat turun masih boleh dibuka.

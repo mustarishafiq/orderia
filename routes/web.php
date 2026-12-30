@@ -37,6 +37,7 @@ use App\Http\Controllers\ShopfrontController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TillController;
 use App\Http\Controllers\TransferController;
+use App\Http\Controllers\TwoStepController;
 use App\Http\Controllers\WarehouseController;
 use App\Models\Shopfront;
 use App\Support\Photos;
@@ -47,6 +48,8 @@ Route::get('pricing', [BillingController::class, 'plans'])->middleware('throttle
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'login'])->name('login');
     Route::post('login', [AuthController::class, 'enter'])->middleware('throttle:masuk');
+    Route::get('login/code', [TwoStepController::class, 'ask'])->name('login.code');
+    Route::post('login/code', [TwoStepController::class, 'enter'])->middleware('throttle:langkah');
     Route::get('register', [AuthController::class, 'register'])->name('register');
     Route::post('register', [AuthController::class, 'signUp'])->middleware('throttle:daftar');
     Route::get('forgot-password', [AuthController::class, 'forgot'])->name('password.request');
@@ -106,6 +109,12 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');
     Route::get('account', [SettingController::class, 'account'])->name('account');
     Route::put('account', [SettingController::class, 'saveAccount']);
+    Route::get('account/two-step', [TwoStepController::class, 'show'])->name('two');
+    Route::middleware('throttle:langkah')->group(function () {
+        Route::post('account/two-step', [TwoStepController::class, 'on'])->name('two.on');
+        Route::put('account/two-step', [TwoStepController::class, 'codes'])->name('two.codes');
+        Route::delete('account/two-step', [TwoStepController::class, 'off'])->name('two.off');
+    });
 
     // Langganan kedai ni sendiri.
     Route::middleware(['can:staff', 'can:admin'])->prefix('billing')->group(function () {
@@ -421,6 +430,8 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
             Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
             Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');
+            Route::put('settings/two-step', [TwoStepController::class, 'need'])->name('staff.two');
+            Route::delete('settings/staff/{user}/two-step', [TwoStepController::class, 'reset'])->middleware('throttle:langkah')->name('staff.two.off');
         });
     });
 });

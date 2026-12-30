@@ -41,7 +41,7 @@ class Trail
         Models\TillMove::class => ['money', 'cash', []],
         User::class => ['access', 'user', ['name' => 'text', 'role' => 'role', 'email' => 'hide', 'password' => 'hide', 'invite_hash' => 'hide', 'warehouse_id' => 'hide', 'active' => 'bool']],
         Models\Import::class => ['access', 'import', []],
-        Models\Team::class => ['setting', 'team', ['name' => 'text', 'phone' => 'text', 'address' => 'hide', 'commission' => 'rate', 'couriers' => 'hide', 'receipt' => 'hide', 'pickup' => 'hide', 'messages' => 'hide', 'auto' => 'hide']],
+        Models\Team::class => ['setting', 'team', ['name' => 'text', 'phone' => 'text', 'address' => 'hide', 'commission' => 'rate', 'couriers' => 'hide', 'receipt' => 'hide', 'pickup' => 'hide', 'messages' => 'hide', 'auto' => 'hide', 'two' => 'bool']],
         Models\CourierRule::class => ['setting', 'rule', ['courier' => 'courier', 'states' => 'hide', 'pays' => 'hide', 'channels' => 'hide', 'min_grams' => 'gram', 'max_grams' => 'gram', 'min_total' => 'rm', 'max_total' => 'rm', 'active' => 'bool']],
         Models\Shopfront::class => ['setting', 'shopfront', ['slug' => 'text', 'open' => 'bool', 'intro' => 'hide', 'banner' => 'hide', 'cod' => 'bool', 'bank' => 'bool', 'online' => 'bool', 'bank_name' => 'hide', 'bank_account' => 'hide', 'bank_holder' => 'hide', 'deliver' => 'bool', 'pickup' => 'bool']],
         Models\MarketShop::class => ['setting', 'market', ['push_stock' => 'bool', 'warehouse_id' => 'hide']],
@@ -178,6 +178,8 @@ class Trail
             'shift', 'team', 'einvoice', 'whatsapp', 'courier', 'shopfront' => null,
             'rule' => $m->text(),
             'gateway' => $m->name(),
+            // Untuk akaun sendiri, nama dah ada pada baris log.
+            'two' => $m->is(app(Tenant::class)->by) ? null : $m->name,
             default => $m->name,
         };
     }
@@ -201,7 +203,7 @@ class Trail
     public static function title(string $type, string $kind): string
     {
         $own = [
-            'login.login' => __('Logged in'), 'login.reset' => __('Reset the password'), 'login.joined' => __('Set up their account'), 'export.export' => __('Downloaded data'),
+            'login.login' => __('Logged in'), 'login.backup' => __('Logged in with a backup code'), 'login.paused' => __('Login paused after wrong codes'), 'two.on' => __('Two-step login turned on'), 'two.off' => __('Two-step login turned off'), 'two.codes' => __('New backup codes made'), 'login.reset' => __('Reset the password'), 'login.joined' => __('Set up their account'), 'export.export' => __('Downloaded data'),
             'market.on' => __('Marketplace connected'), 'market.off' => __('Marketplace disconnected'), 'courier.on' => __('EasyParcel connected'), 'courier.off' => __('EasyParcel disconnected'),
             'whatsapp.on' => __('WhatsApp connected'), 'whatsapp.off' => __('WhatsApp disconnected'), 'gateway.on' => __('Online payment connected'), 'gateway.off' => __('Online payment disconnected'),
             'einvoice.on' => __('e-Invoice connected'), 'einvoice.off' => __('e-Invoice disconnected'),
@@ -254,7 +256,7 @@ class Trail
             'status' => __('Status'), 'total' => __('Total'), 'shipping' => __('Shipping'), 'paid' => __('Paid'), 'expect_on' => __('Expected'), 'lead_days' => __('Delivery days'),
             'bank' => __('Bank'), 'account' => __('Account'), 'expected' => __('Should have'), 'counted' => __('Counted'), 'amount' => __('Amount'), 'received' => __('Received'),
             'role' => __('Role'), 'password' => __('Password'), 'invite_hash' => __('Invite link'), 'warehouse_id' => __('Warehouse'),
-            'couriers' => __('Couriers and fees'), 'receipt' => __('Receipt note'), 'pickup' => __('Parcel size'), 'messages' => __('Buyer messages'), 'auto' => __('Automation'),
+            'couriers' => __('Couriers and fees'), 'receipt' => __('Receipt note'), 'pickup' => __('Parcel size'), 'messages' => __('Buyer messages'), 'auto' => __('Automation'), 'two' => __('Two-step login required'),
             'courier' => __('Courier'), 'states' => __('States'), 'pays' => __('Payment'), 'channels' => __('Channel'), 'min_grams' => __('Weight from'), 'max_grams' => __('Weight up to'), 'min_total' => __('Total from'), 'max_total' => __('Total up to'),
             'slug' => __('Shop link'), 'open' => __('Open'), 'intro' => __('Introduction'), 'banner' => __('Banner'), 'cod' => __('COD'), 'online' => __('Online payment'), 'bank_name' => __('Bank'), 'bank_account' => __('Bank account'), 'bank_holder' => __('Account holder'), 'deliver' => __('Delivery'),
             'push_stock' => __('Send stock'), 'kind' => __('Provider'), 'secret' => __('Secret key'), 'hours' => __('Payment time limit (hours)'),

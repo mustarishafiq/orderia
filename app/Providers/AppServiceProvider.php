@@ -69,6 +69,8 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(6)->by(Str::lower((string) $r->input('email')).'|'.$r->ip()),
             Limit::perMinute(30)->by($r->ip()),
         ]);
+        // Dikira ikut akaun, sebab satu gudang mungkin kongsi satu alamat internet.
+        RateLimiter::for('langkah', fn (Request $r) => [Limit::perMinute(10)->by('langkah|'.($r->user()?->id ?? $r->session()->getId())), Limit::perMinute(60)->by('langkah|'.$r->ip())]);
         RateLimiter::for('awam', fn (Request $r) => Limit::perMinute(120)->by('awam|'.$r->ip()));
         // Orang tak boleh meneka nombor telefon untuk satu order, walaupun dari banyak tempat.
         RateLimiter::for('cari-order', fn (Request $r) => [

@@ -1,0 +1,3 @@
+{{-- Admin matikan dua langkah untuk orang yang hilang telefon. --}}
+@props(['u'])
+<x-panel id="p-dua{{ $u->id }}" :title="__('Turn off two-step login for :n?', ['n' => $u->name])"><form method="post" action="{{ route('staff.two.off', $u) }}">@csrf @method('delete')<p>{{ __('Use this when their phone and backup codes are lost. They can log in with their password and set it up again.') }}</p><x-password name="current" :id="'cur'.$u->id" :label="__('Your own password')" /><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep it on') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Turn off') }}</button></div></form></x-panel>

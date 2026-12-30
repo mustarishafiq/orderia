@@ -43,6 +43,9 @@ function stock(kind, d) {
   $('p [data-nama]', p).textContent = d.nama; $('p [data-ada]', p).textContent = d.ada; $(`[value=${kind}]`, f).checked = true; f.qty.value = d.qty || ''; open('p-laras'); f.qty.focus();
 }
 
+// Kod 6 digit dihantar terus bila cukup.
+$('[data-enam]')?.addEventListener('input', e => { if (e.target.value.replace(/\D/g, '').length === 6 && !e.target.dataset.dah) { e.target.dataset.dah = 1; e.target.form.requestSubmit(); } });
+
 /* ---------- loceng notis ---------- */
 const loceng = $('[data-loceng]');
 if (loceng) {

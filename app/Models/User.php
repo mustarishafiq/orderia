@@ -22,11 +22,11 @@ class User extends Authenticatable implements HasLocalePreference
 
     protected $attributes = ['active' => true, 'role' => 'sales'];
 
-    protected $hidden = ['password', 'remember_token', 'invite_hash'];
+    protected $hidden = ['password', 'remember_token', 'invite_hash', 'two_secret', 'two_codes', 'two_step'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'bell' => 'array', 'told' => 'array', 'operator' => 'boolean', 'invite_expires_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'bell' => 'array', 'told' => 'array', 'operator' => 'boolean', 'two_secret' => 'encrypted', 'two_codes' => 'encrypted:array', 'two_at' => 'datetime', 'invite_expires_at' => 'datetime'];
     }
 
     protected static function booted(): void
