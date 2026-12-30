@@ -23,6 +23,7 @@ use App\Support\Commission;
 use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
 use App\Support\MarketDesk;
+use App\Support\Message\BuyerText;
 use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
 use App\Support\PickDesk;
@@ -195,7 +196,7 @@ class DatabaseSeeder extends Seeder
         ShipDesk::book($pick, today()->addDay(), 10_000_000, 'demo', $u['hakim']->refresh());
         // Mesej contoh kepada pembeli hari ini. Ditanda siap terus, jadi tiada apa yang dihantar.
         WhatsAppLink::create(['user_id' => $u['nadia']->id, 'phone_id' => '0', 'account_id' => '0', 'token' => 'demo', 'secret' => 'demo', 'name' => $team->name, 'hook' => Str::lower(Str::random(32)), 'verify' => Str::random(32), 'demo' => true]);
-        $team->update(['settings' => ['messages' => ['lang' => 'ms', 'reply' => null, 'on' => ['received' => ['wa' => true, 'mail' => true], 'paid' => ['wa' => true], 'shipped' => ['wa' => true, 'mail' => true], 'pickup' => ['wa' => true]]]] + $team->settings]);
+        $team->update(['settings' => ['messages' => ['lang' => 'ms', 'reply' => null, 'on' => ['received' => ['wa' => true, 'mail' => true], 'paid' => ['wa' => true], 'shipped' => ['wa' => true, 'mail' => true], 'pickup' => ['wa' => true], 'taxready' => ['wa' => true, 'mail' => true], 'taxfix' => ['wa' => true, 'mail' => true]]]] + $team->settings]);
         foreach (Order::whereDate('created_at', $end)->orderByDesc('id')->limit(18)->get()->reverse()->values() as $i => $o) {
             Carbon::setTestNow($o->created_at);
             $i % 3 === 0 && $o->update(['email' => Str::slug($o->name, '.').'@example.test']);
@@ -315,6 +316,7 @@ class DatabaseSeeder extends Seeder
                 + ['sst' => 'NA', 'email' => ''] + $o->only(['phone', 'address', 'postcode', 'city', 'state']));
         }
         Carbon::setTestNow($end);
+        Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');

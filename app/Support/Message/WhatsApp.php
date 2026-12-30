@@ -55,7 +55,7 @@ class WhatsApp
                 }
                 if ($send && ! isset($have["$k.$lang"])) {
                     $have["$k.$lang"] = self::call($l->token, 'post', "$l->account_id/message_templates", ['name' => BuyerText::template($k), 'language' => $lang, 'category' => 'UTILITY',
-                        'components' => [['type' => 'BODY', 'text' => BuyerText::body($k, $lang), 'example' => ['body_text' => [BuyerText::values($k, $lang, BuyerText::sample(Team::find($l->team_id), $lang))]]]]])['status'] ?? 'PENDING';
+                        'components' => [['type' => 'BODY', 'text' => BuyerText::body($k, $lang), 'example' => ['body_text' => [BuyerText::values($k, $lang, BuyerText::sample(Team::find($l->team_id), $lang, $k))]]]]])['status'] ?? 'PENDING';
                 }
             }
         } catch (SendFailed $e) {

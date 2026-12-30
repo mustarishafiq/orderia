@@ -2,17 +2,24 @@
 
 namespace Tests\Feature;
 
+use App\Mail\OrderMail;
 use App\Models\Invoice;
 use App\Models\InvoiceLink;
 use App\Models\InvoiceRequest;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\OrderReturn;
+use App\Models\WhatsAppLink;
+use App\Support\BuyerDesk;
 use App\Support\Invoice\Ubl;
+use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
+use App\Support\Message\BuyerText;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class InvoiceTest extends TestCase
@@ -500,5 +507,111 @@ class InvoiceTest extends TestCase
             $this->post('/e/abcd2345', ['number' => (string) $o->number, 'phone' => "012-345 670$i"])->assertSessionHasErrors('number');
         }
         $this->post('/e/abcd2345', ['number' => (string) $o->number, 'phone' => '012-345 6789'])->assertStatus(429);
+    }
+
+    /** Hidupkan berita e-Invois melalui WhatsApp dan email. */
+    private function berita(object $s, array $kinds = BuyerText::TAX): void
+    {
+        $this->in($s->team);
+        $s->team->update(['settings' => ['messages' => ['lang' => 'ms', 'reply' => null, 'on' => array_fill_keys($kinds, ['wa' => true, 'mail' => true])]]]);
+        WhatsAppLink::create(['phone_id' => '1', 'account_id' => '2', 'token' => 'T', 'secret' => 'S', 'hook' => 'hook', 'verify' => 'v', 'templates' => array_fill_keys(array_map(fn ($k) => "$k.ms", BuyerText::TAX), 'APPROVED')]);
+    }
+
+    public function test_pembeli_diberitahu_bila_einvois_siap_sekali_sahaja(): void
+    {
+        Mail::fake();
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid.1']]])]);
+        $s = $this->shop();
+        $l = $this->minta($s, ['ask_auto' => true]);
+        $this->berita($s);
+        $o = $this->order($s);
+        $u = $this->buka($o);
+        $this->post($u, $this->pembeli(['email' => 'cukai@contoh.test']))->assertSessionHasNoErrors();
+        $this->get($u)->assertOk()->assertSee('mesej melalui WhatsApp dan Email')->assertDontSee('cukai@contoh.test');
+        $this->assertSame(0, Message::count());
+        $o->forceFill(['paid_at' => now()])->save();
+        $this->artisan('einvoice:sync')->assertSuccessful();
+        Carbon::setTestNow(now()->addHours(7));
+        $this->artisan('einvoice:sync')->assertSuccessful();
+        $this->in($s->team);
+        $this->assertSame(['60123456789', 'cukai@contoh.test'], Message::where('kind', 'taxready')->orderBy('id')->pluck('to')->all());
+        $v = Message::first()->data['v'];
+        $this->assertSame(['INV00001', rm($o->total)], [$v['invoice'], $v['total']]);
+        $this->assertStringEndsWith('/UINV00001/share/LINV00001', $v['link']);
+        $this->assertStringNotContainsString('900101101234', Message::first()->getRawOriginal('data'));
+        $this->assertSame(2, BuyerDesk::flush());
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'graph.facebook.com') && $r['template']['name'] === 'orderia_taxready_v1' && in_array($v['link'], array_column($r['template']['components'][0]['parameters'], 'text'), true));
+        Mail::assertSent(OrderMail::class, function ($m) use ($o, $v) {
+            $m->assertHasSubject("e-Invois order #$o->number dah siap, Kedai A");
+            $m->assertSeeInHtml('href="'.$v['link'].'"', false);
+            $m->assertDontSeeInHtml('Lihat di sini');
+            $m->assertSeeInText($v['link']);
+
+            return $m->hasTo('cukai@contoh.test');
+        });
+        // Gagal, dan e-Invoisnya dah dibatalkan: berita lama tak boleh dihantar lagi.
+        $m = Message::where('channel', 'mail')->first();
+        $m->update(['status' => 'failed']);
+        $this->assertTrue(BuyerDesk::again($m->refresh()));
+        $this->assertSame('cukai@contoh.test', $m->refresh()->to);
+        $m->update(['status' => 'failed']);
+        Invoice::query()->update(['status' => 'cancelled']);
+        $this->assertFalse(BuyerDesk::again($m->refresh()));
+    }
+
+    public function test_pembeli_diberitahu_setiap_kali_permintaan_ditolak(): void
+    {
+        $s = $this->shop();
+        $this->minta($s);
+        $this->berita($s);
+        $o = $this->jual($s, '2026-12-19 09:00:00');
+        foreach (['Nama syarikat salah', 'TIN salah'] as $why) {
+            Carbon::setTestNow(now()->addHour());
+            $this->post($this->buka($o), $this->pembeli())->assertSessionHasNoErrors();
+            $this->actingAs($s->sales)->post("/orders/$o->id/einvoice/decline", ['reason' => $why])->assertSessionHas('ok', 'Permintaan ditolak. Mesej dengan sebabnya sedang dihantar kepada pembeli.');
+        }
+        $this->in($s->team);
+        $q = Message::where('kind', 'taxfix')->where('channel', 'wa')->orderBy('id')->get();
+        $this->assertSame(['Nama syarikat salah', 'TIN salah'], $q->map(fn ($m) => $m->data['v']['reason'])->all());
+        $this->assertStringEndsWith("/e/abcd2345/$o->number", $q[0]->data['v']['link']);
+        $q->each->update(['status' => 'failed']);
+        $this->assertFalse(BuyerDesk::again($q[0]->refresh()->load('order')));
+        $this->assertTrue(BuyerDesk::again($q[1]->refresh()->load('order')));
+        $this->get("/orders/$o->id")->assertOk()->assertSee('e-Invois perlu dibetulkan');
+        // LHDN tolak selepas semakan. Nombor dalam ayatnya ditutup.
+        $this->lhdn['status'] = 'Invalid';
+        Carbon::setTestNow(now()->addHour());
+        $this->post($this->buka($o), $this->pembeli())->assertSessionHasNoErrors();
+        $this->post("/orders/$o->id/einvoice", $this->pembeli())->assertSessionHasNoErrors();
+        $this->in($s->team);
+        $m = Message::where('kind', 'taxfix')->where('channel', 'wa')->latest('id')->first();
+        $this->assertSame([3, 'TIN salah'], [Message::where('kind', 'taxfix')->where('channel', 'wa')->count(), $m->data['v']['reason']]);
+        $this->assertSame(0, Message::where('kind', 'taxready')->count());
+        $this->assertSame('No. ••• salah', InvoiceAsk::mask('No. C12345678900 salah'));
+    }
+
+    public function test_berita_einvois_ikut_pilihan_kedai_dan_order(): void
+    {
+        $s = $this->shop();
+        $this->minta($s);
+        $this->berita($s, ['taxready']);
+        $o = $this->jual($s, '2026-12-19 09:00:00');
+        $this->post($this->buka($o), $this->pembeli())->assertSessionHasNoErrors();
+        $this->actingAs($s->sales)->post("/orders/$o->id/einvoice/decline", ['reason' => 'x'])->assertSessionHas('ok', 'Permintaan ditolak. Pembeli nampak sebabnya di halaman yang sama.');
+        // Order yang ditanda jangan mesej, dan e-Invois yang staf buat lalu ditolak LHDN.
+        $b = $this->jual($s, '2026-12-19 09:00:00', 1, ['notify' => false]);
+        $this->post("/orders/$b->id/einvoice", $this->pembeli())->assertSessionHasNoErrors();
+        $this->assertSame(0, Message::count());
+        $this->hidup($s);
+        $this->lhdn['status'] = 'Invalid';
+        $c = $this->jual($s, '2026-12-19 09:00:00');
+        $this->post("/orders/$c->id/einvoice", $this->pembeli())->assertSessionHasNoErrors();
+        $this->assertSame(0, Message::count());
+        $this->actingAs($s->admin)->get('/settings/einvoice')->assertOk()->assertSee('Dihantar sendiri melalui WhatsApp dan Email');
+    }
+
+    private function hidup(object $s): void
+    {
+        $s->team->update(['settings' => ['messages' => ['on' => array_fill_keys(BuyerText::TAX, ['wa' => true, 'mail' => true])]]]);
     }
 }

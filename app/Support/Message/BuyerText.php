@@ -12,9 +12,12 @@ use Illuminate\Support\Str;
  */
 class BuyerText
 {
-    public const KINDS = ['received', 'paid', 'shipped', 'pickup', 'delivered', 'cancelled'];
+    public const KINDS = ['received', 'paid', 'shipped', 'pickup', 'delivered', 'cancelled', 'taxready', 'taxfix'];
 
-    public const ICONS = ['received' => 'order', 'paid' => 'bank', 'shipped' => 'lori', 'pickup' => 'kedai', 'delivered' => 'ok', 'cancelled' => 'silang'];
+    /** Berita e-Invois. Datanya datang dari InvoiceNews, bukan dari order. */
+    public const TAX = ['taxready', 'taxfix'];
+
+    public const ICONS = ['received' => 'order', 'paid' => 'bank', 'shipped' => 'lori', 'pickup' => 'kedai', 'delivered' => 'ok', 'cancelled' => 'silang', 'taxready' => 'invois', 'taxfix' => 'ubah'];
 
     private const VERSION = 1;
 
@@ -26,6 +29,8 @@ class BuyerText
             'pickup' => ['Order {{no}} sedia untuk diambil', "Hai {{name}}, order {{no}} dah siap dan boleh diambil di {{shop}}.\n\nBarang: {{items}}\nAlamat: {{address}}\nBayaran: {{pay}}\n\nTunjukkan mesej ini semasa mengambil barang."],
             'delivered' => ['Order {{no}} dah sampai', "Hai {{name}}, parcel order {{no}} daripada {{shop}} dah sampai.\n\nBarang: {{items}}\n\nTerima kasih kerana membeli dengan kami."],
             'cancelled' => ['Order {{no}} dibatalkan', "Hai {{name}}, order {{no}} di {{shop}} dah dibatalkan.\n\nBarang: {{items}}\nJumlah: {{total}}\n\nKalau anda tak minta order ini dibatalkan, sila hubungi kami."],
+            'taxready' => ['e-Invois order {{no}} dah siap', "Hai {{name}}, e-Invois untuk order {{no}} di {{shop}} dah diterima oleh LHDN.\n\nNombor e-Invois: {{invoice}}\nJumlah: {{total}}\nLihat di sini: {{link}}\n\nSimpan mesej ini untuk rekod cukai anda."],
+            'taxfix' => ['e-Invois order {{no}} perlu dibetulkan', "Hai {{name}}, permintaan e-Invois untuk order {{no}} di {{shop}} belum berjaya.\n\nSebab: {{reason}}\nBetulkan butiran di sini: {{link}}\n\nSila hantar semula secepat mungkin."],
             'stop' => 'Balas BERHENTI kalau tak mahu terima mesej order lagi.',
         ],
         'en' => [
@@ -35,6 +40,8 @@ class BuyerText
             'pickup' => ['Order {{no}} is ready for pickup', "Hi {{name}}, order {{no}} is ready to be collected at {{shop}}.\n\nItems: {{items}}\nAddress: {{address}}\nPayment: {{pay}}\n\nShow this message when you collect your items."],
             'delivered' => ['Order {{no}} has arrived', "Hi {{name}}, the parcel for order {{no}} from {{shop}} has arrived.\n\nItems: {{items}}\n\nThank you for buying from us."],
             'cancelled' => ['Order {{no}} is cancelled', "Hi {{name}}, order {{no}} at {{shop}} has been cancelled.\n\nItems: {{items}}\nTotal: {{total}}\n\nIf you did not ask for this, please contact us."],
+            'taxready' => ['e-Invoice for order {{no}} is ready', "Hi {{name}}, LHDN has accepted the e-Invoice for order {{no}} at {{shop}}.\n\ne-Invoice number: {{invoice}}\nTotal: {{total}}\nSee it here: {{link}}\n\nKeep this message for your tax records."],
+            'taxfix' => ['e-Invoice for order {{no}} needs a correction', "Hi {{name}}, the e-Invoice request for order {{no}} at {{shop}} did not go through.\n\nReason: {{reason}}\nCorrect the details here: {{link}}\n\nPlease send it again as soon as you can."],
             'stop' => 'Reply STOP if you do not want these order messages.',
         ],
     ];
@@ -49,6 +56,8 @@ class BuyerText
             'pickup' => [__('Ready to collect'), __('When a self pickup order is packed')],
             'delivered' => [__('Parcel arrived'), __('When the courier delivers it')],
             'cancelled' => [__('Order cancelled'), __('When you cancel the order')],
+            'taxready' => [__('e-Invoice ready'), __('When LHDN accepts the e-Invoice of a buyer')],
+            'taxfix' => [__('e-Invoice needs a correction'), __('When a request is declined by you or by LHDN')],
         ];
     }
 
@@ -112,9 +121,10 @@ class BuyerText
     }
 
     /** Nilai contoh untuk pratonton, mesej ujian dan permohonan templat. */
-    public static function sample(Team $t, string $lang): array
+    public static function sample(Team $t, string $lang, string $kind = 'received'): array
     {
         return ['name' => 'Siti Hajar', 'shop' => $t->name, 'no' => '#1024', 'items' => '2 x Sambal Garing Bilis 240 g', 'total' => 'RM45.80', 'address' => $t->address ?: '1, Jalan Contoh 1, 43000 Kajang',
-            'courier' => 'J&T Express', 'tracking' => '630012345678', 'pay' => __('Paid', [], $lang)];
+            'courier' => 'J&T Express', 'tracking' => '630012345678', 'pay' => __('Paid', [], $lang),
+            'invoice' => 'INV00012', 'link' => $kind === 'taxfix' ? route('ask.order', ['contoh23', 1024]) : 'https://myinvois.hasil.gov.my/CONTOH', 'reason' => __('The company name does not match the TIN', [], $lang)];
     }
 }

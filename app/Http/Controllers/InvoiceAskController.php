@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\InvoiceLink;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\Team;
+use App\Support\BuyerDesk;
 use App\Support\Invoice\Buyer;
 use App\Support\InvoiceAsk;
 use App\Support\Tenant;
@@ -47,7 +49,10 @@ class InvoiceAskController extends Controller
             return $this->page('ask.find', ['l' => $l, 't' => $t, 'number' => (int) $number]);
         }
 
-        return $this->page('ask.order', ['l' => $l, 't' => $t, 'o' => $o->load('items'), 's' => InvoiceAsk::state($o, $l), 'sold' => InvoiceAsk::sold($o), 'edit' => $r->boolean('edit')]);
+        $s = InvoiceAsk::state($o, $l);
+        $tell = $s->kind === 'wait' ? array_map(fn ($ch) => Message::CHANNELS[$ch]['name'], array_keys(BuyerDesk::ways($o, $t, 'taxready', $s->req->data['email'] ?: null))) : [];
+
+        return $this->page('ask.order', ['l' => $l, 't' => $t, 'o' => $o->load('items'), 's' => $s, 'tell' => $tell, 'sold' => InvoiceAsk::sold($o), 'edit' => $r->boolean('edit')]);
     }
 
     public function store(Request $r, string $code, string $number)

@@ -10,7 +10,6 @@
     $lang = $p['lang'];
     $good = $wa ? count(array_filter(BuyerText::KINDS, fn ($k) => $wa->approved($k, $lang))) : 0;
     $all = count(BuyerText::KINDS);
-    $sample = BuyerText::sample($team, $lang);
 @endphp
 <x-layout :title="__('Messages to buyers')" at="settings" :back="route('settings')">
 <div class="g2 sama">
@@ -40,7 +39,7 @@
 </section>
 </div>
 <form method="post" class="kd jadual-kd">@csrf @method('put')
-    <div class="kh"><div><h2>{{ __('What buyers are told') }}</h2><p class="kelabu">{{ __('Manual orders only. Marketplaces already tell their own buyers.') }}</p></div><a class="ln" href="{{ route('messages') }}">{{ __('See sent messages') }}<x-ico n="kanan" s="16" /></a></div>
+    <div class="kh kh-l"><div><h2>{{ __('What buyers are told') }}</h2><p class="kelabu">{{ __('Manual orders only. Marketplaces already tell their own buyers.') }}</p></div><a class="ln" href="{{ route('messages') }}">{{ __('See sent messages') }}<x-ico n="kanan" s="16" /></a></div>
     <div class="berita">
         @foreach ($names as $k => [$n, $when])
         @php($st = $wa && ! $wa->demo ? $wa->template($k, $lang) : null)
@@ -54,7 +53,7 @@
         <button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></div>
 </form>
 @foreach ($names as $k => [$n])
-@php([$tt, $body] = BuyerText::fill($k, $lang, $sample))
+@php([$tt, $body] = BuyerText::fill($k, $lang, BuyerText::sample($team, $lang, $k)))
 <x-panel id="p-m-{{ $k }}" :title="$n">
     <div class="telefon" lang="{{ $lang }}"><div class="gelembung">{!! nl2br(e($body)) !!}<br><br>{{ BuyerText::stop($lang) }}<small>10:24</small></div></div>
     <p class="kelabu jarak-a">{{ __('The email has the same text, with the title ":t".', ['t' => $tt]) }}</p>

@@ -142,9 +142,9 @@ class InvoiceController extends Controller
     {
         $l = InvoiceLink::live() ?? abort(404);
         $q = InvoiceAsk::of($order, $l) ?? abort(404);
-        InvoiceAsk::decline($q, $r->validate(['reason' => 'required|string|max:200'], ['reason.required' => __('Tell the buyer why.')])['reason']);
+        $told = InvoiceAsk::decline($q, $r->validate(['reason' => 'required|string|max:200'], ['reason.required' => __('Tell the buyer why.')])['reason']);
 
-        return redirect()->route('orders.show', $order)->with('ok', __('Request declined. The buyer sees the reason on the same page.'));
+        return redirect()->route('orders.show', $order)->with('ok', $told ? __('Request declined. A message with the reason is on its way to the buyer.') : __('Request declined. The buyer sees the reason on the same page.'));
     }
 
     /** Batalkan atau keluarkan nota untuk order yang duitnya dipulangkan. */

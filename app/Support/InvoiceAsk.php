@@ -75,8 +75,13 @@ class InvoiceAsk
         }
         $bad = $req?->einvoice_id ? Invoice::whereKey($req->einvoice_id)->where('status', 'invalid')->first() : null;
 
-        // Ayat LHDN mungkin menyebut nombor yang diisi, jadi nombornya ditutup.
-        return $bad ? $as('again', true, preg_replace('/\b(?=\w*\d)\w{6,}\b/', '•••', $bad->why()) ?: null) : $as('new', true);
+        return $bad ? $as('again', true, self::mask($bad->why()) ?: null) : $as('new', true);
+    }
+
+    /** Ayat LHDN mungkin menyebut nombor yang diisi, jadi nombornya ditutup. */
+    public static function mask(string $why): string
+    {
+        return (string) preg_replace('/\b(?=\w*\d)\w{6,}\b/', '•••', $why);
     }
 
     /** Simpan permintaan. Kalau kedai benarkan dan duit dah masuk, terus hantar. @param array<string,string> $buyer */
@@ -116,11 +121,14 @@ class InvoiceAsk
         return $n;
     }
 
-    public static function decline(InvoiceRequest $q, string $why): void
+    /** @return bool pembeli diberitahu melalui mesej */
+    public static function decline(InvoiceRequest $q, string $why): bool
     {
         // Hanya yang belum dihantar. Kalau dah jadi e-Invois, ia mesti dibatalkan dengan LHDN.
         InvoiceRequest::whereKey($q->id)->whereIn('status', InvoiceRequest::PENDING)->update(['status' => 'declined', 'reason' => $why]) || self::no(__('This request was already answered.'));
         InvoiceDesk::fresh($q->team_id);
+
+        return InvoiceNews::declined($q->refresh());
     }
 
     /** Hantar permintaan yang dah dibenarkan dan duitnya dah masuk. */
@@ -136,7 +144,7 @@ class InvoiceAsk
                 $n++;
             } catch (ValidationException $e) {
                 // Pembeli nampak sebabnya dan boleh betulkan.
-                InvoiceRequest::whereKey($q->id)->where('status', 'ready')->update(['status' => 'declined', 'reason' => Str::limit(collect($e->errors())->flatten()->first(), 290)]);
+                InvoiceRequest::whereKey($q->id)->where('status', 'ready')->update(['status' => 'declined', 'reason' => Str::limit(collect($e->errors())->flatten()->first(), 290)]) && InvoiceNews::declined($q->refresh());
                 InvoiceDesk::fresh($l->team_id);
             }
         }

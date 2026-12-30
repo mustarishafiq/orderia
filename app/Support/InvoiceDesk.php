@@ -374,7 +374,11 @@ class InvoiceDesk
                         'cancelled' => self::close($i, 'cancelled', ['seen_at' => now(), 'cancelled_at' => now(), 'reason' => __('Cancelled in the MyInvois portal')]),
                         default => $i->update(['seen_at' => now()]),
                     };
-                    $n += $i->status !== $was;
+                    if ($i->status !== $was) {
+                        $n++;
+                        $i->status === 'valid' && InvoiceNews::ready($i);
+                        $i->status === 'invalid' && InvoiceNews::rejected($i);
+                    }
                 }
             } catch (InvoiceError $e) {
                 $e->dead && $l->update(['broken_at' => now()]);

@@ -92,11 +92,39 @@ class BuyerDesk
         $n && self::soon();
     }
 
+    /** Saluran yang sampai kepada pembeli ni untuk satu jenis berita. @return array<string,string> saluran => alamat */
+    public static function ways(Order $o, Team $t, string $kind, ?string $mail = null): array
+    {
+        if ($o->fromMarket() || ! $o->notify) {
+            return [];
+        }
+
+        return array_filter(array_combine($use = self::plan($t)[$kind] ?? [], array_map(fn ($ch) => $ch === 'mail' && $mail ? $mail : self::reach($o, $ch), $use)));
+    }
+
+    /**
+     * Berita tentang satu order dengan maklumatnya sendiri. ref yang sama tak dihantar dua kali.
+     *
+     * @param  \Closure(string):array<string,string>  $v  diberi bahasa mesej
+     */
+    public static function news(Order $o, string $kind, string $ref, \Closure $v, ?string $mail = null): bool
+    {
+        $t = Team::findOrFail($o->team_id);
+        $lang = self::prefs($t)['lang'];
+        $rows = [];
+        foreach ($to = self::ways($o, $t, $kind, $mail) as $ch => $where) {
+            $rows[] = ['ref' => $ref] + self::row($t->id, $o->id, $ch, $kind, $where, ['lang' => $lang, 'v' => $v($lang)], $ch === 'wa' ? (bool) WhatsAppLink::first()?->demo : self::mailDemo());
+        }
+        $rows && Message::insertOrIgnore($rows) && self::soon();
+
+        return $to !== [];
+    }
+
     /** Mesej contoh, ke nombor atau email yang ditaip admin. */
     public static function test(Team $t, string $channel, string $kind, string $to): void
     {
         $lang = self::prefs($t)['lang'];
-        Message::insert(self::row($t->id, null, $channel, $kind, $to, ['lang' => $lang, 'v' => BuyerText::sample($t, $lang)], $channel === 'wa' ? (bool) WhatsAppLink::first()?->demo : self::mailDemo()));
+        Message::insert(self::row($t->id, null, $channel, $kind, $to, ['lang' => $lang, 'v' => BuyerText::sample($t, $lang, $kind)], $channel === 'wa' ? (bool) WhatsAppLink::first()?->demo : self::mailDemo()));
         self::soon();
     }
 
@@ -111,11 +139,18 @@ class BuyerDesk
     {
         $o = $m->order?->load(['items', 'customer', 'shipment', 'warehouse']);
         $to = $o ? self::reach($o, $m->channel) : null;
-        if (! $to) {
+        $lang = $m->data['lang'];
+        if ($o && in_array($m->kind, BuyerText::TAX, true)) {
+            // Pembeli mungkin beri email dalam borang e-Invois sahaja, jadi ia tiada dalam order.
+            $to ??= $m->channel === 'mail' ? $m->to : null;
+            $v = InvoiceNews::still($m) ? $m->data['v'] : null;
+        } else {
+            $v = $to ? BuyerText::data($o, Team::find($m->team_id), $lang) : null;
+        }
+        if (! $to || ! $v) {
             return false;
         }
-        $lang = $m->data['lang'];
-        $ok = Message::whereKey($m->id)->where('status', 'failed')->update(['to' => $to, 'data' => json_encode(['lang' => $lang, 'v' => BuyerText::data($o, Team::find($m->team_id), $lang)], JSON_THROW_ON_ERROR), 'demo' => $m->channel === 'wa' ? (bool) WhatsAppLink::first()?->demo : self::mailDemo(),
+        $ok = Message::whereKey($m->id)->where('status', 'failed')->update(['to' => $to, 'data' => json_encode(['lang' => $lang, 'v' => $v], JSON_THROW_ON_ERROR), 'demo' => $m->channel === 'wa' ? (bool) WhatsAppLink::first()?->demo : self::mailDemo(),
             'status' => 'queued', 'error' => null, 'external_id' => null, 'attempts' => 0, 'next_at' => now(), 'created_at' => now()]);
         $ok && self::soon();
 

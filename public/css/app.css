@@ -718,3 +718,7 @@ body.awam { min-height: 100vh; display: flex; flex-direction: column; background
 .ei-borang { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--g2) } .ei-lagi { padding: 12px 18px; border-top: 1px solid var(--g2) } .kira { display: inline-block; font-style: normal; font-size: 14px; font-weight: 600; padding: 1px 9px; border-radius: 20px; background: #ffe2a0; color: var(--kuning-t); vertical-align: 2px }
 .kd.perlu.ei-mt { background: #f1eefd; border-color: #d9d1f7 } .kd.perlu.ei-mt > i { background: #6a55bd } .ei-mh > .kh .bt { white-space: nowrap; flex: none } .aw-c > p, .aw-n { text-wrap: balance }
 @media (max-width: 480px) { .awam .bahasa [aria-current] { display: none } .awam .bahasa button { min-height: 40px; padding-inline: 14px; background: #fff } .ei-mh > .kh { flex-wrap: wrap } .ei-mh > .kh > div { flex: 1 1 100% } .ei-mh > .kh form, .ei-mh > .kh .bt { width: 100% } }
+.br > .b-taxready { background: #cdebd0; color: #1f6b34 } .br > .b-taxfix { background: #ffe2a0; color: var(--kuning-t) } .gelembung { overflow-wrap: anywhere }
+.ei-tahu { margin: 16px 0; padding-top: 14px; border-top: 1px solid var(--g2) }
+@media (max-width: 480px) { .kh-l { flex-direction: column; align-items: flex-start } }
+@media (max-width: 350px) { .cuba .panel-bawah .bt { padding-inline: 10px; gap: 7px; white-space: nowrap } }

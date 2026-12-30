@@ -19,10 +19,17 @@ class OrderMail extends Mailable
 
     public string $lang;
 
+    /** Butang dalam email: teks dan alamat. */
+    public ?array $go = null;
+
     public function __construct(public Message $m, public Team $team, private ?string $reply = null)
     {
         $this->lang = $m->data['lang'];
         [$this->title, $this->text] = BuyerText::fill($m->kind, $this->lang, $m->data['v']);
+        $link = in_array($m->kind, BuyerText::TAX, true) ? (string) ($m->data['v']['link'] ?? '') : '';
+        if (preg_match('~^https?://~', $link)) {
+            $this->go = [$m->kind === 'taxready' ? __('See the e-Invoice', [], $this->lang) : __('Correct the details', [], $this->lang), $link];
+        }
         $this->locale($this->lang);
     }
 

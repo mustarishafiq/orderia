@@ -34,6 +34,6 @@
     @if ($s->kind === 'wait')<a class="bt" href="{{ route('ask.order', [$l->code, $o->number, 'edit' => 1]) }}"><x-ico n="ubah" />{{ __('Change details') }}</a>
     @elseif (! $jalan && ! ($s->kind === 'doc' && $d->link()) && $t->phone)<a class="bt" href="https://wa.me/{{ $t->phone }}" target="_blank" rel="noopener"><x-ico n="wa" />{{ __('WhatsApp the shop') }}</a>@endif
 </section>
-@if ($s->kind === 'wait')<p class="kelabu aw-n">{{ __('Open this page again later to see the result.') }}</p>@endif
+@if ($s->kind === 'wait')<p class="kelabu aw-n">{{ $tell ? __('You get a message by :ch when your e-Invoice is ready.', ['ch' => implode(__(' and '), $tell)]) : __('Open this page again later to see the result.') }}</p>@endif
 @endif
 </x-awam>
