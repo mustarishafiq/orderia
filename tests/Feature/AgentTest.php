@@ -37,7 +37,7 @@ class AgentTest extends TestCase
         $s = $this->kedai();
         $o = $this->order($s);
         $this->actingAs($s->agent);
-        $boleh = ['home', 'logout', 'photo', 'account', 'commission', 'commission.show', 'commission.orders', 'commission.payment', 'commission.print', 'my.orders', 'my.create', 'my.store', 'my.courier', 'my.show', 'my.update', 'my.cancel', 'my.products'];
+        $boleh = ['home', 'logout', 'photo', 'account', 'commission', 'commission.show', 'commission.orders', 'commission.payment', 'commission.print', 'my.orders', 'my.create', 'my.store', 'my.courier', 'my.code', 'my.show', 'my.update', 'my.cancel', 'my.products'];
         $this->withoutMiddleware(ThrottleRequests::class);
         $n = 0;
         foreach (Route::getRoutes() as $r) {

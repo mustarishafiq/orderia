@@ -44,12 +44,16 @@ class OrderDesk
                 return $o;
             }
             $products = self::goods($qty);
-            $sub = $products->sum(fn ($p) => $p->price * $qty[$p->id]);
-            $auto = $d['courier'] === 'auto' ? AutoDesk::courier($team, ['state' => $d['state'] ?? null, 'pay' => $d['pay'], 'channel' => $d['channel']] + AutoDesk::goods($team, $products, $qty)) : null;
+            $steps = PriceDesk::steps($products);
+            $sub = PriceDesk::sub($steps, $qty);
+            $k = PriceDesk::coupon($d['coupon'] ?? null, $sub, $d['phone']);
+            $off = $k?->off($sub) ?? 0;
+            $auto = $d['courier'] === 'auto' ? AutoDesk::courier($team, ['state' => $d['state'] ?? null, 'pay' => $d['pay'], 'channel' => $d['channel']] + AutoDesk::goods($team, $products, $qty, $steps)) : null;
             if ($auto) {
                 $d = ['courier' => $auto['courier'], 'shipping' => $d['shipping'] ?? $auto['fee']] + $d;
             }
-            if ($d['discount'] > $sub + $d['shipping']) {
+            $less = $d['discount'] + $off;
+            if ($less > $sub + $d['shipping']) {
                 throw ValidationException::withMessages(['discount' => __('The discount is more than the order total.')]);
             }
             $address = array_intersect_key($d, array_flip(['address', 'postcode', 'city', 'state']));
@@ -63,11 +67,12 @@ class OrderDesk
                 'customer_id' => $c->id, 'user_id' => $by->id, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
                 'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null,
-                'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $d['discount'],
-                'total' => $sub + $d['shipping'] - $d['discount'], 'note' => $d['note'] ?? null,
+                'coupon_id' => $k?->id, 'coupon' => $k?->code, 'coupon_off' => $off,
+                'subtotal' => $sub, 'shipping' => $d['shipping'], 'discount' => $less,
+                'total' => $sub + $d['shipping'] - $less, 'note' => $d['note'] ?? null,
             ]);
             $team->increment('next_order');
-            self::lines($o, $products, $qty);
+            self::lines($o, $products, $qty, $steps);
             $o->seller_id && Commission::stamp($o);
             self::log($o->id, $by, 'created');
             $auto && self::chosen($o, $auto);
@@ -82,7 +87,7 @@ class OrderDesk
     /**
      * Jualan di kaunter. Barang dan duit bertukar tangan sekarang, jadi order terus siap dan stok terus keluar dari tempat kaunter tu.
      *
-     * @param  array{token:string,expected:int,discount:int,pay_by:string,pay_ref:?string,tendered:?int,name:?string,phone:?string,seller_id:?int}  $d
+     * @param  array{token:string,expected:int,discount:int,pay_by:string,pay_ref:?string,tendered:?int,coupon?:?string,name:?string,phone:?string,seller_id:?int}  $d
      * @param  array<int,int>  $qty  id produk => bilangan
      */
     public static function sell(TillShift $s, array $d, array $qty, User $by): Order
@@ -98,8 +103,11 @@ class OrderDesk
             }
             $team = Team::lockForUpdate()->find($by->team_id);
             $products = self::goods($qty);
-            $sub = $products->sum(fn ($p) => $p->price * $qty[$p->id]);
-            $total = $sub - $d['discount'];
+            $steps = PriceDesk::steps($products);
+            $sub = PriceDesk::sub($steps, $qty);
+            $k = PriceDesk::coupon($d['coupon'] ?? null, $sub, $d['phone']);
+            $off = $k?->off($sub) ?? 0;
+            $total = $sub - $d['discount'] - $off;
             $no = fn (string $k, string $why) => throw ValidationException::withMessages([$k => $why]);
             $total < 0 && $no('discount', __('The discount is more than the order total.'));
             $total === $d['expected'] || $no('expected', __('A price changed while you were selling. The total is now :rm. Check it with the customer and try again.', ['rm' => rm($total)]));
@@ -113,10 +121,11 @@ class OrderDesk
                 'warehouse_id' => $s->warehouse_id, 'till_shift_id' => $s->id, 'number' => $team->next_order, 'channel' => 'walkin', 'token' => $d['token'],
                 'customer_id' => $c?->id, 'user_id' => $by->id, 'seller_id' => $d['seller_id'], 'name' => $c?->name ?? ($d['name'] ?: __('Walk-in customer')), 'phone' => (string) $d['phone'], 'email' => $c?->email,
                 'courier' => 'counter', 'pay' => 'paid', 'paid_at' => now(), 'pay_by' => $d['pay_by'], 'pay_ref' => $cash ? null : $d['pay_ref'], 'tendered' => $cash ? $d['tendered'] ?? TillDesk::cash($total) : null, 'rounding' => $cash ? TillDesk::cash($total) - $total : 0,
-                'subtotal' => $sub, 'shipping' => 0, 'discount' => $d['discount'], 'total' => $total,
+                'coupon_id' => $k?->id, 'coupon' => $k?->code, 'coupon_off' => $off,
+                'subtotal' => $sub, 'shipping' => 0, 'discount' => $d['discount'] + $off, 'total' => $total,
             ]);
             $team->increment('next_order');
-            self::lines($o, $products, $qty);
+            self::lines($o, $products, $qty, $steps);
             $o->seller_id && Commission::stamp($o);
             if (! self::reserve($o)) {
                 $w = $s->warehouse()->first();
@@ -142,12 +151,17 @@ class OrderDesk
         return $products;
     }
 
-    private static function lines(Order $o, Collection $products, array $qty): void
+    private static function lines(Order $o, Collection $products, array $qty, array $steps): void
     {
-        $o->items()->createMany($products->map(fn ($p) => [
-            'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
-            'price' => $p->price, 'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
-        ]));
+        $o->items()->createMany($products->map(function ($p) use ($qty, $steps) {
+            [, $price, $why, $promo] = PriceDesk::at($steps[$p->id], $qty[$p->id]);
+
+            return [
+                'product_id' => $p->id, 'name' => $p->name, 'variant' => $p->variant, 'sku' => $p->sku,
+                'price' => $price, 'was' => $why ? $p->price : null, 'why' => $why, 'promo_id' => $promo,
+                'cost' => $p->unitCost(), 'qty' => $qty[$p->id],
+            ];
+        }));
     }
 
     /**

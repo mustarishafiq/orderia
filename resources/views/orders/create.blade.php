@@ -18,7 +18,7 @@
             @if ($products->count() > 8)<label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search products') }}</span><input type="search" data-cari-produk placeholder="{{ __('Product name or SKU') }}"></label>@endif
             <div class="produk2">
                 @foreach ($products as $p)
-                <div class="pr" data-produk data-harga="{{ $p->price }}" data-nama="{{ trim($p->name.' '.$p->variant) }}" data-kata="{{ Str::lower("$p->name $p->variant $p->sku") }}"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant ? $p->variant.', ' : '' }}{{ rm($p->price) }}</span>@if ($p->level() !== 'ok')<span class="st s-{{ $p->level() }}">{{ $p->free() > 0 ? __(':n left', ['n' => number_format($p->free())]) : __('Out of stock') }}</span>@endif</div>
+                <div class="pr" data-produk data-tangga="{{ \App\Support\PriceDesk::json($harga[$p->id]) }}" data-nama="{{ trim($p->name.' '.$p->variant) }}" data-kata="{{ Str::lower("$p->name $p->variant $p->sku") }}"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant }}</span><span class="hrg-g"><x-harga :steps="$harga[$p->id]" :p="$p" /></span>@if ($p->level() !== 'ok')<span class="st s-{{ $p->level() }}">{{ $p->free() > 0 ? __(':n left', ['n' => number_format($p->free())]) : __('Out of stock') }}</span>@endif</div>
                     <div class="bil"><button type="button" class="bt x" data-kurang aria-label="{{ __('Less :p', ['p' => $p->name]) }}"><x-ico n="tolak" /></button><input type="number" name="qty[{{ $p->id }}]" min="0" max="9999" inputmode="numeric" value="{{ (int) (old('qty')[$p->id] ?? 0) }}" aria-label="{{ __('Quantity of :p', ['p' => trim($p->name.' '.$p->variant)]) }}"><button type="button" class="bt l" data-lebih aria-label="{{ __('More :p', ['p' => $p->name]) }}"><x-ico n="tambah" /></button></div></div>
                 @endforeach
             </div>
@@ -38,6 +38,7 @@
             <div class="du"><span>{{ __('Products') }}</span><span data-sub>RM0.00</span></div>
             <label class="du"><span>{{ __('Shipping (RM)') }}</span><input name="shipping" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ old('shipping', isset($couriers[$k1]) ? number_format($couriers[$k1]['fee'] / 100, 2, '.', '') : '') }}"></label>
             <label class="du"><span>{{ __('Discount (RM)') }}</span><input name="discount" inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" value="{{ old('discount', '0.00') }}"></label>
+            @if ($kod)<x-kod :url="route('orders.code')" />@endif
             <div class="du besar"><strong>{{ __('Total') }}</strong><strong data-total>RM0.00</strong></div>
         </div>
         <h3>{{ __('Payment') }}</h3>

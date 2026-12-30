@@ -62,11 +62,12 @@ class AutoDesk
     }
 
     /** Berat dan harga barang. @param array<int,int> $qty id produk => bilangan */
-    public static function goods(Team $t, Collection $products, array $qty): array
+    public static function goods(Team $t, Collection $products, array $qty, ?array $steps = null): array
     {
+        $steps ??= PriceDesk::steps($products);
         $usual = (int) ($t->settings['pickup']['grams'] ?? 300);
 
-        return ['grams' => (int) $products->sum(fn (Product $p) => $p->weight($usual) * $qty[$p->id]), 'total' => (int) $products->sum(fn (Product $p) => $p->price * $qty[$p->id])];
+        return ['grams' => (int) $products->sum(fn (Product $p) => $p->weight($usual) * $qty[$p->id]), 'total' => (int) $products->sum(fn (Product $p) => PriceDesk::at($steps[$p->id], $qty[$p->id])[1] * $qty[$p->id])];
     }
 
     /** Alamat dah berubah, jadi pilih semula. */

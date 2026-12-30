@@ -2,13 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Models\Coupon;
 use App\Models\CourierLink;
 use App\Models\CourierRule;
 use App\Models\InvoiceLink;
 use App\Models\MarketShop;
 use App\Models\Message;
 use App\Models\Order;
+use App\Models\PriceTier;
 use App\Models\Product;
+use App\Models\Promo;
 use App\Models\Purchase;
 use App\Models\Seller;
 use App\Models\Supplier;
@@ -342,6 +345,26 @@ class DatabaseSeeder extends Seeder
             $jual($k, $isi, $by, $x);
         }
         TillDesk::move($k, 'out', 1250, 'Beli beg plastik', null, $u['aisyah']);
+        Carbon::setTestNow($end);
+
+        // Kod diskaun, promosi dan harga borong, termasuk yang belum mula dan yang dah tamat.
+        $hari = fn (int $n) => $end->copy()->addDays($n)->toDateString();
+        foreach ([['MERDEKA', 'percent', 1500, null, 0, -140, -110, 100, null], ['TAHUNBARU', 'percent', 1200, 2000, 8000, 2, 20, 300, null], ['BARU5', 'rm', 500, null, 3000, -45, null, null, 1], ['GAJI10', 'percent', 1000, 1500, 5000, -6, 9, 40, null]] as [$kod, $jenis, $v, $had, $min, $a, $b, $kali, $orang]) {
+            Coupon::create(['code' => $kod, 'off_kind' => $jenis, 'off_value' => $v, 'max_off' => $had, 'min_spend' => $min, 'starts_on' => $hari($a), 'ends_on' => $b === null ? null : $hari($b), 'max_uses' => $kali, 'per_buyer' => $orang]);
+        }
+        foreach ([['Jualan 11.11', 'percent', 1100, -50, -49, []], ['Raya awal', 'rm', 200, 40, 60, [0, 1, 5]], ['Jualan hujung tahun', 'percent', 1500, -2, 5, [2, 3]]] as [$nama, $jenis, $v, $a, $b, $isi]) {
+            Promo::create(['name' => $nama, 'off_kind' => $jenis, 'off_value' => $v, 'everything' => ! $isi, 'starts_on' => $hari($a), 'ends_on' => $hari($b)])->products()->sync(array_map(fn ($i) => $p[$i]->id, $isi));
+        }
+        foreach ([0 => [[12, 1700], [36, 1550]], 4 => [[10, 3000], [30, 2850], [60, 2700]], 6 => [[20, 750]]] as $i => $tangga) {
+            foreach ($tangga as [$n, $rm]) {
+                PriceTier::create(['product_id' => $p[$i]->id, 'min_qty' => $n, 'price' => $rm]);
+            }
+        }
+        foreach ([[[0 => 12], null], [[2 => 4, 3 => 1], 'GAJI10'], [[4 => 2], 'GAJI10'], [[4 => 10], 'BARU5'], [[3 => 3, 2 => 2], 'GAJI10'], [[4 => 30, 6 => 20], null], [[1 => 2, 2 => 1], 'BARU5']] as $i => [$isi, $kod]) {
+            Carbon::setTestNow($end->copy()->subMinutes(200 - $i * 25)->max($end->copy()->startOfDay()));
+            OrderDesk::create(['channel' => ['whatsapp', 'facebook'][$i % 2], 'pay' => 'paid', 'name' => $names[$i + 12], 'phone' => '6011000400'.$i, 'address' => (10 + $i).', Jalan Contoh 7', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor',
+                'courier' => 'jt', 'shipping' => 800, 'discount' => 0, 'coupon' => $kod], collect($isi)->mapWithKeys(fn ($q, $k) => [$p[$k]->id => $q])->all(), $u['aisyah']);
+        }
         Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);

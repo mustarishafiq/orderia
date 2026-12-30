@@ -137,7 +137,7 @@ class TillDesk
         $l = BuyerDesk::prefs($t)['lang'];
 
         return implode("\n", [__('Receipt #:n from :shop', ['n' => $o->number, 'shop' => $t->name], $l), '', ...$o->items->map(fn ($i) => "$i->qty x ".trim("$i->name $i->variant").', '.rm($i->qty * $i->price)),
-            ...($o->discount ? [__('Discount', [], $l).': '.rm(-$o->discount)] : []), __('Total', [], $l).': '.rm($o->due()), '', __('Thank you for shopping with us!', [], $l)]);
+            ...array_map(fn ($x) => $x[0].': '.rm(-$x[1]), $o->cuts($l)), __('Total', [], $l).': '.rm($o->due()), '', __('Thank you for shopping with us!', [], $l)]);
     }
 
     private static function enough(TillShift $s, int $sen, string $key): void

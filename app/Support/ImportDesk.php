@@ -279,6 +279,7 @@ class ImportDesk
             $last = $k;
         }
         $goods = Product::where('active', true)->with('parts')->get();
+        $steps = PriceDesk::steps($goods);
         $code = [];
         foreach ($goods as $p) {
             foreach ($p->codes() as $c) {
@@ -388,9 +389,9 @@ class ImportDesk
                 $what[$p->id] = $qty[$p->id].' x '.trim("$p->name $p->variant");
             }
             count($qty) > 100 && $say($at, 'sku', __('up to :n different products in one order', ['n' => 100]));
-            $sub = array_sum(array_map(fn ($id) => $goods->find($id)->price * $qty[$id], array_keys($qty)));
+            $sub = PriceDesk::sub($steps, $qty);
             if ($courier === 'auto' && $d['shipping'] === '') {
-                $rm['shipping'] = AutoDesk::courier($by->team, ['state' => $state ?: null, 'pay' => $pay, 'channel' => $channel] + AutoDesk::goods($by->team, $goods->only(array_keys($qty)), $qty), $rules)['fee'];
+                $rm['shipping'] = AutoDesk::courier($by->team, ['state' => $state ?: null, 'pay' => $pay, 'channel' => $channel] + AutoDesk::goods($by->team, $goods->only(array_keys($qty)), $qty, $steps), $rules)['fee'];
             }
             $total = $sub + $rm['shipping'] - $rm['discount'];
             if ($qty && $total < 0) {

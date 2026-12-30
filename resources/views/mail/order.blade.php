@@ -14,7 +14,7 @@
 @foreach ($o->items as $i)<tr><td style="padding:11px 0;border-top:1px solid #dfe9e8">{{ $i->qty }} x {{ trim("$i->name $i->variant") }}</td><td align="right" style="padding:11px 0;border-top:1px solid #dfe9e8;white-space:nowrap">{{ rm($i->qty * $i->price) }}</td></tr>
 @endforeach
 @if ($o->shipping)<tr><td style="padding:11px 0;border-top:1px solid #dfe9e8">{{ __('Shipping') }}</td><td align="right" style="padding:11px 0;border-top:1px solid #dfe9e8">{{ rm($o->shipping) }}</td></tr>@endif
-@if ($o->discount)<tr><td style="padding:11px 0;border-top:1px solid #dfe9e8">{{ __('Discount') }}</td><td align="right" style="padding:11px 0;border-top:1px solid #dfe9e8">{{ rm(-$o->discount) }}</td></tr>@endif
+@foreach ($o->cuts() as [$n, $x])<tr><td style="padding:11px 0;border-top:1px solid #dfe9e8">{{ $n }}</td><td align="right" style="padding:11px 0;border-top:1px solid #dfe9e8">{{ rm(-$x) }}</td></tr>@endforeach
 <tr><td style="padding:13px 0 0;border-top:2px solid #142a2b;font-weight:700">{{ __('Total') }}</td><td align="right" style="padding:13px 0 0;border-top:2px solid #142a2b;font-weight:700">{{ rm($o->total) }}</td></tr>
 </table>
 @endif

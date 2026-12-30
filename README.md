@@ -21,6 +21,7 @@
 - **Agent login.** Outside agents enter their own orders and follow them to the buyer's door. They see only their own orders and commission, never the shop's other orders, customers, costs or reports.
 - **Products and stock** with reserved units, low stock warnings, recounts and a history of every change.
 - **Several warehouses.** Each one has its own stock, shelves, pick lists and courier pickup address. Orderia picks the warehouse for each order, and stock can be moved between them with what arrived checked in at the other end. A shop with one warehouse sees none of this.
+- **Discount codes, dated promotions and wholesale prices** for manual orders, agents' orders, Excel imports and the counter. The buyer always gets the cheapest price that applies.
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
@@ -124,6 +125,29 @@ Selling needs an internet connection.
 | Phone: products | Phone: payment | Phone: sale done |
 | --- | --- | --- |
 | ![Counter on a phone](docs/phone-counter.png) | ![Taking payment on a phone](docs/phone-counter-pay.png) | ![Change to give on a phone](docs/phone-counter-done.png) |
+
+## Codes, promotions and wholesale prices
+
+Open Promotions. Only an admin can change them.
+
+- **Codes.** Take a percentage or an amount in RM off the products. Set the dates, the minimum spend, the most it can take off, how many times it can be used, and how many times each buyer can use it. Buyers are told apart by phone number, so a code with a limit per buyer needs one, at the counter too. Cancelling an order gives the use back.
+- **By date.** Prices drop on the first day and go back after the last one, for every product or only the ones you choose.
+- **Wholesale.** Up to six prices per product, each starting from a number of units in one order. The page shows the profit left at every price.
+
+How they work together:
+
+- A promotion and a wholesale price are never added together. The cheaper one is used.
+- A code comes off after that, and never off the shipping. A discount typed in by staff is taken off as well. Agents can use codes but cannot type in a discount.
+- Orders keep the price they were sold at, so later changes do not touch them.
+- Marketplace orders keep the price from the marketplace.
+
+![Promotions](docs/promotions.png)
+
+![Promotion, wholesale price and code in one sale](docs/counter-code.png)
+
+| Phone: codes | Phone: wholesale prices | Phone: code at the counter |
+| --- | --- | --- |
+| ![Codes on a phone](docs/phone-promotions.png) | ![Wholesale prices on a phone](docs/phone-wholesale.png) | ![A code in the cart on a phone](docs/phone-counter-code.png) |
 
 ## Commission
 

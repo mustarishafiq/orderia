@@ -9,6 +9,7 @@ use App\Models\TillShift;
 use App\Models\Warehouse;
 use App\Support\InvoiceAsk;
 use App\Support\OrderDesk;
+use App\Support\PriceDesk;
 use App\Support\TillDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +29,9 @@ class TillController extends Controller
             return view('counter.open', ['places' => Warehouse::open()->get(), 'open' => $open, 'last' => TillShift::whereNull('live')->with(['warehouse', 'user', 'closer'])->withCount('orders')->withSum('orders as sold', DB::raw('total + rounding'))->orderByDesc('id')->limit(5)->get()]);
         }
         $sold = $r->session()->get('sold');
+        $products = TillDesk::products();
 
-        return view('counter.sell', ['s' => $s, 'products' => TillDesk::products(), 'many' => Warehouse::choices()->isNotEmpty(),
+        return view('counter.sell', ['s' => $s, 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(), 'many' => Warehouse::choices()->isNotEmpty(),
             'sold' => $sold ? Order::with('items')->where('till_shift_id', $s->id)->find($sold) : null, 'team' => $r->user()->team]);
     }
 
@@ -45,7 +47,7 @@ class TillController extends Controller
     {
         $r->merge(['phone' => telefon(is_string($r->input('phone')) ? $r->input('phone') : '') ?: null]);
         $d = $r->validate([
-            'token' => 'required|string|max:64', 'expected' => 'required|integer|min:0', 'discount' => 'required|integer|min:0|max:99999999',
+            'token' => 'required|string|max:64', 'expected' => 'required|integer|min:0', 'discount' => 'required|integer|min:0|max:99999999', 'coupon' => 'nullable|string|max:40',
             'pay_by' => ['required', Rule::in(array_keys(TillDesk::PAY))], 'pay_ref' => 'nullable|string|max:60', 'tendered' => ['nullable', ...self::RM],
             'name' => 'nullable|string|max:100', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'],
             'qty' => 'required|array|max:100', 'qty.*' => 'required|integer|min:1|max:9999',

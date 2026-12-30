@@ -20,6 +20,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PackController;
 use App\Http\Controllers\PickController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
@@ -79,6 +80,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::get('orders/{order}', [AgentController::class, 'show'])->whereNumber('order')->name('my.show');
         Route::put('orders/{order}', [AgentController::class, 'update'])->whereNumber('order')->name('my.update');
         Route::post('orders/{order}/cancel', [AgentController::class, 'cancel'])->whereNumber('order')->name('my.cancel');
+        Route::post('orders/code', [PromotionController::class, 'check'])->middleware('throttle:60,1')->name('my.code');
         Route::get('products', [AgentController::class, 'products'])->name('my.products');
     });
 
@@ -94,11 +96,26 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('orders/new', [OrderController::class, 'create'])->name('orders.create');
             Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
             Route::post('orders/courier', [AutomationController::class, 'quote'])->middleware('throttle:240,1')->name('orders.courier');
+            Route::post('orders/code', [PromotionController::class, 'check'])->middleware('throttle:120,1')->name('orders.code');
             Route::get('orders/export.csv', [OrderController::class, 'csv'])->middleware('throttle:10,1')->name('orders.csv');
             Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
             Route::post('orders/{order}/seller', [OrderController::class, 'seller'])->whereNumber('order')->middleware('can:admin')->name('orders.seller');
             Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
             Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+
+            Route::get('promotions', [PromotionController::class, 'index'])->name('promotions');
+            Route::middleware('can:admin')->group(function () {
+                Route::post('promotions/codes', [PromotionController::class, 'storeCode'])->name('coupons.store');
+                Route::put('promotions/codes/{coupon}', [PromotionController::class, 'updateCode'])->whereNumber('coupon')->name('coupons.update');
+                Route::delete('promotions/codes/{coupon}', [PromotionController::class, 'destroyCode'])->whereNumber('coupon')->name('coupons.destroy');
+                Route::get('promotions/new', [PromotionController::class, 'create'])->name('promos.create');
+                Route::post('promotions', [PromotionController::class, 'store'])->name('promos.store');
+                Route::get('promotions/{promo}/edit', [PromotionController::class, 'edit'])->whereNumber('promo')->name('promos.edit');
+                Route::put('promotions/{promo}', [PromotionController::class, 'update'])->whereNumber('promo')->name('promos.update');
+                Route::delete('promotions/{promo}', [PromotionController::class, 'destroy'])->whereNumber('promo')->name('promos.destroy');
+                Route::get('promotions/wholesale/{product}', [PromotionController::class, 'tiers'])->whereNumber('product')->name('wholesale.edit');
+                Route::put('promotions/wholesale/{product}', [PromotionController::class, 'saveTiers'])->whereNumber('product')->name('wholesale.update');
+            });
 
             Route::get('counter', [TillController::class, 'index'])->name('counter');
             Route::post('counter', [TillController::class, 'open'])->middleware('throttle:20,1');

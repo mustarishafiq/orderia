@@ -11,7 +11,7 @@
             @if ($products->count() > 8)<label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search products') }}</span><input type="search" data-cari-produk placeholder="{{ __('Product name or SKU') }}"></label>@endif
             <div class="produk2">
                 @foreach ($products as $p)@php($r = \App\Support\Commission::rate($s, $p, $team))
-                <div class="pr" data-produk data-harga="{{ $p->price }}" @if ($r->com_kind === 'unit') data-seunit="{{ $r->com_value }}" @else data-peratus="{{ $r->com_value }}" @endif data-nama="{{ trim($p->name.' '.$p->variant) }}" data-kata="{{ Str::lower("$p->name $p->variant $p->sku") }}"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant ? $p->variant.', ' : '' }}{{ rm($p->price) }}</span>@if ($p->level() !== 'ok')<span class="st s-{{ $p->level() }}">{{ $p->levelName() }}</span>@endif</div>
+                <div class="pr" data-produk data-tangga="{{ \App\Support\PriceDesk::json($harga[$p->id]) }}" @if ($r->com_kind === 'unit') data-seunit="{{ $r->com_value }}" @else data-peratus="{{ $r->com_value }}" @endif data-nama="{{ trim($p->name.' '.$p->variant) }}" data-kata="{{ Str::lower("$p->name $p->variant $p->sku") }}"><x-pic :p="$p" s="48" /><div><strong>{{ $p->name }}</strong><span class="kelabu">{{ $p->variant }}</span><span class="hrg-g"><x-harga :steps="$harga[$p->id]" :p="$p" /></span>@if ($p->level() !== 'ok')<span class="st s-{{ $p->level() }}">{{ $p->levelName() }}</span>@endif</div>
                     <div class="bil"><button type="button" class="bt x" data-kurang aria-label="{{ __('Less :p', ['p' => $p->name]) }}"><x-ico n="tolak" /></button><input type="number" name="qty[{{ $p->id }}]" min="0" max="9999" inputmode="numeric" value="{{ (int) (old('qty')[$p->id] ?? 0) }}" aria-label="{{ __('Quantity of :p', ['p' => trim($p->name.' '.$p->variant)]) }}"><button type="button" class="bt l" data-lebih aria-label="{{ __('More :p', ['p' => $p->name]) }}"><x-ico n="tambah" /></button></div></div>
                 @endforeach
             </div>
@@ -32,6 +32,7 @@
         <div class="jumlah">
             <div class="du"><span>{{ __('Products') }}</span><span data-sub>RM0.00</span></div>
             <div class="du"><span>{{ __('Shipping') }}</span><span data-pos>RM0.00</span></div>
+            @if ($kod)<x-kod :url="route('my.code')" />@endif
             <div class="du besar"><strong>{{ __('Total') }}</strong><strong data-total>RM0.00</strong></div>
         </div>
         <div class="du kom-e"><span><x-ico n="komisen" s="18" />{{ __('Your commission') }}</span><strong data-kom>RM0.00</strong></div>

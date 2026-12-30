@@ -1,5 +1,5 @@
 @php
-    $lama = ['qty' => old('qty', []), 'discount' => old('discount_text', '')];
+    $lama = ['qty' => old('qty', []), 'discount' => old('discount_text', ''), 'coupon' => old('coupon', '')];
     $isi = $sold && $sold->canCall() ? \App\Support\TillDesk::text($sold, $team) : null;
 @endphp
 <x-layout :title="__('Counter')" at="counter">
@@ -16,10 +16,10 @@
         <div class="kn-g" data-kedai>
             @foreach ($products as $p)
             @php($ada = max(0, $p->freeAt($s->warehouse_id)))
-            <button type="button" class="kn-k" data-id="{{ $p->id }}" data-harga="{{ $p->price }}" data-ada="{{ $ada }}" data-nama="{{ trim($p->name.' '.$p->variant) }}" data-kod2="{{ json_encode($p->codes()) }}" data-kata2="{{ Str::lower("$p->name $p->variant $p->sku $p->barcode") }}" @disabled(! $ada)>
+            <button type="button" class="kn-k" data-id="{{ $p->id }}" data-tangga="{{ \App\Support\PriceDesk::json($harga[$p->id]) }}" data-ada="{{ $ada }}" data-nama="{{ trim($p->name.' '.$p->variant) }}" data-kod2="{{ json_encode($p->codes()) }}" data-kata2="{{ Str::lower("$p->name $p->variant $p->sku $p->barcode") }}" @disabled(! $ada)>
                 <span class="kn-f"><x-pic :p="$p" s="120" /><em data-n hidden></em></span>
                 <strong>{{ $p->name }}</strong><small>{{ $p->variant }}</small>
-                <span class="kn-h"><b>{{ rm($p->price) }}</b><small @class(['turun' => $p->level() !== 'ok' || ! $ada])>{{ $ada ? __(':n left', ['n' => number_format($ada)]) : __('Out of stock') }}</small></span>
+                <span class="kn-h"><span class="hrg-g"><x-harga :steps="$harga[$p->id]" :p="$p" short /></span><small @class(['turun' => $p->level() !== 'ok' || ! $ada])>{{ $ada ? __(':n left', ['n' => number_format($ada)]) : __('Out of stock') }}</small></span>
             </button>
             @endforeach
         </div>
@@ -34,6 +34,7 @@
         <div class="jumlah" data-jumlah>
             <div class="du"><span>{{ __('Products') }}</span><span data-sub>RM0.00</span></div>
             <label class="du"><span>{{ __('Discount') }} <small class="kelabu">{{ __('RM or %') }}</small></span><input name="discount_text" inputmode="decimal" autocomplete="off" maxlength="9" placeholder="0.00" value="{{ $lama['discount'] }}"></label>
+            @if ($kod)<x-kod :url="route('orders.code')" />@endif
             <div class="du besar"><strong>{{ __('Total') }}</strong><strong data-total>RM0.00</strong></div>
         </div>
         <button type="button" class="bt h besar" data-bayar disabled><x-ico n="duit" />{{ __('Take payment') }}</button>

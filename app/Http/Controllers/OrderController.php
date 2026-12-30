@@ -18,6 +18,7 @@ use App\Support\Market\MarketError;
 use App\Support\MarketDesk;
 use App\Support\OrderDesk;
 use App\Support\OrderPick;
+use App\Support\PriceDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -56,9 +57,10 @@ class OrderController extends Controller
     public function create(Request $r)
     {
         $c = $r->integer('customer') ? Customer::find($r->integer('customer')) : null;
+        $products = Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get();
 
         return view('orders.create', [
-            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get(),
+            'c' => $c, 'plan' => BuyerDesk::plan($r->user()->team), 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(),
             'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(), 'auto' => AutoDesk::rules($r->user()->team)->isNotEmpty(), 'gudang' => Warehouse::choices(), 'sellers' => Seller::choices(), 'me' => Seller::mine($r->user())?->id,
         ]);
     }
@@ -71,7 +73,7 @@ class OrderController extends Controller
             'channel' => ['required', Rule::in(array_keys(array_filter(config('orderia.channels'), fn ($x) => $x['manual'])))],
             'pay' => ['required', Rule::in(Order::PAY)], 'token' => 'required|string|max:64', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
             'seller' => ['nullable', 'integer', Rule::in(Seller::choices()->keys())],
-            'shipping' => $this->money(), 'discount' => $this->money(), 'note' => 'nullable|string|max:500',
+            'shipping' => $this->money(), 'discount' => $this->money(), 'coupon' => 'nullable|string|max:40', 'note' => 'nullable|string|max:500',
             'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',
         ], ['qty.required' => __('Choose at least one product.')]);
         $d['warehouse_id'] = isset($d['warehouse']) ? (int) $d['warehouse'] : null;
@@ -180,7 +182,7 @@ class OrderController extends Controller
     public function csv(Request $r)
     {
         [$tab, $hold, $f] = OrderPick::where($r);
-        $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Total (RM)'), __('Refunded (RM)'), __('Warehouse'), __('Seller'), ...(Gate::check('admin') ? [__('Commission (RM)')] : [])];
+        $head = [__('Order'), __('Date'), __('Channel'), __('Status'), __('Name'), __('Phone'), __('Address'), __('Postcode'), __('City'), __('State'), __('Products'), __('Courier'), __('Tracking'), __('Payment'), __('Paid'), __('Products total (RM)'), __('Shipping (RM)'), __('Discount (RM)'), __('Discount code'), __('Total (RM)'), __('Refunded (RM)'), __('Warehouse'), __('Seller'), ...(Gate::check('admin') ? [__('Commission (RM)')] : [])];
         $admin = Gate::check('admin');
 
         return response()->streamDownload(function () use ($tab, $hold, $f, $head, $admin) {
@@ -193,7 +195,7 @@ class OrderController extends Controller
             OrderPick::find($tab, $hold, $f)->with(['items', 'warehouse', 'seller'])->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund')->lazyByIdDesc(500)->each(fn ($o) => fputcsv($out, array_map($safe, [
                 $o->number, $o->created_at->format('Y-m-d H:i'), $o->channelInfo()['name'], $o->statusName(), $o->name, nomborTelefon($o->phone), (string) $o->address, (string) $o->postcode, (string) $o->city, (string) $o->state,
                 $o->items->map(fn ($i) => "$i->qty x $i->name".($i->variant ? " $i->variant" : ''))->implode('; '), __($o->courierInfo()['name']), (string) $o->tracking, $o->payName(),
-                $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), $m($o->total), $m((int) $o->refunded), (string) $o->warehouse?->name, (string) $o->seller?->name, ...($admin ? [$m($o->commissionNow())] : []),
+                $o->paid_at?->format('Y-m-d H:i') ?? '', $m($o->subtotal), $m($o->shipping), $m($o->discount), (string) $o->coupon, $m($o->total), $m((int) $o->refunded), (string) $o->warehouse?->name, (string) $o->seller?->name, ...($admin ? [$m($o->commissionNow())] : []),
             ]), ',', '"', ''));
         }, 'orderia-'.today()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

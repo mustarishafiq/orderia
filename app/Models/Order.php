@@ -38,6 +38,12 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /** Potongan satu baris satu sebab: kod, kemudian diskaun yang ditaip. @return array<int,array{0:string,1:int}> */
+    public function cuts(?string $lang = null): array
+    {
+        return array_values(array_filter([[__('Code :c', ['c' => $this->coupon], $lang), $this->coupon_off], [__('Discount', [], $lang), $this->discount - $this->coupon_off]], fn ($x) => $x[1] > 0));
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(OrderEvent::class)->orderByDesc('id');

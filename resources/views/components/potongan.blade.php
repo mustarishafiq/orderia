@@ -1,0 +1,3 @@
+@props(['x' => null, 'lama' => true])
+@php($jenis = ($lama ? old('off_kind') : null) ?? $x?->off_kind ?? 'percent')
+<fieldset class="md pot"><legend>{{ __('Discount') }}</legend><div class="pot-b"><span class="pot-j">@foreach (['percent' => '%', 'rm' => 'RM'] as $k => $n)<label class="cp"><input type="radio" name="off_kind" value="{{ $k }}" @checked($jenis === $k)><span>{{ $n }}</span></label>@endforeach</span><input name="off_value" required inputmode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" autocomplete="off" aria-label="{{ __('Discount') }}" value="{{ ($lama ? old('off_value') : null) ?? ($x?->off_value ? rtrim(rtrim(number_format($x->off_value / 100, 2, '.', ''), '0'), '.') : '') }}"></div></fieldset>

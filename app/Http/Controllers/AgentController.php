@@ -9,6 +9,7 @@ use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\Commission;
 use App\Support\OrderDesk;
+use App\Support\PriceDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -58,8 +59,9 @@ class AgentController extends Controller
     public function create(Request $r)
     {
         $t = $r->user()->team;
+        $products = $this->goods()->limit(1000)->get();
 
-        return view('my.create', ['s' => $this->me(), 'team' => $t, 'plan' => BuyerDesk::plan($t), 'products' => $this->goods()->limit(1000)->get(), 'channels' => $this->channels(), 'couriers' => $t->couriers(), 'auto' => AutoDesk::rules($t)->isNotEmpty()]);
+        return view('my.create', ['s' => $this->me(), 'team' => $t, 'plan' => BuyerDesk::plan($t), 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(), 'channels' => $this->channels(), 'couriers' => $t->couriers(), 'auto' => AutoDesk::rules($t)->isNotEmpty()]);
     }
 
     /** Harga, kos pos dan diskaun datang daripada kedai. Apa-apa yang dihantar oleh ejen untuk medan tu tak dibaca. */
@@ -70,7 +72,7 @@ class AgentController extends Controller
         $d = $r->validate($this->contact() + [
             'courier' => ['required', Rule::in(array_keys($couriers + ['auto' => 1]))], 'channel' => ['required', Rule::in(array_keys($this->channels()))],
             // "Dah bayar" hanya boleh disahkan oleh kedai, sebab komisen dibayar selepas duit masuk.
-            'pay' => ['required', Rule::in(['cod', 'bank'])], 'token' => 'required|string|max:64', 'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',
+            'pay' => ['required', Rule::in(['cod', 'bank'])], 'token' => 'required|string|max:64', 'coupon' => 'nullable|string|max:40', 'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',
         ], ['qty.required' => __('Choose at least one product.')]);
         $d = ['seller_id' => $this->me()->id, 'warehouse_id' => null, 'discount' => 0, 'shipping' => $couriers[$d['courier']]['fee'] ?? null, 'notify' => $r->boolean('notify', true)] + $d;
         $o = OrderDesk::create($d, array_map('intval', $d['qty']), $r->user());
@@ -100,8 +102,10 @@ class AgentController extends Controller
     {
         $q = is_string($r->input('search')) ? Str::limit(trim($r->input('search')), 80, '') : '';
 
+        $list = $this->goods()->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->whereLike('name', "%$q%")->orWhereLike('variant', "%$q%")->orWhereLike('sku', "%$q%")))->paginate(48)->withQueryString();
+
         return view('my.products', ['s' => $this->me(), 'team' => $r->user()->team, 'search' => $q,
-            'products' => $this->goods()->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->whereLike('name', "%$q%")->orWhereLike('variant', "%$q%")->orWhereLike('sku', "%$q%")))->paginate(48)->withQueryString()]);
+            'products' => $list, 'harga' => PriceDesk::steps($list->getCollection())]);
     }
 
     private ?Seller $seller = null;
