@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\SetLocale;
 use App\Models\CourierLink;
+use App\Models\InvoiceLink;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
@@ -23,7 +24,7 @@ class SettingController extends Controller
         $p = AutoDesk::prefs($t);
         $auto = array_values(array_filter([$p['process']['on'] ? __('Process orders') : null, AutoDesk::rules($t)->isNotEmpty() ? __('Choose couriers') : null, $p['cancel']['on'] ? __('Cancel unpaid orders') : null]));
 
-        return view('settings', ['auto' => $auto, 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
+        return view('settings', ['auto' => $auto, 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'ei' => InvoiceLink::mine(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
     }
 
     public function save(Request $r)

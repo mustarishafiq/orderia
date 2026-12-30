@@ -23,9 +23,17 @@ class AgentController extends Controller
         $s = $this->me();
         $m = Commission::month(null);
 
-        return view('my.home', ['s' => $s, 'team' => request()->user()->team, 'f' => Commission::figures($m, $m->copy()->addMonth(), $s->id)[$s->id] ?? (object) ['n' => 0, 'sales' => 0, 'commission' => 0, 'ready' => 0, 'waiting' => 0],
+        return view('my.home', ['s' => $s, 'n' => $this->counts(), 'team' => request()->user()->team, 'f' => Commission::figures($m, $m->copy()->addMonth(), $s->id)[$s->id] ?? (object) ['n' => 0, 'sales' => 0, 'commission' => 0, 'ready' => 0, 'waiting' => 0],
             'fix' => $this->orders()->where('status', 'new')->where('hold', 'address')->count(), 'orders' => $this->orders()->with('items.product')->orderByDesc('id')->limit(6)->get(),
             'payouts' => $s->payouts()->orderByDesc('paid_on')->orderByDesc('id')->limit(4)->get()]);
+    }
+
+    /** Bilangan order bagi setiap tab. */
+    private function counts(): array
+    {
+        $by = $this->orders()->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return array_map(fn ($in) => $in ? (int) $by->only($in)->sum() : (int) $by->sum(), self::TABS);
     }
 
     public function index(Request $r)
@@ -33,8 +41,7 @@ class AgentController extends Controller
         $tab = is_string($r->input('tab')) && array_key_exists($r->input('tab'), self::TABS) ? $r->input('tab') : 'all';
         $q = is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : '';
         $fix = fn ($w) => $w->where('status', 'new')->where('hold', 'address');
-        $by = $this->orders()->toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
-        $n = array_map(fn ($in) => $in ? (int) $by->only($in)->sum() : (int) $by->sum(), self::TABS) + ['fix' => $fix($this->orders())->count()];
+        $n = $this->counts() + ['fix' => $fix($this->orders())->count()];
         $tab = $r->input('tab') === 'fix' && $n['fix'] ? 'fix' : $tab;
 
         return view('my.orders', ['tab' => $tab, 'search' => $q, 'n' => $n,

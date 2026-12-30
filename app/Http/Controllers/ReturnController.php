@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\Warehouse;
 use App\Support\Dashboard;
+use App\Support\InvoiceDesk;
 use App\Support\ReturnDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -70,7 +71,7 @@ class ReturnController extends Controller
 
     public function show(OrderReturn $ret)
     {
-        return view('returns.show', ['r' => $ret->load(['order', 'items.item.product', 'user', 'warehouse']), 'gudang' => Warehouse::choices(), 'max' => ReturnDesk::refundable($ret->order, $ret)]);
+        return view('returns.show', ['ei' => Gate::allows('sales') ? InvoiceDesk::card($ret->order) : null, 'r' => $ret->load(['order', 'items.item.product', 'user', 'warehouse']), 'gudang' => Warehouse::choices(), 'max' => ReturnDesk::refundable($ret->order, $ret)]);
     }
 
     public function receive(Request $r, OrderReturn $ret)

@@ -8,7 +8,7 @@
     <input type="hidden" name="token" value="{{ old('token', Str::random(32)) }}">
     <div class="gl">
         <section class="kd">
-            <div class="kh"><h2>{{ __('Where did the order come from?') }}</h2><a class="bt" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import from Excel') }}</span></a></div>
+            <div class="kh"><h2>{{ __('Where did the order come from?') }}</h2><a class="bt" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import') }}</span></a></div>
             <div class="sumber">@foreach ($channels as $k => $ch)<label><input type="radio" name="channel" value="{{ $k }}" @checked($pilih === $k)><x-tanda :c="$ch" /><span>{{ $ch['name'] }}</span></label>@endforeach</div>
             <x-penjual :all="$sellers" :now="$me" class="jarak-a" />
         </section>

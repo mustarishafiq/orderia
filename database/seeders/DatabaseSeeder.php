@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\CourierLink;
 use App\Models\CourierRule;
+use App\Models\InvoiceLink;
 use App\Models\MarketShop;
 use App\Models\Message;
 use App\Models\Order;
@@ -19,6 +20,7 @@ use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\CodDesk;
 use App\Support\Commission;
+use App\Support\InvoiceDesk;
 use App\Support\MarketDesk;
 use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
@@ -283,6 +285,27 @@ class DatabaseSeeder extends Seeder
             OrderDesk::create(['channel' => 'website', 'token' => null, 'pay' => $pay, 'name' => $n, 'phone' => '6011000'.sprintf('%05d', 2000 + $i), 'address' => ($i + 5).', Jalan Contoh 9', 'postcode' => $pc, 'city' => $city, 'state' => $state,
                 'courier' => 'auto', 'discount' => 0], collect($isi)->mapWithKeys(fn ($q, $k) => [$p[$k]->id => $q])->all(), $u['aisyah']);
         }
+
+        // e-Invois dalam mod cubaan: beberapa pembeli yang minta, satu bulan gabungan, satu ditolak dan satu pulangan duit.
+        InvoiceLink::create(['mode' => 'demo', 'name' => 'Rasa Kampung Enterprise', 'tin' => 'IG00000000000', 'id_no' => '202600000000', 'activity' => 'Retail sale of any kind of product over the Internet', 'address' => '1, Jalan Contoh 1', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor',
+            'phone' => '60100000000', 'email' => 'kedai@example.test', 'since' => $end->copy()->startOfMonth()->subMonths(2), 'checked_at' => $end]);
+        $own = Order::with('items')->whereNull('ext')->where('status', 'done')->whereNotNull('paid_at');
+        $minta = (clone $own)->whereDoesntHave('returns')->where('paid_at', '<', $end->copy()->subDay())->latest('id')->limit(5)->get()->reverse()->values()->concat((clone $own)->whereHas('returns', fn ($q) => $q->whereNotNull('refunded_at')->where('refund', '>', 0))->latest('id')->limit(1)->get());
+        foreach ($minta as $i => $o) {
+            Carbon::setTestNow($i === 5 ? $o->paid_at->copy()->addHour() : $end->copy()->subHours(30 - $i * 5));
+            $c = $i % 2 === 1;
+            $x = InvoiceDesk::invoice($o, ($c ? ['type' => 'company', 'name' => ['Butik Seri Contoh Sdn Bhd', 'Kafe Contoh Enterprise', 'Hadiah Contoh Trading'][intdiv($i, 2)], 'tin' => 'C0000000000'.$i, 'id_type' => 'BRN', 'id_no' => '20260000000'.$i]
+                : ['type' => 'person', 'name' => $o->name, 'tin' => 'EI00000000010', 'id_type' => 'NRIC', 'id_no' => '00000000000'.($i + 1)]) + ['sst' => 'NA', 'email' => ''] + $o->only(['phone', 'address', 'postcode', 'city', 'state']), $u['aisyah']);
+            InvoiceDesk::push($x);
+            if ($i === 1) {
+                $x->refresh()->update(['status' => 'invalid', 'slot' => null, 'validated_at' => null, 'long_id' => null, 'error' => ['en' => 'The TIN does not match the registration number.', 'ms' => 'TIN tak sepadan dengan nombor pendaftaran.']]);
+                $x->covers()->updateExistingPivot($o->id, ['live' => null]);
+            }
+        }
+        Carbon::setTestNow($end);
+        $lepas = $end->copy()->startOfMonth()->subMonth();
+        InvoiceDesk::pending(InvoiceLink::live(), $lepas, false)->exists() && InvoiceDesk::month($lepas, null)->each(fn ($x) => InvoiceDesk::push($x));
+        InvoiceDesk::fresh($team->id);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
     }

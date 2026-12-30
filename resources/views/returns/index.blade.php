@@ -4,7 +4,7 @@
     <nav class="tabs" aria-label="{{ __('Return status') }}">@foreach ($tabs as $k => $t)<a href="{{ route('returns', ['tab' => $k]) }}" @if ($tab === $k) aria-current="page" @endif>{{ $t }}<em>{{ number_format($n[$k]) }}</em></a>@endforeach</nav>
     <form class="cari-baris" role="search"><input type="hidden" name="tab" value="{{ $tab }}">
         <label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search returns') }}</span><input type="search" name="search" value="{{ $search }}" placeholder="{{ __('Order number, name, phone or tracking') }}"></label>
-        <button type="button" class="bt h" data-buka="p-pulang"><x-ico n="pulang" /><span>{{ __('New return') }}</span></button></form>
+        <button type="button" class="bt h rk" data-buka="p-pulang"><x-ico n="pulang" /><span>{{ __('New return') }}</span></button></form>
     @if ($returns->isNotEmpty())<div class="kepala" aria-hidden="true"><span>{{ __('Products') }}</span><span>{{ __('Refund') }}</span><span>{{ __('Customer') }}</span><span>{{ __('Reason') }}</span><span>{{ __('Status') }}</span><span></span></div>@endif
     @forelse ($returns as $r)
     <article class="od">

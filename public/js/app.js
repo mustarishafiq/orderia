@@ -489,4 +489,11 @@ if (pdh) {
   pdh.addEventListener('focusin', e => e.target.matches('.bil input') && e.target.select()); pdh.addEventListener('keydown', e => e.key === 'Enter' && e.target.matches('input') && e.preventDefault());
   pdh.addEventListener('input', sum); addEventListener('pageshow', sum); sum();
 }
+
+/* ---------- e-Invois: muat semula sementara LHDN menyemak, makin lama makin jarang ---------- */
+if ($('[data-segar]')) {
+  let n = 0; try { const k = 'segar' + location.pathname; n = +sessionStorage.getItem(k) || 0; sessionStorage.setItem(k, n + 1); } catch {}
+  const lagi = () => document.querySelector('dialog[open]') || document.hidden ? setTimeout(lagi, 5000) : location.reload();
+  setTimeout(lagi, [5, 8, 15, 30][n] * 1000 || 60000);
+}
 })();

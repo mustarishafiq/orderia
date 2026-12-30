@@ -10,9 +10,11 @@
         @else @include('my.baris')@endif
     </section>
     <div class="gl">
+        @if ($orders->isNotEmpty())<section class="kd"><h2>{{ __('Order status') }}</h2>
+            <div class="st-b">@foreach ([['open', 'kotak', 'w-ku', __('In progress')], ['done', 'ok', 'w-hi', __('Delivered')], ['off', 'silang', 'w-me', __('Cancelled')]] as [$k, $i, $w, $t])<a href="{{ route('my.orders', ['tab' => $k]) }}"><i class="ikon-g {{ $w }}"><x-ico :n="$i" s="21" /></i><strong>{{ $t }}</strong><b>{{ number_format($n[$k]) }}</b><x-ico n="kanan" s="16" /></a>@endforeach</div></section>@endif
         <section class="kd"><div class="kh"><h2>{{ __('Commission payments') }}</h2><a class="ln" href="{{ route('commission') }}">{{ __('View') }}<x-ico n="kanan" s="16" /></a></div>
             <div class="baris">@forelse ($payouts as $p)<a class="km-p" href="{{ route('commission.payment', $p) }}"><i class="ikon-g"><x-ico n="duit" s="20" /></i><span><strong>{{ tarikh($p->paid_on) }}</strong><small>{{ trans_choice(':n order|:n orders', $p->orders, ['n' => number_format($p->orders)]) }}</small></span><b>{{ rm($p->total()) }}</b><x-ico n="kanan" s="16" /></a>@empty<p class="kelabu">{{ __('No commission paid yet.') }}</p>@endforelse</div></section>
-        @if ($team->phone)<section class="kd"><h2>{{ __('Need help?') }}</h2><div class="nk gd-o"><i class="ikon-g"><x-ico n="kedai" s="21" /></i><div><strong>{{ $team->name }}</strong><span class="kelabu tel">{{ nomborTelefon($team->phone) }}</span></div><a class="bt" href="https://wa.me/{{ $team->phone }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a></div></section>@endif
+        @if ($team->phone)<section class="kd"><h2>{{ __('Need help?') }}</h2><div class="nk gd-o"><i class="ikon-g"><x-ico n="kedai" s="21" /></i><div><strong>{{ $team->name }}</strong><span class="kelabu tel">{{ nomborTelefon($team->phone) }}</span></div><a class="bt kotak" href="https://wa.me/{{ $team->phone }}" target="_blank" rel="noopener" title="WhatsApp"><x-ico n="wa" /><span class="sr">WhatsApp</span></a></div></section>@endif
     </div>
 </div>
 </x-layout>

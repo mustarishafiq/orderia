@@ -25,6 +25,7 @@
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
+- **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
@@ -61,6 +62,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Choosing what buyers are told](docs/messages.png)
 
 ![COD money owed by each courier](docs/cod.png)
+
+![e-Invoices sent to LHDN](docs/einvoice.png)
 
 ![Sales and profit report](docs/reports.png)
 
@@ -250,6 +253,23 @@ Nothing is sent until an admin turns it on in Settings, Messages to buyers. Mess
 
 The WhatsApp part has been tested against simulated answers, not yet with a live number.
 
+## Send e-Invoices to LHDN
+
+`MYINVOIS_DEMO=true` in `.env` turns on trial mode: e-Invoices are made and accepted by themselves, and nothing is sent to LHDN. It is ignored in production.
+
+For real e-Invoices:
+
+1. In the [MyInvois portal](https://myinvois.hasil.gov.my), open the taxpayer profile, choose Register ERP and copy the client ID and secret.
+2. In Orderia, open Settings, e-Invoice, fill in the shop's tax details as registered with LHDN, then connect. The secret is stored encrypted. You can connect to the LHDN test system first.
+3. Run `php artisan schedule:run` every minute. `einvoice:sync` sends what is waiting and fetches LHDN's answer. When sending by itself is on, the monthly e-Invoice goes out on the 3rd. LHDN's limit is seven days after the month ends.
+
+- A sale over RM10,000 cannot go into the monthly e-Invoice. Orderia lists it so that it gets its own.
+- A buyer e-Invoice can be cancelled within 72 hours of being accepted. After that, Orderia makes a refund or credit note.
+- **Shops that charge SST should not use this yet.** Amounts are sent without tax.
+- Documents use version 1.0 of the LHDN format, which needs no digital certificate.
+
+LHDN does not require e-Invoices from most businesses with sales under RM3 million a year, but they may join. The rules are in the [general](https://www.hasil.gov.my/wp-content/uploads/IRBM-e-Invoice-Guideline.pdf) and [specific](https://www.hasil.gov.my/wp-content/uploads/IRBM-e-Invoice-Specific-Guideline.pdf) guidelines, and the format in the [MyInvois SDK](https://sdk.myinvois.hasil.gov.my/). This part has been tested against simulated answers, not yet with a live account.
+
 ## Built with
 
-Laravel 13, Blade, one CSS file and one JavaScript file with no build step. The typeface is [Figtree](https://github.com/erikdkennedy/figtree) under the SIL Open Font License. Phones without a barcode reader in the browser, such as iPhones, use [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0). It is loaded only when the camera is opened. Excel files are read and written with [OpenSpout](https://github.com/openspout/openspout) (MIT).
+Laravel 13, Blade, one CSS file and one JavaScript file with no build step. The typeface is [Figtree](https://github.com/erikdkennedy/figtree) under the SIL Open Font License. Phones without a barcode reader in the browser, such as iPhones, use [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), which contains [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0). It is loaded only when the camera is opened. Excel files are read and written with [OpenSpout](https://github.com/openspout/openspout) (MIT). QR codes are drawn with [BaconQrCode](https://github.com/Bacon/BaconQrCode) (BSD 2-Clause).

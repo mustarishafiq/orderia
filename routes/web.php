@@ -10,6 +10,8 @@ use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\MarketShipController;
 use App\Http\Controllers\MessageController;
@@ -160,6 +162,18 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('cod/{payout}/undo', [CodController::class, 'undo'])->whereNumber('payout')->name('cod.undo');
         });
 
+        Route::middleware('can:sales')->group(function () {
+            Route::get('einvoices', [InvoiceController::class, 'index'])->name('einvoices');
+            Route::post('einvoices/settle', [InvoiceController::class, 'settle'])->middleware('throttle:30,1')->name('einvoices.settle');
+            Route::get('einvoices/months/{month}', [InvoiceController::class, 'month'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('einvoices.month');
+            Route::post('einvoices/months/{month}', [InvoiceController::class, 'storeMonth'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:10,1');
+            Route::get('einvoices/{einvoice}', [InvoiceController::class, 'show'])->whereNumber('einvoice')->name('einvoices.show');
+            Route::get('einvoices/{einvoice}/print', [InvoiceController::class, 'sheet'])->whereNumber('einvoice')->name('einvoices.print');
+            Route::post('einvoices/{einvoice}/cancel', [InvoiceController::class, 'cancel'])->whereNumber('einvoice')->middleware('throttle:12,1')->name('einvoices.cancel');
+            Route::get('orders/{order}/einvoice', [InvoiceController::class, 'create'])->whereNumber('order')->name('einvoices.create');
+            Route::post('orders/{order}/einvoice', [InvoiceController::class, 'store'])->whereNumber('order')->middleware('throttle:30,1');
+        });
+
         Route::middleware('can:admin')->group(function () {
             Route::get('commission/export.csv', [CommissionController::class, 'summary'])->middleware('throttle:10,1')->name('commission.csv');
             Route::get('commission/rates', [CommissionController::class, 'rates'])->name('commission.rates');
@@ -264,6 +278,10 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('settings/messages/whatsapp', [MessageController::class, 'connect'])->middleware('throttle:10,1')->name('notices.connect');
             Route::post('settings/messages/templates', [MessageController::class, 'templates'])->middleware('throttle:10,1')->name('notices.templates');
             Route::delete('settings/messages/whatsapp', [MessageController::class, 'disconnect'])->name('notices.off');
+            Route::get('settings/einvoice', [InvoiceLinkController::class, 'show'])->name('einvoice.link');
+            Route::put('settings/einvoice', [InvoiceLinkController::class, 'save']);
+            Route::post('settings/einvoice', [InvoiceLinkController::class, 'connect'])->middleware('throttle:10,1');
+            Route::delete('settings/einvoice', [InvoiceLinkController::class, 'disconnect']);
             Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
             Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
             Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');

@@ -2,8 +2,9 @@
 <section class="kd profil">
     <x-tanda :c="$p->courierInfo()" s="52" /><div><h2>{{ __($p->courierInfo()['name']) }}</h2><span class="kelabu">{{ tarikh($p->received_on) }}@if ($p->ref), {{ $p->ref }}@endif</span><span class="kelabu">{{ __('Recorded by :n', ['n' => $p->user?->name ?? '-']) }}</span></div>
     <dl class="tiga-n"><div><dt>{{ __('COD total') }}</dt><dd>{{ rm($p->expected) }}</dd></div><div><dt>{{ __('Courier fee') }}</dt><dd>{{ rm($p->fee()) }}</dd></div><div class="ka"><dt>{{ __('Received') }}</dt><dd>{{ rm($p->received) }}</dd></div></dl>
+    <div class="tindak"><button type="button" class="bt x" data-buka="p-undur"><x-ico n="semula" />{{ __('Undo payment') }}</button></div>
 </section>
-<section class="kd jadual-kd"><div class="kh"><h2>{{ __(':n orders in this payment', ['n' => number_format($p->orders)]) }}</h2><button class="bt x" data-buka="p-undur"><x-ico n="semula" />{{ __('Undo payment') }}</button></div>
+<section class="kd jadual-kd"><div class="kh"><h2>{{ __(':n orders in this payment', ['n' => number_format($p->orders)]) }}</h2></div>
     @foreach ($orders as $o)<div class="tb tb-r"><span class="od2"><a class="ln" href="{{ route('orders.show', $o) }}">#{{ $o->number }}</a><span>{{ $o->name }}</span></span><span class="tk2 kelabu">{{ $o->tracking ?: __('No tracking yet') }}</span><strong class="tr">{{ rm($o->total) }}</strong></div>@endforeach
     {{ $orders->links('pager') }}
 </section>

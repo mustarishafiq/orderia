@@ -4,7 +4,7 @@
     <div><h2>{{ trim($p->name.' '.$p->variant) }}</h2><span class="kelabu">{{ $p->sku }}</span><span class="st s-{{ $p->active ? $p->level() : 'off' }}">{{ $p->active ? $p->levelName() : __('Not sold') }}</span></div>
     <dl class="tiga-n sp-n"><div class="ka"><dt>{{ __('Can be sold') }}</dt><dd>{{ number_format($p->free()) }}</dd></div><div><dt>{{ __('On the shelf') }}</dt><dd>{{ number_format($p->on_hand) }}</dd></div><div><dt>{{ __('Reserved') }}</dt><dd>{{ number_format($p->reserved) }}</dd></div></dl>
 </section>
-<div class="g2">
+<div class="gl">
     <section class="kd jadual-kd"><div class="kh"><h2>{{ $banyak ? __('In each warehouse') : __('On the shelf') }}</h2>@if ($banyak && $p->free() > 0)@can('stock')<a class="bt l" href="{{ route('transfers.create', ['product' => $p->id, 'from' => $p->stocks->sortByDesc(fn ($s) => $s->free())->first()?->warehouse_id]) }}"><x-ico n="pindah" />{{ __('Move stock') }}</a>@endcan @endif</div>
         @foreach ($gudang as $w)
         @php($s = $p->stocks->firstWhere('warehouse_id', $w->id))

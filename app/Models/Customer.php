@@ -13,6 +13,13 @@ class Customer extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['tax'];
+
+    protected function casts(): array
+    {
+        return ['tax' => 'encrypted:array'];
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

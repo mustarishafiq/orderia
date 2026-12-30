@@ -31,6 +31,7 @@
             @if ($r->received_at)<div class="cip-st">@if ($i->good)<span class="st b-ok">{{ __('Good') }} {{ $i->good }}</span>@endif @if ($i->damaged)<span class="st s-out">{{ __('Damaged') }} {{ $i->damaged }}</span>@endif @if ($i->missing())<span class="st b-low">{{ __(':n not in the parcel', ['n' => $i->missing()]) }}</span>@endif</div>@endif</div><strong>{{ rm($i->qty * $i->item->price) }}</strong></div>
         @endforeach</div>
         @if ($r->status === 'waiting')<p class="catat">{{ __('The store checks the parcel in when it arrives.') }}</p>@endif</section>
+        @include('returns.butiran')
         @endif
     </div>
     <div class="gl">
@@ -48,7 +49,8 @@
             @if ($r->status === 'waiting' && $r->refund)<p class="kelabu">{{ __('Refund after the parcel is checked in.') }}</p>@endif
             @endif
         </section>
-        <section class="kd"><h2>{{ __('Details') }}</h2><dl class="butir"><dt>{{ __('Reason') }}</dt><dd class="nk"><i class="ikon-r r-{{ $r->reason }}"><x-ico :n="$r::REASONS[$r->reason]" s="17" /></i>{{ $r->reasonName() }}</dd><dt>{{ __('Customer') }}</dt><dd>{{ $o->name }}<br><a class="ln" href="tel:+{{ $o->phone }}">{{ nomborTelefon($o->phone) }}</a></dd>@if ($r->tracking)<dt>{{ __('Tracking') }}</dt><dd>{{ $r->tracking }}</dd>@endif @if ($gudang->isNotEmpty() && $r->warehouse)<dt>{{ __('Warehouse') }}</dt><dd>{{ $r->warehouse->name }}</dd>@endif<dt>{{ __('Opened by') }}</dt><dd>{{ $r->user?->name ?? '-' }}</dd>@if ($r->note)<dt>{{ __('Note') }}</dt><dd class="catat">{{ $r->note }}</dd>@endif</dl></section>
+        @if ($ei && ($ei->loose->isNotEmpty() || $ei->docs->contains(fn ($i) => $i->isNote())))@include('einvoices.kad')@endif
+        @if ($semak)@include('returns.butiran')@endif
     </div>
 </div>
 @if ($r->canCancel())<x-panel id="p-batal" :title="__('Cancel this return?')"><form method="post" action="{{ route('returns.cancel', $r) }}">@csrf<p>{{ __('Use this if the parcel is not coming back after all. The order stays as it was.') }}</p><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Keep return') }}</button><button class="bt m"><x-ico n="silang" />{{ __('Cancel return') }}</button></div></form></x-panel>@endif

@@ -44,7 +44,7 @@ class AgentTest extends TestCase
             if (! in_array('tenant', $r->gatherMiddleware(), true) || in_array($r->getName(), $boleh, true) || $r->uri() === 'account') {
                 continue;
             }
-            $u = '/'.preg_replace('/\{[^}]+\}/', (string) $o->id, $r->uri());
+            $u = '/'.preg_replace('/\{[^}]+\}/', (string) $o->id, str_replace('{month}', '2026-11', $r->uri()));
             $code = $this->call($r->methods()[0], $u)->getStatusCode();
             $this->assertContains($code, [403, 404], $r->methods()[0].' '.$u);
             $this->assertContains('can:staff', $r->gatherMiddleware(), $u);

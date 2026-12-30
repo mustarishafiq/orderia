@@ -16,3 +16,5 @@ table { width: 100%; border-collapse: collapse } th { text-align: left; backgrou
 @media print { body { background: none } .bar { display: none } main { margin: 0; padding: 0; max-width: none; min-height: 0 } }
 .hantar-ke { display: block; margin-top: 10px }
 @media (max-width: 480px) { .slip-k :is(th, td) { padding: 8px 3px; font-size: 12.5px } .slip-k th { white-space: normal !important; overflow-wrap: normal } .slip-k tbody b { white-space: nowrap } .slip-k tfoot [colspan] { white-space: normal } .slip-k .jum td { font-size: 15px } .slip-k .bar strong { white-space: nowrap } }
+.cop { display: inline-block; margin-top: 6px; padding: 3px 10px; border: 1.5px solid #a5281c; border-radius: 6px; color: #a5281c; font-weight: 700 }
+.sah { display: flex; gap: 20px; align-items: center; margin-top: 28px; break-inside: avoid } .sah svg { display: block; width: 112px; height: 112px } .sah b { display: block; margin-bottom: 6px }
