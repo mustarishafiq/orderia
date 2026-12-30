@@ -48,9 +48,11 @@ const loceng = $('[data-loceng]');
 if (loceng) {
   const p = $('#p-loceng'), bil = $('[data-bil]', loceng), nama = document.title, tok = loceng.dataset.kunci; let n = +bil.dataset.bil, last = Date.now(), t;
   const set = x => { if (x > n) { loceng.classList.remove('bunyi'); void loceng.offsetWidth; loceng.classList.add('bunyi'); } n = x; bil.textContent = x > 9 ? '9+' : x; bil.hidden = !x; document.title = x ? `(${x}) ${nama}` : nama; };
+  if (location.hash === '#p-loceng') { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => loceng.click()); }
+  addEventListener('hashchange', e => { if (location.hash === '#p-loceng') { e.stopImmediatePropagation(); history.replaceState(null, '', location.pathname + location.search); loceng.click(); } });
   if (n) document.title = `(${n}) ${nama}`;
   loceng.addEventListener('click', () => {
-    p.showModal(); p.scrollTop = 0; if (!n) return; set(0); last = Date.now();
+    if (!p.open) p.showModal(); p.scrollTop = 0; if (!n) return; set(0); last = Date.now();
     fetch(loceng.dataset.seen, { method: 'POST', keepalive: true, headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': tok }, body: JSON.stringify({ seen: JSON.parse($('[data-loceng-isi]', p).dataset.tanda) }) }).catch(() => {});
   });
   // Dibaca semula setiap minit, hanya bila halaman ni sedang dilihat dan loceng tertutup.
@@ -60,6 +62,29 @@ if (loceng) {
   };
   t = setInterval(baca, 60000); document.addEventListener('visibilitychange', baca);
 }
+
+/* ---------- notis di peranti ni ---------- */
+const kotakPush = $('[data-push]');
+if (kotakPush) (async () => {
+  const say = k => $$('[data-k]', kotakPush).forEach(x => x.hidden = x.dataset.k !== k), ada = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), app = navigator.standalone || matchMedia('(display-mode: standalone)').matches, ini = $('[data-peranti=ini]', kotakPush);
+  if (!ada) return say(ios && !app ? 'ios' : 'none');
+  let reg; try { reg = await navigator.serviceWorker.register('/sw.js'); } catch { return say('none'); }
+  const kini = await reg.pushManager.getSubscription(), tutup = $('[data-tutup-push]', kotakPush);
+  if (!(ini && kini && Notification.permission === 'granted')) say(Notification.permission === 'denied' ? 'blocked' : 'off');
+  const kunci = Uint8Array.from(atob(kotakPush.dataset.push.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  $('[data-hidup]', kotakPush).addEventListener('click', async e => {
+    const b = e.currentTarget; b.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== 'granted') { say(Notification.permission === 'denied' ? 'blocked' : 'off'); return; }
+      await navigator.serviceWorker.ready; await (await reg.pushManager.getSubscription())?.unsubscribe();
+      const s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: kunci });
+      const r = await fetch(kotakPush.dataset.simpan, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': kotakPush.dataset.kunci }, body: JSON.stringify(s.toJSON()) });
+      if (!r.ok) { await s.unsubscribe(); throw 0; } location.reload();
+    } catch { $('[data-k=fail]', kotakPush).hidden = false; } finally { b.disabled = false; }
+  });
+  tutup?.addEventListener('submit', () => { kini?.unsubscribe().catch(() => {}); });
+})();
 
 /* Kalau borang dalam panel ditolak, buka semula panel itu bersama mesejnya. */
 const KEY = 'panel-akhir', bad = $('.mesej.salah'), last = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY);

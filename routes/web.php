@@ -95,6 +95,11 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         Route::get('/', [AlertController::class, 'show'])->name('alerts');
         Route::put('/', [AlertController::class, 'choose']);
         Route::post('seen', [AlertController::class, 'seen'])->name('alerts.seen');
+        Route::get('settings', [AlertController::class, 'settings'])->name('alerts.settings');
+        Route::put('send', [AlertController::class, 'send'])->name('alerts.send');
+        Route::post('devices', [AlertController::class, 'device'])->middleware('throttle:20,1')->name('alerts.device');
+        Route::delete('devices/{device}', [AlertController::class, 'forget'])->whereNumber('device')->name('alerts.forget');
+        Route::post('test', [AlertController::class, 'test'])->middleware('throttle:5,1')->name('alerts.test');
     });
     Route::post('guide', [HomeController::class, 'guide'])->middleware(['can:staff', 'can:admin'])->name('guide');
     Route::get('photos/{path}', fn (string $path) => Photos::respond($path))->where('path', '.*')->name('photo');

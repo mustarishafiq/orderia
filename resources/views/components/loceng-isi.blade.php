@@ -1,14 +1,19 @@
+{{-- Satu bahagian untuk setiap kumpulan, bilangan di kanan. Ikon hanya pada tajuk kumpulan. --}}
 @props(['b'])
-@php($rows = $b->rows())
+@php
+    $rows = $b->rows();
+    [$masuk, $kerja] = $rows->partition('past');
+    $tajuk = ['order' => ['order', 'ka'], 'stock' => ['kotak', 'kb'], 'money' => ['duit', 'kg'], 'link' => ['sambung', 'kc']];
+    $bagi = $kerja->groupBy('group')->map(fn ($x, $g) => [$tajuk[$g][0], $tajuk[$g][1], \App\Support\Bell::groupName($g), $x])->values();
+    $masuk->isNotEmpty() && $bagi->push(['turun', 'ka', __('Came in over the last 24 hours'), $masuk]);
+@endphp
 <div data-loceng-isi data-tanda="{{ $b->marks() }}">
 @if ($rows->isEmpty())
 <p class="kosong"><x-ico n="ok" s="30" />{{ __('All clear. Nothing needs your attention.') }}</p>
-@else
-@foreach ([[false, __('Needs action')], [true, __('Last 24 hours')]] as [$past, $t])@php($ada = $rows->where('past', $past))
-@if ($ada->isNotEmpty())<section><h3>{{ $t }}</h3><ul>
-    @foreach ($ada as $x)<li><a @class(['lc-r', 'baru' => $x['new']]) href="{{ $x['url'] }}">@if ($x['mark'])<x-tanda :c="$x['mark']" s="44" />@else<i class="ikon-g w-{{ $x['tone'] }}"><x-ico :n="$x['icon']" s="21" /></i>@endif<span><strong>{{ $x['title'] }}</strong>@if ($t = implode(', ', array_filter([$x['text'], $x['past'] ? $x['at']->copy()->locale(app()->getLocale())->diffForHumans() : null])))<small>{{ $t }}</small>@endif</span>@if ($x['new'])<em>{{ __('Unread') }}</em>@endif</a></li>
-    @endforeach
-</ul></section>@endif
-@endforeach
 @endif
+@foreach ($bagi as [$i, $w, $t, $x])<section><h3><i class="{{ $w }}"><x-ico :n="$i" s="18" /></i>{{ $t }}</h3><ul>
+    @foreach ($x as $r)@php($k = $r['past'] ? implode(', ', array_filter([$r['text'], $r['at']->copy()->locale(app()->getLocale())->diffForHumans()])) : $r['text'])<li><a @class(['lc-r', 'baru' => $r['new']]) href="{{ $r['url'] }}">@if ($r['mark'])<x-tanda :c="$r['mark']" s="34" />@endif<span><strong>{{ $r['label'] }}@if ($r['new'])<em>{{ __('Unread') }}</em>@endif</strong>@if ($k)<small>{{ $k }}</small>@endif</span><b class="{{ $r['past'] ? 'lc-m' : 'lc-'.$r['tone'] }}">{{ $r['count'] }}</b><x-ico n="kanan" s="16" /></a></li>
+    @endforeach
+</ul></section>
+@endforeach
 </div>

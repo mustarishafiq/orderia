@@ -38,7 +38,7 @@ class BellTest extends TestCase
         $s = $this->shop();
         $a = $this->order($s, 1, ['address' => null]);
         $this->order($s, 1, ['address' => null]);
-        $this->actingAs($s->admin)->get('/')->assertSee('2 order alamat tak lengkap')->assertSee('Terbaru: #'.($a->number + 1));
+        $this->actingAs($s->admin)->get('/')->assertSee('lc-ku">2</b>', false)->assertSee('Terbaru: #'.($a->number + 1));
         $this->assertSame(['hold.address' => true], $this->rows($s->admin));
         $this->getJson('/alerts')->assertJsonPath('n', 1);
 
@@ -88,7 +88,7 @@ class BellTest extends TestCase
         $this->order($s)->forceFill(['channel' => 'website', 'from_shop' => true])->save();
         $this->order($s);
         $this->assertEquals(['in.shopee' => true, 'in.shop' => true], $this->rows($s->store));
-        $this->get('/')->assertSee('2 order baru dari Shopee')->assertSee('1 order baru dari Kedai online');
+        $this->get('/')->assertSee('lc-m">2 order</b>', false)->assertSee('lc-m">1 order</b>', false);
         $this->buka($s->store);
         $this->travel(25)->hours();
         $this->assertSame([], $this->rows($s->store));
@@ -100,7 +100,7 @@ class BellTest extends TestCase
         $m = MarketShop::create(['market' => 'shopee', 'name' => 'Kedai Shopee', 'ext' => '1', 'claim' => 'shopee:1', 'broken_at' => now()]);
         CourierLink::create(['broken_at' => now(), 'access_token' => 'a', 'refresh_token' => 'b', 'user_id' => $s->admin->id]);
         $this->assertEquals(["cut.shop.$m->id" => true, 'cut.courier' => true], $this->rows($s->admin));
-        $this->get('/')->assertSee('Kedai Shopee dah terputus')->assertSee('EasyParcel dah terputus');
+        $this->get('/')->assertSee('Order Shopee berhenti masuk')->assertSee('Courier tak boleh ditempah')->assertSee('Terputus');
         $this->assertSame([], $this->rows($s->sales));
         $this->buka($s->admin);
         $this->travel(5)->minutes();
@@ -112,14 +112,14 @@ class BellTest extends TestCase
     {
         $s = $this->shop('A', 2);
         $this->order($s, 1, ['address' => null]);
-        $this->actingAs($s->admin)->get('/account')->assertSee('Pilih notis')->assertSee('value="link"', false);
-        $this->put('/alerts', ['on' => ['stock', 'money', 'link']])->assertRedirect('/account#notis');
+        $this->actingAs($s->admin)->get('/alerts/settings')->assertOk()->assertSee('value="link"', false);
+        $this->put('/alerts', ['on' => ['stock', 'money', 'link']])->assertRedirect('/alerts/settings');
         $this->assertSame(['stock.low' => true], $this->rows($s->admin));
         $this->put('/alerts', [])->assertRedirect();
         $this->assertSame([], $this->rows($s->admin));
         $this->put('/alerts', ['on' => ['lain']])->assertSessionHasErrors();
         $this->postJson('/alerts/seen', ['seen' => ['hold.address' => ['x', 1]]])->assertUnprocessable();
-        $this->actingAs($s->store)->get('/account')->assertDontSee('value="money"', false);
+        $this->actingAs($s->store)->get('/alerts/settings')->assertDontSee('value="money"', false);
 
         // Kedai lain tak nampak apa-apa, dan ejen tiada loceng.
         $b = $this->shop('B');

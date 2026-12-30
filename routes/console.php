@@ -7,6 +7,8 @@ Schedule::command('courier:sync')->everyFifteenMinutes()->withoutOverlapping(30)
 Schedule::command('market:sync')->everyFiveMinutes()->withoutOverlapping(30);
 Schedule::command('messages:send')->everyMinute()->withoutOverlapping(5);
 Schedule::command('messages:send --check')->hourlyAt(20)->withoutOverlapping(10);
+Schedule::command('alerts:send')->everyFiveMinutes()->withoutOverlapping(15);
+Schedule::command('alerts:send --daily')->dailyAt('08:00')->withoutOverlapping(60);
 Schedule::command('orders:expire')->hourlyAt(35)->withoutOverlapping(30);
 Schedule::command('payments:sync')->everyFiveMinutes()->withoutOverlapping(15);
 Schedule::command('billing:sync')->everyFiveMinutes()->withoutOverlapping(15);

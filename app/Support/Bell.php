@@ -34,9 +34,10 @@ final class Bell
 
     private ?Collection $rows = null;
 
-    private function __construct(private readonly User $me)
+    /** @param array<string,int>|null $since tanda terakhir yang dah dihantar, bila dikira untuk telefon dan email */
+    private function __construct(private readonly User $me, private readonly ?array $since = null)
     {
-        [$sales, $admin, $stock] = [Gate::check('sales'), Gate::check('admin'), Gate::check('stock')];
+        [$sales, $admin, $stock] = [$this->can('sales'), $this->can('admin'), $this->can('stock')];
         $l = $sales ? InvoiceLink::live() : null;
         $this->nums = [
             'orders' => Dashboard::counts(),
@@ -58,15 +59,38 @@ final class Bell
         return $r->attributes->get('bell');
     }
 
+    /** Untuk dihantar keluar, tanpa menyentuh apa yang orang tu dah lihat. @param array<string,int> $since */
+    public static function away(User $u, array $since): self
+    {
+        return new self($u, $since);
+    }
+
+    private function can(string $what): bool
+    {
+        return Gate::forUser($this->me)->check($what);
+    }
+
+    /** @param array{int,int}|null $s */
+    public static function isNew(array $x, ?array $s): bool
+    {
+        return ! $s || $x['n'] > $s[0] || ($x['swap'] ? $x['n'] === $s[0] && $x['m'] !== $s[1] : $x['m'] > $s[1]);
+    }
+
+    /** Bila ada yang selesai, kira semula dari situ supaya yang baru lepas ni tetap dikesan. @return array{int,int} */
+    public static function settle(array $x, array $s): array
+    {
+        return [min($s[0], $x['n']), $x['swap'] && $x['n'] < $s[0] ? $x['m'] : $s[1]];
+    }
+
     public static function groupName(string $g): string
     {
         return ['order' => __('Orders'), 'stock' => __('Stock'), 'money' => __('Money'), 'link' => __('Connections')][$g];
     }
 
     /** Kumpulan yang orang ni boleh terima. @return list<string> */
-    public static function groups(): array
+    public static function groups(User $u): array
     {
-        return array_values(array_filter(self::GROUPS, fn ($g) => Gate::check(['order' => 'staff', 'stock' => 'stock', 'money' => 'sales', 'link' => 'admin'][$g])));
+        return array_values(array_filter(self::GROUPS, fn ($g) => Gate::forUser($u)->check(['order' => 'staff', 'stock' => 'stock', 'money' => 'sales', 'link' => 'admin'][$g])));
     }
 
     public function unread(): int
@@ -95,7 +119,18 @@ final class Bell
     /** @param list<string> $on */
     public static function choose(User $u, array $on): void
     {
-        self::keep($u, ['off' => array_values(array_diff(self::groups(), $on))] + ($u->bell ?? []));
+        self::keep($u, ['off' => array_values(array_diff(self::groups($u), $on))] + ($u->bell ?? []));
+    }
+
+    public static function sending(User $u, array $prefs): void
+    {
+        self::keep($u, ['send' => $prefs] + ($u->bell ?? []));
+    }
+
+    /** Beberapa tajuk pertama dalam satu ayat. */
+    public static function brief(Collection $t, int $max = 3): string
+    {
+        return $t->take($max)->implode(', ').($t->count() > $max ? ' '.__('and :n more', ['n' => number_format($t->count() - $max)]) : '');
     }
 
     private static function keep(User $u, array $bell): void
@@ -112,25 +147,32 @@ final class Bell
 
     private function build(): Collection
     {
-        $on = array_diff(self::groups(), $this->me->bell['off'] ?? []);
+        $on = array_diff(self::groups($this->me), $this->me->bell['off'] ?? []);
         $rows = collect();
         foreach ($on as $g) {
-            $rows = $rows->concat($this->{$g}());
+            $rows = $rows->concat(array_map(fn ($x) => $x + ['group' => $g, 'label' => self::label($x['key']), 'count' => number_format($x['n'])], $this->{$g}()));
         }
         $seen = $this->me->bell['seen'] ?? [];
         $now = [];
         $rows = $rows->map(function ($x) use ($seen, &$now) {
             $s = $seen[$x['key']] ?? null;
-            $x['new'] = ! $s || $x['n'] > $s[0] || ($x['swap'] ? $x['n'] === $s[0] && $x['m'] !== $s[1] : $x['m'] > $s[1]);
-            // Bila ada yang selesai, kira semula dari situ supaya yang baru lepas ni tetap dikesan.
-            $s && $now[$x['key']] = [min($s[0], $x['n']), $x['swap'] && $x['n'] < $s[0] ? $x['m'] : $s[1]];
+            $x['new'] = self::isNew($x, $s);
+            $s && $now[$x['key']] = self::settle($x, $s);
 
             return $x;
         });
         // Jenis yang ditutup atau dah selesai dibuang terus.
-        $now === $seen || self::see($this->me, $now);
+        $this->since !== null || $now === $seen || self::see($this->me, $now);
 
         return $rows->sortBy(fn ($x) => [$x['past'], ! $x['new'], $x['past'] ? -$x['at']->timestamp : ['me' => 0, 'ku' => 1][$x['tone']]])->values();
+    }
+
+    /** Nama pendek dalam senarai loceng. Bilangannya ditunjuk berasingan. */
+    private static function label(string $k): string
+    {
+        return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'),
+            'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
+            'pay.stuck' => __('Online payments to check'), 'cod' => __('Late COD money'), 'invoice.ask' => __('e-Invoice requests'), 'invoice.bad' => __('Rejected e-Invoices'), 'pay.in' => __('Paid online'), 'loose' => __('Marketplace products not matched')][$k] ?? '';
     }
 
     private static function row(string $key, string $tone, string $icon, string $title, ?string $text, string $url, int $n, int $m = 0, ?Carbon $at = null, bool $past = false, bool $swap = false, ?array $mark = null): array
@@ -146,13 +188,13 @@ final class Bell
     private function order(): array
     {
         $b = $this->nums['orders'];
-        $sales = Gate::check('sales');
+        $sales = $this->can('sales');
         $say = [
             'cancel' => ['me', 'silang', __('1 buyer wants to cancel|:n buyers want to cancel'), $sales],
             'stock' => ['me', 'stok', __('1 order without enough stock|:n orders without enough stock'), true],
             'address' => ['ku', 'pin', __('1 order with an incomplete address|:n orders with an incomplete address'), $sales],
             'unpaid' => ['ku', 'bank', __('1 payment to confirm|:n payments to confirm'), $sales],
-            'link' => ['ku', 'sambung', __('1 order with an unmatched product|:n orders with an unmatched product'), Gate::check('admin')],
+            'link' => ['ku', 'sambung', __('1 order with an unmatched product|:n orders with an unmatched product'), $this->can('admin')],
         ];
         $say = array_filter($say, fn ($x, $k) => $x[3] && $b[$k], ARRAY_FILTER_USE_BOTH);
         $last = $say ? Order::where('status', 'new')->whereIn('hold', array_keys($say))->toBase()->selectRaw('hold, max(id) as id')->groupBy('hold')->pluck('id', 'hold')->all() : [];
@@ -179,18 +221,25 @@ final class Bell
         $agents = User::ours()->where('role', 'agent')->pluck('id');
         $day = fn () => Order::where('created_at', '>=', now()->subDay());
         $sum = 'count(*) as n, max(id) as m, max(created_at) as t';
-        $rows = $day()->whereNotNull('market_shop_id')->toBase()->selectRaw("channel, $sum")->groupBy('channel')->get();
+        $after = fn ($q, string $k) => $this->since === null ? $q : $q->where('id', '>', $this->since[$k] ?? 0);
+        $all = $day()->whereNotNull('market_shop_id');
+        $this->since === null || $all->where(function ($q) {
+            foreach (array_filter(config('orderia.channels'), fn ($c) => ! $c['manual']) as $k => $_) {
+                $q->orWhere(fn ($w) => $w->where('channel', $k)->where('id', '>', $this->since["in.$k"] ?? 0));
+            }
+        });
+        $rows = $all->toBase()->selectRaw("channel, $sum")->groupBy('channel')->get();
         $out = $rows->map(function ($x) {
             $c = config("orderia.channels.$x->channel");
 
             return self::row("in.$x->channel", 'hi', 'kedai', self::c(__('1 new order from :c|:n new orders from :c'), (int) $x->n), null, route('orders', ['tab' => 'all', 'channel' => $x->channel]), (int) $x->n, (int) $x->m, Carbon::parse($x->t), true, mark: $c) + ['c' => __($c['name'])];
         })->all();
         foreach ([['shop', 'beg', __('Online shop'), $day()->where('from_shop', true)], ['agent', 'komisen', __('Agents'), $day()->whereIn('user_id', $agents)]] as [$k, $i, $name, $q]) {
-            $x = $q->toBase()->selectRaw($sum)->first();
+            $x = $after($q, "in.$k")->toBase()->selectRaw($sum)->first();
             $x->n && $out[] = self::row("in.$k", 'hi', $i, self::c(__('1 new order from :c|:n new orders from :c'), (int) $x->n), null, route('orders', ['tab' => 'all'] + ($k === 'shop' ? ['channel' => 'website'] : [])), (int) $x->n, (int) $x->m, Carbon::parse($x->t), true) + ['c' => $name];
         }
 
-        return array_map(fn ($x) => ['title' => str_replace(':c', $x['c'], $x['title'])] + $x, $out);
+        return array_map(fn ($x) => ['title' => str_replace(':c', $x['c'], $x['title']), 'label' => $x['c'], 'count' => trans_choice('1 order|:n orders', $x['n'], ['n' => number_format($x['n'])])] + $x, $out);
     }
 
     private function stock(): array
@@ -226,10 +275,12 @@ final class Bell
         if ($n = $i['invalid'] ?? 0) {
             $out[] = self::row('invoice.bad', 'me', 'invois', self::c(__('1 e-Invoice was rejected|:n e-Invoices were rejected'), $n), __('Correct it and send it again'), route('einvoices'), $n);
         }
-        $x = Payment::where('status', 'paid')->where('paid_at', '>=', now()->subDay())->whereNull('problem')->toBase()->selectRaw('count(*) as n, sum(amount) as rm, max(paid_at) as t, max(id) as m')->first();
+        $from = now()->subDay();
+        $last = $this->since['pay.in'] ?? 0;
+        $x = Payment::where('status', 'paid')->where('paid_at', '>=', $last > $from->timestamp ? Carbon::createFromTimestamp($last + 1, config('app.timezone')) : $from)->whereNull('problem')->toBase()->selectRaw('count(*) as n, sum(amount) as rm, max(paid_at) as t, max(id) as m')->first();
         if ($x->n) {
             $t = Carbon::parse($x->t);
-            $out[] = self::row('pay.in', 'hi', 'duit', __(':rm paid online', ['rm' => rm((int) $x->rm)]), self::c(__('1 payment|:n payments'), (int) $x->n), route('payments'), (int) $x->n, $t->timestamp, $t, true);
+            $out[] = self::row('pay.in', 'hi', 'duit', __(':rm paid online', ['rm' => rm((int) $x->rm)]), self::c(__('1 payment|:n payments'), (int) $x->n), route('payments'), (int) $x->n, $t->timestamp, $t, true) + ['count' => rm((int) $x->rm)];
         }
 
         return $out;
@@ -238,13 +289,13 @@ final class Bell
     private function link(): array
     {
         $out = [];
-        $cut = fn (string $k, string $icon, string $name, string $text, string $url, Carbon $at, ?array $mark = null) => self::row("cut.$k", 'me', $icon, __(':n is disconnected', ['n' => $name]), $text, $url, 1, $at->timestamp, mark: $mark);
+        $cut = fn (string $k, string $icon, string $name, string $text, string $url, Carbon $at, ?array $mark = null) => self::row("cut.$k", 'me', $icon, __(':n is disconnected', ['n' => $name]), $text, $url, 1, $at->timestamp, mark: $mark) + ['label' => $name, 'count' => __('Disconnected')];
         foreach (MarketShop::open()->orderBy('id')->get() as $s) {
             $c = config("orderia.channels.$s->market");
             if ($s->broken_at) {
                 $out[] = $cut("shop.$s->id", 'kedai', $s->name, __('Orders from :c stopped coming in on :d', ['c' => $c['name'], 'd' => bila($s->broken_at)]), route('market'), $s->broken_at, $c);
             } elseif ($s->ending()) {
-                $out[] = self::row("soon.shop.$s->id", 'ku', 'jam', __('Log in to :n again soon', ['n' => $s->name]), __('The connection ends on :d', ['d' => tarikh($s->relogin_at)]), route('market'), 1, $s->relogin_at->timestamp, mark: $c);
+                $out[] = self::row("soon.shop.$s->id", 'ku', 'jam', __('Log in to :n again soon', ['n' => $s->name]), __('The connection ends on :d', ['d' => tarikh($s->relogin_at)]), route('market'), 1, $s->relogin_at->timestamp, mark: $c) + ['label' => $s->name, 'count' => __('Ending soon')];
             }
         }
         foreach ([[CourierLink::first(), 'courier', 'lori', 'EasyParcel', __('Couriers cannot be booked until it is connected again'), 'courier'],

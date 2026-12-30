@@ -11,9 +11,11 @@ class Platform extends Model
 
     protected $guarded = ['id'];
 
+    protected $hidden = ['push_keys'];
+
     protected function casts(): array
     {
-        return ['on' => 'boolean', 'trial_days' => 'integer', 'grace_days' => 'integer', 'receipts' => 'integer'];
+        return ['on' => 'boolean', 'trial_days' => 'integer', 'grace_days' => 'integer', 'receipts' => 'integer', 'push_keys' => 'encrypted:array'];
     }
 
     public static function mine(): self

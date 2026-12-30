@@ -6,6 +6,7 @@ use App\Support\Tenant;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ class User extends Authenticatable implements HasLocalePreference
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'active' => 'boolean', 'bell' => 'array', 'operator' => 'boolean', 'invite_expires_at' => 'datetime'];
+        return ['password' => 'hashed', 'active' => 'boolean', 'bell' => 'array', 'told' => 'array', 'operator' => 'boolean', 'invite_expires_at' => 'datetime'];
     }
 
     protected static function booted(): void
@@ -53,6 +54,11 @@ class User extends Authenticatable implements HasLocalePreference
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    public function devices(): HasMany
+    {
+        return $this->hasMany(PushDevice::class);
     }
 
     public function isAdmin(): bool

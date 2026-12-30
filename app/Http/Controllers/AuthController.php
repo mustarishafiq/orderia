@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\SetLocale;
 use App\Models\Plan;
 use App\Models\Platform;
+use App\Models\PushDevice;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -63,9 +64,13 @@ class AuthController extends Controller
 
     public function leave(Request $r)
     {
+        // Orang lain mungkin guna peranti ni selepas ini.
+        ($id = (int) $r->cookie(PushDevice::COOKIE)) && $r->user()?->devices()->whereKey($id)->delete();
         Auth::logout();
         $r->session()->invalidate();
         $r->session()->regenerateToken();
+
+        cookie()->queue(cookie()->forget(PushDevice::COOKIE));
 
         return redirect()->route('login');
     }

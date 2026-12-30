@@ -8,7 +8,7 @@
 
 - **Getting started guide** for new shops. Five steps lead from the shop's details to its first parcel, and each one ticks itself off from what is really in the shop. Marketplaces can be skipped, and the guide can be hidden and opened again from Settings.
 - **Dashboard** with what needs doing now, sales by hour against yesterday, sales by channel, best sellers, parcels by courier and low stock.
-- **Notifications** under a bell on every page: problem orders, low stock, late COD money, disconnected marketplaces, and what came in over the last 24 hours. They are grouped, so a thousand new orders are one line, and they clear themselves once solved. Each person chooses what to see.
+- **Notifications** under a bell on every page: problem orders, low stock, late COD money, disconnected marketplaces, and what came in over the last 24 hours. They are grouped, so a thousand new orders are one line, and they clear themselves once solved. Each person chooses what to see, and can also get urgent alerts, new orders and a morning summary on their phone or by email.
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
@@ -45,6 +45,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Getting started guide of a new shop](docs/guide.png)
 
 ![Notifications under the bell](docs/notifications.png)
+
+![Morning summary by email](docs/morning-email.png)
 
 | Orders | Manual order |
 | --- | --- |
@@ -416,6 +418,23 @@ Nothing is sent until an admin turns it on in Settings, Messages to buyers. Mess
 **Email** goes out through the server's own SMTP account, set with the `MAIL_` values in `.env`. The shop's name is the sender, and replies go to the address set in Settings. Set up SPF and DKIM for the `MAIL_FROM_ADDRESS` domain so the emails do not land in spam.
 
 The WhatsApp part has been tested against simulated answers, not yet with a live number.
+
+## Notifications on phones and by email
+
+Each person turns these on for themselves: open the bell, then the settings icon.
+
+- **Phone and computer.** Press "Turn on for this device" once on every device. Notifications arrive even when Orderia is closed. No app, account or fee is needed; they use the browser's own push service. The server must be reached over `https`. On an iPhone or iPad, first add Orderia to the Home Screen from Safari's Share menu and turn notifications on from there.
+- **Email.** Urgent alerts and the morning summary, sent with the same `MAIL_` values as above.
+
+| What | When |
+| --- | --- |
+| Urgent alerts: a marketplace, courier, WhatsApp, payment or MyInvois connection is lost, stock runs out, a buyer wants to cancel, a payment does not fit its order | Within five minutes, at most once every three hours for the same thing |
+| New orders and online payments (phone only) | Grouped, at most once every 30 minutes |
+| Morning summary: yesterday's orders and sales, and what needs doing | 8 am |
+
+People only hear about what their role can open. Whatever they have already seen under the bell is not sent again, and nothing is sent between 11 pm and 7 am unless they turn quiet hours off. Logging out stops notifications on that device.
+
+The scheduler must be running (`php artisan schedule:run` every minute from cron). The server makes its own push keys the first time they are needed and keeps them encrypted in the database with `APP_KEY`, so if that key changes every device has to be turned on again. Outgoing `https` is needed to `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and `*.notify.windows.com`; no other address is ever contacted.
 
 ## Send e-Invoices to LHDN
 
