@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\DateTimeCell;
 use OpenSpout\Common\Entity\Cell\ErrorCell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
 use OpenSpout\Common\Entity\Cell\NumericCell;
@@ -178,32 +179,70 @@ class Sheet
         throw ValidationException::withMessages(['file' => $why]);
     }
 
+    /** Excel hanya boleh menampung 1,048,576 baris dalam satu helaian. */
+    public const SPLIT = 1000000;
+
     /**
-     * @param  array<string,array{0:array<int,string>,1:iterable,2?:array<int,int>}>  $sheets  nama helaian => [tajuk, baris, lebar]
+     * @param  array<string,array{0:array<int,string>,1:iterable,2:array<int,int>}>  $sheets  nama helaian => [tajuk, baris, lebar]
+     * @param  callable|null  $tick  dipanggil setiap beberapa ribu baris untuk kerja yang lama
+     * @return int bilangan baris yang ditulis. Bila $tick diberi, helaian yang tak ada baris ditinggalkan
      */
-    public static function send(string $name, array $sheets): BinaryFileResponse
+    public static function write(string $path, array $sheets, ?callable $tick = null, ?string $tmp = null): int
     {
-        $path = tempnam(sys_get_temp_dir(), 'orderia');
         $o = new WriteOptions;
         $o->SHOULD_CREATE_NEW_SHEETS_AUTOMATICALLY = false;
+        $tmp && $o->setTempFolder($tmp);
         $w = new Writer($o);
         $w->openToFile($path);
         $top = (new Style)->setFontBold()->setFontColor('FFFFFF')->setBackgroundColor('0A7D72');
-        $first = true;
+        $day = (new Style)->setFormat('dd/mm/yyyy');
+        $time = (new Style)->setFormat('dd/mm/yyyy hh:mm');
+        $cell = fn ($v) => match (true) {
+            is_int($v), is_float($v) => new NumericCell($v, null),
+            $v instanceof DateTimeInterface => new DateTimeCell($v, $v->format('His') === '000000' ? $day : $time),
+            // Teks sentiasa jadi teks. Kalau tak, teks yang bermula dengan = akan jadi formula.
+            default => new StringCell(self::safe((string) $v), null),
+        };
+        $used = $sum = 0;
         foreach ($sheets as $title => [$head, $rows, $wide]) {
-            $s = $first ? $w->getCurrentSheet() : $w->addNewSheetAndMakeItCurrent();
-            $first = false;
-            $s->setName(Str::limit(preg_replace('/[\\\\\/?*:\[\]]/', ' ', $title), 30, ''));
-            foreach ($wide as $i => $n) {
-                $s->setColumnWidth($n, $i + 1);
-            }
-            $w->addRow(new Row(array_map(fn ($v) => new StringCell($v, null), $head), $top));
+            $open = function (int $part) use ($w, &$used, $title, $head, $wide, $top) {
+                $s = $used++ ? $w->addNewSheetAndMakeItCurrent() : $w->getCurrentSheet();
+                $s->setName(Str::limit(preg_replace('/[\\\\\/?*:\[\]]/', ' ', $title), 27, '').($part > 1 ? " $part" : ''));
+                foreach ($wide as $i => $n) {
+                    $s->setColumnWidth($n, $i + 1);
+                }
+                $w->addRow(new Row(array_map(fn ($v) => new StringCell($v, null), $head), $top));
+            };
+            $tick || $open(1);
+            $n = 0;
             foreach ($rows as $row) {
-                // Teks sentiasa jadi teks. Kalau tak, teks yang bermula dengan = akan jadi formula.
-                $w->addRow(new Row(array_map(fn ($v) => is_int($v) || is_float($v) ? new NumericCell($v, null) : new StringCell((string) $v, null), array_values($row))));
+                if ($n % self::SPLIT === 0 && ($n || $tick)) {
+                    $open(intdiv($n, self::SPLIT) + 1);
+                }
+                $w->addRow(new Row(array_map($cell, array_values($row))));
+                ++$n % 5000 === 0 && $tick && $tick();
             }
+            $sum += $n;
         }
         $w->close();
+
+        return $sum;
+    }
+
+    /** Aksara kawalan merosakkan fail Excel, dan satu sel hanya boleh menampung 32,767 huruf. */
+    private static function safe(string $v): string
+    {
+        if (strlen($v) <= 32000 && ! preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]|\xEF\xBF[\xBE\xBF]/', $v) && preg_match('//u', $v)) {
+            return $v;
+        }
+
+        return mb_substr(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', '', mb_scrub($v)) ?? '', 0, 32000);
+    }
+
+    public static function send(string $name, array $sheets): BinaryFileResponse
+    {
+        $path = tempnam(sys_get_temp_dir(), 'orderia');
+        self::write($path, $sheets);
 
         return response()->download($path, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }

@@ -33,6 +33,7 @@
     @endforeach</div>
 </form>
 @endif
+@if ($s->locked())<a class="kd xe-l" href="{{ route('export') }}"><i class="ikon-g w-hi"><x-ico n="turun" s="21" /></i><span><strong>{{ __('Export all data') }}</strong><small>{{ __('Your data is yours. You can take it out even after the plan has ended.') }}</small></span><x-ico n="kanan" s="16" /></a>@endif
 @if ($s->state !== 'free' || $bills->isNotEmpty())
 <section class="kd jadual-kd"><h2 class="la-h">{{ __('Payments and receipts') }}</h2>
     @forelse ($bills as $b)<div class="la-b"><i><x-ico :n="$b->how === 'bank' ? 'bank' : (\App\Models\Payment::METHOD_ICONS[$b->method ?? 'other'] ?? 'kad')" s="21" /></i><div><strong>{{ $b->plan_name }}, {{ $b->length() }}</strong><span class="kelabu">{{ $b->isStuck() ? __('The amount is different. We will contact you.') : ($b->from_at ? tarikh($b->from_at).' - '.tarikh(Sub::last($b->until_at)) : bila($b->paid_at)) }}</span></div><div class="hujung"><strong>{{ rm($b->amount) }}</strong><small class="kelabu">{{ tarikh($b->paid_at) }}</small></div>@if ($b->number)<a class="bt rk" href="{{ route('billing.receipt', $b) }}" target="_blank"><x-ico n="cetak" /><span>{{ __('Receipt') }}</span></a>@endif</div>

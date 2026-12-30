@@ -12,6 +12,7 @@ use App\Http\Controllers\CodController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InvoiceAskController;
@@ -402,6 +403,10 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::put('shopfront/products/{product}', [ShopfrontController::class, 'one'])->whereNumber('product')->name('shopfront.one');
             Route::get('activity', [ActivityController::class, 'index'])->name('activity');
             Route::get('activity/{src}', [ActivityController::class, 'show'])->whereIn('src', ['log', 'order', 'stock'])->name('activity.show');
+            Route::get('export', [ExportController::class, 'index'])->name('export');
+            Route::post('export', [ExportController::class, 'store'])->middleware('throttle:10,60,export');
+            Route::post('export/{export}', [ExportController::class, 'download'])->whereNumber('export')->middleware('throttle:10,1,exportdl')->name('export.download');
+            Route::delete('export/{export}', [ExportController::class, 'destroy'])->whereNumber('export')->name('export.destroy');
             Route::get('settings', [SettingController::class, 'index'])->name('settings');
             Route::put('settings', [SettingController::class, 'save']);
             Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');

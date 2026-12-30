@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Import;
+use App\Support\ExportDesk;
 use App\Support\Trail;
 use Illuminate\Support\Facades\Schedule;
 
@@ -18,4 +19,5 @@ Schedule::command('einvoice:sync')->everyMinute()->withoutOverlapping(10);
 Schedule::command('einvoice:sync --books')->hourlyAt(50)->withoutOverlapping(30);
 Schedule::command('orderia:backup')->dailyAt('03:00')->withoutOverlapping(180);
 Schedule::call(fn () => Trail::prune())->dailyAt('03:50')->name('activity:prune');
+Schedule::call(fn () => ExportDesk::tidy())->hourlyAt(25)->name('export:tidy');
 Schedule::call(fn () => Import::tidy())->dailyAt('03:40')->name('import:tidy');

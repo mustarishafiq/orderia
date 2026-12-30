@@ -104,6 +104,8 @@ document.addEventListener('submit', e => {
   if (f.dataset.sent) return e.preventDefault();
   if (d) sessionStorage.setItem(KEY, JSON.stringify({ id: d.id, path: location.pathname, stok: d.id === 'p-laras' ? { ...f.dataset, qty: f.qty.value, kind: f.kind.value } : null }));
   f.dataset.sent = 1;
+  // Muat turun tak menukar halaman, jadi borang ditutup dan dikosongkan supaya boleh dipakai lagi.
+  if (f.matches('[data-fail]')) setTimeout(() => { delete f.dataset.sent; sessionStorage.removeItem(KEY); f.reset(); d?.close(); }, 1500);
 });
 addEventListener('pageshow', e => e.persisted && $$('form[data-sent]').forEach(f => delete f.dataset.sent));
 $$('.tabs [aria-current], .cip [aria-current], .hutang [aria-current]').forEach(t => { const b = t.parentNode; b.scrollLeft = t.offsetLeft - (b.clientWidth - t.offsetWidth) / 2; });

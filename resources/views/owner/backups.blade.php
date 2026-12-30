@@ -39,7 +39,7 @@
 </div>
 </div>
 @foreach ($list as $b)@if ($b->status === 'ok' && $b->here())
-<x-panel id="p-b{{ $b->id }}" :title="__('Download this backup')"><form method="post" action="{{ route('owner.backup', $b) }}">@csrf<p>{{ bila($b->created_at) }}, {{ $b->weight() }}. {{ __('It holds the data of every shop, including customers. Keep it somewhere only you can open.') }}</p><x-password name="current" :id="'b'.$b->id" :label="__('Current password')" /><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="turun" />{{ __('Download') }}</button></div></form></x-panel>
+<x-panel id="p-b{{ $b->id }}" :title="__('Download this backup')"><form method="post" action="{{ route('owner.backup', $b) }}" data-fail>@csrf<p>{{ bila($b->created_at) }}, {{ $b->weight() }}. {{ __('It holds the data of every shop, including customers. Keep it somewhere only you can open.') }}</p><x-password name="current" :id="'b'.$b->id" :label="__('Current password')" /><div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="silang" />{{ __('Close') }}</button><button class="bt h"><x-ico n="turun" />{{ __('Download') }}</button></div></form></x-panel>
 @endif @endforeach
 @if (! $away || ! $c['password'])<x-panel id="p-cara" :title="__('How to set it up')">
     <p>{{ __('Add these lines to the .env file on the server. Any S3-compatible storage works, such as Cloudflare R2, Backblaze B2 or Amazon S3.') }}</p>

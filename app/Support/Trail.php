@@ -230,7 +230,7 @@ class Trail
     /** Nama untuk ditunjuk. Muat turun menyimpan nama laluan supaya boleh diterjemah. */
     public static function label(Activity $a): ?string
     {
-        return $a->type !== 'export' ? $a->name : ['backup' => __('Backup of the whole system'), 'orders.csv' => __('Orders'), 'payments.csv' => __('Online payments'), 'commission.csv' => __('Commission'), 'commission.orders' => __('Commission'), 'reports.csv' => __('Reports')][$a->name] ?? $a->name;
+        return $a->type !== 'export' ? $a->name : ['backup' => __('Backup of the whole system'), 'all' => __('All shop data'), 'orders.csv' => __('Orders'), 'payments.csv' => __('Online payments'), 'commission.csv' => __('Commission'), 'commission.orders' => __('Commission'), 'reports.csv' => __('Reports')][$a->name] ?? $a->name;
     }
 
     /** Medan yang berubah, sedia untuk dipapar. @return list<array{label:string,old:?string,new:?string}> */

@@ -15,6 +15,7 @@
 - **Manual orders** from WhatsApp, Facebook, Instagram, a website or walk-in. Returning customers are recognised by phone number.
 - **Import from Excel.** Upload up to 1,000 orders or 2,000 products from an `.xlsx` or `.csv` file. Columns are matched by name in English or Malay, everything is checked before anything is saved, orders that are already in are skipped, and the rows with mistakes can be downloaded, fixed and uploaded again.
 - **Move from another system.** Bring your customers and order history with an Excel or CSV export, up to 5,000 rows a file. Old orders show on each customer and can be searched, but stay apart from live orders, so stock, COD money, commission and e-Invoices are never miscounted. A wrong file can be undone.
+- **Your data is yours.** An admin can take everything out in one zip: orders, products, customers, purchases and money as Excel files, plus photos. It works even after the plan has ended.
 - **Counter sales (POS).** Scan or press a product, take cash, QR, card or bank transfer, and print the receipt. Stock leaves at once. Each shift has its own till, counted against what should be there at the end, and returns are settled on the spot.
 - **Online shop.** One link where buyers pick products, use a code and place the order themselves. Stock, prices and shipping come from Orderia, buyers pay online or by bank transfer, bank transfer buyers send their receipt on the same page, and the order lands in the list ready to work on.
 - **Online payment.** Buyers pay by online banking, card or e-wallet through your own Billplz or CHIP account, and the order is confirmed by itself. Works in the online shop, and as a payment link for WhatsApp orders.
@@ -374,6 +375,14 @@ Open Settings, Move from another system. It has three steps: products, customers
 - Undo this import, on the result page, takes the old orders out again together with new customers who have no other orders and were not edited since. Details that were updated are not put back.
 
 Old orders count towards each customer's total. Reports only mention them in a separate line.
+
+## Export all data
+
+Open Settings, Export all data. An admin makes one zip in the background with an Excel file each for orders, products, customers, old orders, purchases and money, a folder of product photos named by SKU, and payment receipts. Photos can be left out. The products, customers and old orders files use the same columns as the import, so they can go straight back in, up to 5,000 rows a file.
+
+Downloading asks for the current password and is written to the activity log. Only the newest file is kept, in `storage/app/private/exports`, and it is deleted after 3 days. Staff passwords, connection keys, messages sent to buyers and the activity log are not included. A shop whose plan has ended can still make and download its file.
+
+![Export all data](docs/export.png)
 
 ## Scan while packing
 
