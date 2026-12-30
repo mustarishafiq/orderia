@@ -31,6 +31,11 @@ return [
         'market' => ['name' => 'Marketplace courier', 'mark' => 'MP', 'color' => '#4a5fa8', 'fee' => 0, 'hidden' => true],
     ],
 
+    // Webhook boleh dihantar ke alamat http dan alamat dalam rangkaian sendiri. Hanya untuk server yang dikongsi dengan orang yang dipercayai.
+    'hooks_local' => (bool) env('ORDERIA_HOOKS_LOCAL', false),
+    // Bahasa asal sistem. config('app.locale') berubah setiap kali bahasa permintaan ditukar.
+    'locale' => env('APP_LOCALE', 'ms'),
+
     // Lepas parcel sampai, berapa hari sebelum duit COD dikira lambat.
     'cod_days' => 7,
 

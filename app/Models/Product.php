@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\HookDesk;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,11 @@ class Product extends Model
     public function moves(): HasMany
     {
         return $this->hasMany(StockMove::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::updated(fn (self $p) => HookDesk::stock($p));
     }
 
     /** Isi satu bundle. Bundle tak ada stok sendiri. */

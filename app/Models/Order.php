@@ -320,12 +320,12 @@ class Order extends Model
             return;
         }
         if (preg_match('/^#?(\d{1,9})$/', $s, $m)) {
-            $q->where(fn ($w) => $w->where('number', (int) $m[1])->orWhereLike('phone', "%{$m[1]}%")->orWhere('tracking', $m[1]));
+            $q->where(fn ($w) => $w->where('number', (int) $m[1])->orWhereLike('phone', "%{$m[1]}%")->orWhere('tracking', $m[1])->orWhere('token', 'api:'.$s));
 
             return;
         }
         $n = telefon($s);
-        $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('tracking', "%$s%")->orWhereLike('ext', "$s%")
+        $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('tracking', "%$s%")->orWhereLike('ext', "$s%")->orWhere('token', 'api:'.$s)
             ->when(strlen($n) > 6, fn ($p) => $p->orWhereLike('phone', "%$n%"))
             ->orWhereHas('items', fn ($i) => $i->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")));
     }

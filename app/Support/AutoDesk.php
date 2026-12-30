@@ -62,7 +62,7 @@ class AutoDesk
         $k = $r?->courier ?? self::usual($t);
         $k = $k === $no ? array_key_first(array_diff_key($t->couriers(), [$no => 1])) ?? $k : $k;
 
-        return ['courier' => $k, 'fee' => $t->couriers()[$k]['fee'], 'why' => $r ? $r->text() : __('No rule matched')];
+        return ['courier' => $k, 'fee' => $t->couriers()[$k]['fee'], 'why' => self::note(fn () => $r ? $r->text() : __('No rule matched'))];
     }
 
     /** Berat dan harga barang. @param array<int,int> $qty id produk => bilangan */
@@ -96,7 +96,7 @@ class AutoDesk
     {
         $p = self::prefs(Team::findOrFail($o->team_id))['process'];
 
-        return $p['on'] && self::fit($p)->whereKey($o->id)->exists() && OrderDesk::advance([$o->id], 'new', null, __('Automation')) > 0;
+        return $p['on'] && self::fit($p)->whereKey($o->id)->exists() && OrderDesk::advance([$o->id], 'new', null, self::note(fn () => __('Automation'))) > 0;
     }
 
     /** Order yang dah menunggu sebelum automasi dibuka. */
@@ -126,5 +126,21 @@ class AutoDesk
         }
 
         return $n;
+    }
+
+    /** Catatan disimpan untuk staf, jadi bahasa pembeli atau sistem luar yang mencetuskannya tak dipakai. */
+    private static function note(\Closure $text): string
+    {
+        if (auth()->check()) {
+            return $text();
+        }
+        $was = app()->getLocale();
+        try {
+            app()->setLocale(config('orderia.locale'));
+
+            return $text();
+        } finally {
+            app()->setLocale($was);
+        }
     }
 }

@@ -48,6 +48,8 @@ class Trail
         Models\CourierLink::class => ['setting', 'courier', []],
         Models\WhatsAppLink::class => ['setting', 'whatsapp', []],
         Models\GatewayLink::class => ['setting', 'gateway', ['kind' => 'text', 'account' => 'hide', 'secret' => 'hide', 'hours' => 'int']],
+        Models\ApiKey::class => ['setting', 'apikey', ['name' => 'text', 'write' => 'bool']],
+        Models\Hook::class => ['setting', 'hook', ['url' => 'text', 'events' => 'hide', 'secret' => 'hide', 'active' => 'bool']],
         Models\InvoiceLink::class => ['setting', 'einvoice', ['name' => 'hide', 'tin' => 'hide', 'id_no' => 'hide', 'sst' => 'hide', 'msic' => 'text', 'address' => 'hide', 'phone' => 'hide', 'email' => 'hide', 'auto' => 'bool', 'ask' => 'bool', 'ask_auto' => 'bool']],
     ];
 
@@ -217,7 +219,7 @@ class Trail
         $t = [
             'product' => __('Product'), 'promo' => __('Promotion'), 'coupon' => __('Discount code'), 'tier' => __('Wholesale price'), 'customer' => __('Customer'), 'purchase' => __('Purchase'), 'transfer' => __('Stock transfer'),
             'warehouse' => __('Warehouse'), 'supplier' => __('Supplier'), 'seller' => __('Commission seller'), 'user' => __('Staff'), 'team' => __('Shop settings'), 'rule' => __('Courier rule'), 'shopfront' => __('Online shop'),
-            'market' => __('Marketplace'), 'gateway' => __('Online payment'), 'einvoice' => __('e-Invoice'),
+            'market' => __('Marketplace'), 'apikey' => __('API key'), 'hook' => __('Webhook'), 'gateway' => __('Online payment'), 'einvoice' => __('e-Invoice'),
         ][$type] ?? $type;
 
         return match ($kind) {
@@ -259,7 +261,7 @@ class Trail
             'couriers' => __('Couriers and fees'), 'receipt' => __('Receipt note'), 'pickup' => __('Parcel size'), 'messages' => __('Buyer messages'), 'auto' => __('Automation'), 'two' => __('Two-step login required'),
             'courier' => __('Courier'), 'states' => __('States'), 'pays' => __('Payment'), 'channels' => __('Channel'), 'min_grams' => __('Weight from'), 'max_grams' => __('Weight up to'), 'min_total' => __('Total from'), 'max_total' => __('Total up to'),
             'slug' => __('Shop link'), 'open' => __('Open'), 'intro' => __('Introduction'), 'banner' => __('Banner'), 'cod' => __('COD'), 'online' => __('Online payment'), 'bank_name' => __('Bank'), 'bank_account' => __('Bank account'), 'bank_holder' => __('Account holder'), 'deliver' => __('Delivery'),
-            'push_stock' => __('Send stock'), 'kind' => __('Provider'), 'secret' => __('Secret key'), 'hours' => __('Payment time limit (hours)'),
+            'write' => __('Can make changes'), 'url' => __('Address'), 'events' => __('Events'), 'push_stock' => __('Send stock'), 'kind' => __('Provider'), 'secret' => __('Secret key'), 'hours' => __('Payment time limit (hours)'),
             'tin' => __('TIN'), 'id_no' => __('Registration number'), 'sst' => __('SST number'), 'msic' => __('MSIC code'), 'ask' => __('Buyer requests'), 'ask_auto' => __('Issue requests automatically'),
         ][$f] ?? $f;
     }
@@ -307,6 +309,7 @@ class Trail
             'promo', 'coupon' => route('promotions'),
             'supplier' => route('suppliers'),
             'market' => route('market'),
+            'apikey', 'hook' => route('developer'),
             default => null,
         };
     }

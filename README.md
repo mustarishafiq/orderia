@@ -37,6 +37,7 @@
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled, and when an e-Invoice is ready or needs a correction. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
+- **API and webhooks.** Let your own website send orders in and hear when they are paid, packed or shipped. The admin makes the keys, and a guide for the website builder is part of the app at `/docs/api`.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
@@ -383,6 +384,27 @@ Open Settings, Export all data. An admin makes one zip in the background with an
 Downloading asks for the current password and is written to the activity log. Only the newest file is kept, in `storage/app/private/exports`, and it is deleted after 3 days. Staff passwords, connection keys, messages sent to buyers and the activity log are not included. A shop whose plan has ended can still make and download its file.
 
 ![Export all data](docs/export.png)
+
+## API and webhooks
+
+Open Settings, API and webhooks. Two things can be set up there:
+
+- **API keys** let another system read orders, products and stock. A key can also be allowed to make orders, change stock, mark orders as paid and cancel them. The full key is shown once and only its hash is kept.
+- **Webhooks** tell another system about new, paid, changed, packed, shipped, delivered, cancelled and returned orders, and about stock that changed.
+
+```bash
+curl -X POST "$APP_URL/api/v1/orders" \
+  -H "Authorization: Bearer ord_..." -H "Content-Type: application/json" \
+  -d '{"reference":"WEB-1001","name":"Siti Aminah","phone":"012-345 6789","payment":"paid","items":[{"sku":"BB-500","quantity":2}]}'
+```
+
+Sending the same `reference` again returns the first order, so a repeated request never makes a second one. The full guide, with every field and sample code to check the webhook signature in PHP and Node.js, is at `/docs/api` and needs no login. Each key can make 120 requests a minute.
+
+Run `php artisan schedule:run` every minute: `webhooks:send` delivers what is waiting. A failed delivery is tried 6 more times over about 20 hours, and a webhook that fails for a whole day is stopped and shown under the bell. Deliveries are kept for 14 days.
+
+Webhooks go only to public `https` addresses on port 443 or 8443. To try one against your own computer, set `ORDERIA_HOOKS_LOCAL=true` in `.env`. Leave it off on a server that hosts other people's shops.
+
+![API and webhooks](docs/api.png)
 
 ## Scan while packing
 

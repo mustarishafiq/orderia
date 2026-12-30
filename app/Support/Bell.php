@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\CourierLink;
 use App\Models\GatewayLink;
+use App\Models\Hook;
 use App\Models\InvoiceLink;
 use App\Models\Listing;
 use App\Models\MarketShop;
@@ -234,7 +235,7 @@ final class Bell
 
             return self::row("in.$x->channel", 'hi', 'kedai', self::c(__('1 new order from :c|:n new orders from :c'), (int) $x->n), null, route('orders', ['tab' => 'all', 'channel' => $x->channel]), (int) $x->n, (int) $x->m, Carbon::parse($x->t), true, mark: $c) + ['c' => __($c['name'])];
         })->all();
-        foreach ([['shop', 'beg', __('Online shop'), $day()->where('from_shop', true)], ['agent', 'komisen', __('Agents'), $day()->whereIn('user_id', $agents)]] as [$k, $i, $name, $q]) {
+        foreach ([['shop', 'beg', __('Online shop'), $day()->where('from_shop', true)], ['api', 'sambung', __('Your website (API)'), $day()->whereNotNull('api_key_id')], ['agent', 'komisen', __('Agents'), $day()->whereIn('user_id', $agents)]] as [$k, $i, $name, $q]) {
             $x = $after($q, "in.$k")->toBase()->selectRaw($sum)->first();
             $x->n && $out[] = self::row("in.$k", 'hi', $i, self::c(__('1 new order from :c|:n new orders from :c'), (int) $x->n), null, route('orders', ['tab' => 'all'] + ($k === 'shop' ? ['channel' => 'website'] : [])), (int) $x->n, (int) $x->m, Carbon::parse($x->t), true) + ['c' => $name];
         }
@@ -303,6 +304,9 @@ final class Bell
             [$g = GatewayLink::mine(), 'pay', 'kad', $g?->name() ?? '', __('Buyers cannot pay online until it is connected again'), 'gateway'],
             [InvoiceLink::live(), 'invoice', 'invois', 'MyInvois', __('e-Invoices are not sent until it is connected again'), 'einvoice.link']] as [$l, $k, $icon, $name, $text, $to]) {
             $l?->broken_at && $out[] = $cut($k, $icon, $name, $text, route($to), Carbon::parse($l->broken_at));
+        }
+        foreach (Hook::whereNotNull('broken_at')->orderBy('id')->get() as $h) {
+            $out[] = $cut("hook.$h->id", 'sambung', $h->host(), __('It did not answer, so it no longer hears about orders'), route('developer'), $h->broken_at);
         }
         if ($this->me->operator && ($x = BackupDesk::trouble())) {
             [$why, $b] = $x;

@@ -88,6 +88,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
         // Setiap tekanan memanggil Billplz atau CHIP, jadi satu order tak boleh ditekan berpuluh kali.
         RateLimiter::for('bayar', fn (Request $r) => [Limit::perMinute(6)->by('bayar|'.$r->route('key')), Limit::perMinute(30)->by('bayar|'.$r->ip())]);
+        RateLimiter::for('api', fn (Request $r) => [Limit::perMinute(120)->by('api|'.hash('sha256', (string) $r->bearerToken())), Limit::perMinute(600)->by('api|'.$r->ip())]);
         RateLimiter::for('daftar', fn (Request $r) => Limit::perHour(10)->by($r->ip()));
     }
 }

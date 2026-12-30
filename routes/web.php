@@ -12,6 +12,7 @@ use App\Http\Controllers\CodController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\DeveloperController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
@@ -46,6 +47,7 @@ use App\Support\Photos;
 use Illuminate\Support\Facades\Route;
 
 Route::post('language/{locale}', [SettingController::class, 'language'])->middleware('throttle:60,1')->name('language');
+Route::get('docs/api', [DeveloperController::class, 'guide'])->middleware('throttle:awam')->name('docs');
 Route::get('pricing', [BillingController::class, 'plans'])->middleware('throttle:awam')->name('pricing');
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthController::class, 'login'])->name('login');
@@ -407,6 +409,16 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('export', [ExportController::class, 'store'])->middleware('throttle:10,60,export');
             Route::post('export/{export}', [ExportController::class, 'download'])->whereNumber('export')->middleware('throttle:10,1,exportdl')->name('export.download');
             Route::delete('export/{export}', [ExportController::class, 'destroy'])->whereNumber('export')->name('export.destroy');
+            Route::get('settings/developer', [DeveloperController::class, 'index'])->name('developer');
+            Route::post('settings/developer/keys', [DeveloperController::class, 'key'])->middleware('throttle:10,1,devkey')->name('developer.key');
+            Route::delete('settings/developer/keys/{key}', [DeveloperController::class, 'dropKey'])->whereNumber('key')->name('developer.key.drop');
+            Route::post('settings/developer/webhooks', [DeveloperController::class, 'hook'])->middleware('throttle:10,1,devhook')->name('developer.hook');
+            Route::put('settings/developer/webhooks/{hook}', [DeveloperController::class, 'saveHook'])->whereNumber('hook')->name('developer.hook.save');
+            Route::delete('settings/developer/webhooks/{hook}', [DeveloperController::class, 'dropHook'])->whereNumber('hook');
+            Route::post('settings/developer/webhooks/{hook}/secret', [DeveloperController::class, 'secret'])->whereNumber('hook')->name('developer.secret');
+            Route::post('settings/developer/webhooks/{hook}/test', [DeveloperController::class, 'test'])->whereNumber('hook')->middleware('throttle:10,1,devtest')->name('developer.test');
+            Route::post('settings/developer/sends', [DeveloperController::class, 'all'])->middleware('throttle:6,1,devall')->name('developer.all');
+            Route::post('settings/developer/sends/{send}', [DeveloperController::class, 'again'])->whereNumber('send')->name('developer.again');
             Route::get('settings', [SettingController::class, 'index'])->name('settings');
             Route::put('settings', [SettingController::class, 'save']);
             Route::get('settings/courier', [CourierLinkController::class, 'show'])->name('courier');

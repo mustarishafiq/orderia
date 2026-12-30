@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\SetLocale;
+use App\Models\ApiKey;
 use App\Models\CourierLink;
 use App\Models\GatewayLink;
+use App\Models\Hook;
 use App\Models\InvoiceLink;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -26,7 +28,7 @@ class SettingController extends Controller
         $p = AutoDesk::prefs($t);
         $auto = array_values(array_filter([$p['process']['on'] ? __('Process orders') : null, AutoDesk::rules($t)->isNotEmpty() ? __('Choose couriers') : null, $p['cancel']['on'] ? __('Cancel unpaid orders') : null]));
 
-        return view('settings', ['auto' => $auto, 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'ei' => InvoiceLink::mine(), 'gerbang' => GatewayLink::mine(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
+        return view('settings', ['auto' => $auto, 'api' => ['n' => ApiKey::count() + Hook::live()->count(), 'bad' => Hook::whereNotNull('broken_at')->exists()], 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'ei' => InvoiceLink::mine(), 'gerbang' => GatewayLink::mine(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
     }
 
     public function save(Request $r)

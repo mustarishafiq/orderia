@@ -36,21 +36,24 @@ class OrderDesk
 
     /**
      * $by kosong bermaksud pembeli sendiri yang order di kedai online. Masa tu barang mesti cukup,
-     * dan jumlah tak boleh lebih daripada yang dia nampak.
+     * dan jumlah tak boleh lebih daripada yang dia nampak. Dengan $d['api'], order dah pun berlaku di
+     * sistem lain, jadi ia tetap diterima dan menunggu stok kalau tak cukup.
      *
      * @param  array<int,int>  $qty  id produk => bilangan
      */
     public static function create(array $d, array $qty, ?User $by): Order
     {
+        $api = $d['api'] ?? null;
         $old = fn () => empty($d['token']) ? null : Order::where('token', $d['token'])->first();
 
-        return $old() ?? DB::transaction(function () use ($d, $qty, $by, $old) {
+        return $old() ?? DB::transaction(function () use ($d, $qty, $by, $old, $api) {
             $team = Team::lockForUpdate()->find($by?->team_id ?? app(Tenant::class)->id);
             if ($o = $old()) {
                 return $o;
             }
             $products = self::goods($qty);
-            $steps = PriceDesk::steps($products);
+            // Harga yang laman web kedai dah kenakan kepada pembeli mengatasi harga di sini.
+            $steps = array_map(fn ($rm) => [[1, $rm, null, null]], $d['prices'] ?? []) + PriceDesk::steps($products);
             $sub = PriceDesk::sub($steps, $qty);
             $k = PriceDesk::coupon($d['coupon'] ?? null, $sub, $d['phone']);
             $off = $k?->off($sub) ?? 0;
@@ -74,7 +77,7 @@ class OrderDesk
             $o = Order::create($address + [
                 'warehouse_id' => $d['warehouse_id'] ?? null,
                 'number' => $team->next_order, 'channel' => $d['channel'], 'token' => $d['token'] ?? null,
-                'customer_id' => $c->id, 'user_id' => $by?->id, 'from_shop' => $d['from_shop'] ?? false, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
+                'customer_id' => $c->id, 'user_id' => $by?->id, 'api_key_id' => $api?->id, 'from_shop' => $d['from_shop'] ?? false, 'seller_id' => $d['seller_id'] ?? null, 'name' => $d['name'], 'phone' => $d['phone'],
                 'email' => $d['email'] ?? null, 'notify' => $d['notify'] ?? true,
                 'courier' => $d['courier'], 'courier_auto' => (bool) $auto, 'pay' => $d['pay'], 'paid_at' => $d['pay'] === 'paid' ? now() : null, 'pay_key' => $d['pay'] === 'online' ? PayDesk::key() : null,
                 'coupon_id' => $k?->id, 'coupon' => $k?->code, 'coupon_off' => $off,
@@ -84,9 +87,9 @@ class OrderDesk
             $team->increment('next_order');
             self::lines($o, $products, $qty, $steps);
             $o->seller_id && Commission::stamp($o);
-            self::log($o->id, $by, $by ? 'created' : 'bought');
+            self::log($o->id, $by, $by ? 'created' : ($api ? 'api' : 'bought'), $api ? implode(', ', array_filter([$api->name, $d['ref'] ?? null])) : null);
             $auto && self::chosen($o, $auto);
-            self::reserve($o) || $by || self::enough($o);
+            self::reserve($o) || $by || $api || self::enough($o);
             self::check($o);
             BuyerDesk::tell([$o->id], 'received');
 
@@ -285,6 +288,7 @@ class OrderDesk
                 }
                 Order::whereIn('id', $ok)->update(['status' => $to, Order::STAMP[$to] => now()]);
                 OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'note' => $note, 'created_at' => now()])->all());
+                HookDesk::order($ok, $to);
                 isset(self::NEWS[$to]) && BuyerDesk::tell($ok, self::NEWS[$to]);
 
                 return $ok->count();
@@ -353,15 +357,15 @@ class OrderDesk
         }
     }
 
-    public static function confirmPaid(Order $o, User $by): void
+    public static function confirmPaid(Order $o, ?User $by, ?string $note = null): void
     {
-        $done = DB::transaction(function () use ($o, $by) {
+        $done = DB::transaction(function () use ($o, $by, $note) {
             $o = self::lock($o);
             if ($o->paid_at || $o->fromMarket() || in_array($o->status, Order::VOID, true)) {
                 return false;
             }
             $o->update(['paid_at' => now()]);
-            self::log($o->id, $by, 'paid');
+            self::log($o->id, $by, 'paid', $note);
             self::check($o);
             // Duit COD masuk selepas parcel sampai, jadi pembeli tak perlu diberitahu.
             in_array($o->pay, Order::OWES, true) && BuyerDesk::tell([$o->id], 'paid');
@@ -448,7 +452,7 @@ class OrderDesk
     }
 
     /** Ubah stok di rak satu gudang. $count bermaksud nombor sebenar hasil kiraan, bukan tambah atau tolak. */
-    public static function adjust(Product $p, int $n, bool $count, User $by, ?string $note = null, ?int $warehouse = null): int
+    public static function adjust(Product $p, int $n, bool $count, ?User $by, ?string $note = null, ?int $warehouse = null): int
     {
         $move = DB::transaction(function () use ($p, $n, $count, $by, $note, $warehouse) {
             $w = $warehouse ? Warehouse::open()->findOrFail($warehouse) : Warehouse::main();
@@ -466,7 +470,7 @@ class OrderDesk
                 return 0;
             }
             StockDesk::put($p, $w->id, $diff);
-            StockMove::create(['product_id' => $p->id, 'warehouse_id' => $w->id, 'user_id' => $by->id, 'kind' => $count ? 'count' : ($diff > 0 ? 'in' : 'out'), 'qty' => $diff, 'balance' => $to, 'note' => $note]);
+            StockMove::create(['product_id' => $p->id, 'warehouse_id' => $w->id, 'user_id' => $by?->id, 'kind' => $count ? 'count' : ($diff > 0 ? 'in' : 'out'), 'qty' => $diff, 'balance' => $to, 'note' => $note]);
 
             return $diff;
         }, 3);
@@ -598,5 +602,6 @@ class OrderDesk
     public static function log(int $order, ?User $by, string $kind, ?string $note = null): void
     {
         OrderEvent::create(['order_id' => $order, 'user_id' => $by?->id, 'kind' => $kind, 'note' => $note]);
+        HookDesk::order([$order], $kind);
     }
 }

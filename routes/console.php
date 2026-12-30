@@ -2,12 +2,14 @@
 
 use App\Models\Import;
 use App\Support\ExportDesk;
+use App\Support\HookDesk;
 use App\Support\Trail;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('courier:sync')->everyFifteenMinutes()->withoutOverlapping(30);
 Schedule::command('market:sync')->everyFiveMinutes()->withoutOverlapping(30);
 Schedule::command('messages:send')->everyMinute()->withoutOverlapping(5);
+Schedule::command('webhooks:send')->everyMinute()->withoutOverlapping(5);
 Schedule::command('messages:send --check')->hourlyAt(20)->withoutOverlapping(10);
 Schedule::command('alerts:send')->everyFiveMinutes()->withoutOverlapping(15);
 Schedule::command('alerts:send --daily')->dailyAt('08:00')->withoutOverlapping(60);
@@ -19,5 +21,6 @@ Schedule::command('einvoice:sync')->everyMinute()->withoutOverlapping(10);
 Schedule::command('einvoice:sync --books')->hourlyAt(50)->withoutOverlapping(30);
 Schedule::command('orderia:backup')->dailyAt('03:00')->withoutOverlapping(180);
 Schedule::call(fn () => Trail::prune())->dailyAt('03:50')->name('activity:prune');
+Schedule::call(fn () => HookDesk::prune())->dailyAt('03:45')->name('webhooks:prune');
 Schedule::call(fn () => ExportDesk::tidy())->hourlyAt(25)->name('export:tidy');
 Schedule::call(fn () => Import::tidy())->dailyAt('03:40')->name('import:tidy');

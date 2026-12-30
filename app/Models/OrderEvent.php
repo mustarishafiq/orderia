@@ -29,7 +29,7 @@ class OrderEvent extends Model
     public function text(): string
     {
         return [
-            'created' => __('Order created'), 'bought' => __('Ordered by the buyer in the online shop'), 'proof' => __('Buyer sent the payment receipt'), 'sold' => __('Sold at the counter'), 'processing' => __('Moved to processing'), 'ready' => __('Packed, waiting for pickup'),
+            'created' => __('Order created'), 'bought' => __('Ordered by the buyer in the online shop'), 'api' => __('Order came in through the API'), 'proof' => __('Buyer sent the payment receipt'), 'sold' => __('Sold at the counter'), 'processing' => __('Moved to processing'), 'ready' => __('Packed, waiting for pickup'),
             'shipped' => __('Handed to the courier'), 'done' => __('Delivered'), 'cancelled' => __('Order cancelled'),
             'paid' => __('Payment confirmed'), 'edited' => __('Details changed'), 'rehomed' => __('Warehouse changed'), 'stocked' => __('Stock is enough now'),
             'returning' => __('Return started'), 'received' => __('Returned parcel checked in'), 'refunded' => __('Money refunded'), 'norefund' => __('Closed without a refund'), 'unreturned' => __('Return cancelled'),
