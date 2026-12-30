@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\InvoiceLink;
+use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
 use App\Support\Tenant;
 use Illuminate\Console\Command;
@@ -21,6 +22,7 @@ class SyncInvoices extends Command
             // Masalah satu kedai tak patut menghalang kedai lain.
             try {
                 $this->option('books') && $made += InvoiceDesk::books($l);
+                $made += InvoiceAsk::run($l);
                 $sent += InvoiceDesk::flush($l);
                 $seen += InvoiceDesk::poll($l);
             } catch (\Throwable $e) {

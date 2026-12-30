@@ -31,10 +31,19 @@
         @if ($on)<button type="button" class="bt x" data-buka="p-putus"><x-ico n="silang" />{{ __('Disconnect') }}</button>@endif</div>
     @if (! $l->exists || ! $l->ready())<p class="kelabu jarak-a">{{ __('Fill in and save the tax details first.') }}</p>@endif
 </section>
+@if ($on)<section class="kd"><h2>{{ __('Buyers ask by themselves') }}</h2>
+    <form method="post" action="{{ route('einvoice.ask') }}" class="ei-minta">@csrf @method('put')
+        <label class="suis"><input type="checkbox" role="switch" name="ask" value="1" @checked($l->ask)><span>{{ __('Open the request page') }}<small>{{ __('A QR code is printed on every packing label. Buyers scan it and fill in their own details.') }}</small></span></label>
+        <label class="suis"><input type="checkbox" role="switch" name="ask_auto" value="1" @checked($l->ask_auto)><span>{{ __('Send without checking first') }}<small>{{ __('Goes to LHDN as soon as the order is paid.') }}</small></span></label>
+        <button class="bt h"><x-ico n="ok" />{{ __('Save') }}</button></form>
+    @if ($url)<div class="jemput"><div><strong>{{ __('Request page of your shop') }}</strong><p class="kelabu">{{ __('Put it in your WhatsApp replies or on the counter.') }}</p></div>
+        <div class="salin-m"><input readonly value="{{ $url }}" aria-label="{{ __('Request page of your shop') }}"><button type="button" data-salin="{{ $url }}" title="{{ __('Copy') }}"><x-ico n="salin" /><span class="sr">{{ __('Copy') }}</span></button></div>
+        <div class="ei-dua"><a class="bt" href="{{ $url }}" target="_blank"><x-ico n="mata" />{{ __('Open') }}</a><a class="bt" href="{{ route('einvoice.poster') }}" target="_blank"><x-ico n="cetak" />{{ __('Print poster') }}</a></div></div>@endif
+</section>@endif
 <section class="kd"><h2>{{ __('What goes to LHDN') }}</h2>
     <ol class="cara">
         <li><i><x-ico n="kalendar" /></i><div><strong>{{ __('One e-Invoice a month') }}</strong><span class="kelabu">{{ __('For every sale where the buyer did not ask for one.') }}</span></div></li>
-        <li><i><x-ico n="orang" /></i><div><strong>{{ __('One for each buyer who asks') }}</strong><span class="kelabu">{{ __('Make it from the order page before the month ends.') }}</span></div></li>
+        <li><i><x-ico n="orang" /></i><div><strong>{{ __('One for each buyer who asks') }}</strong><span class="kelabu">{{ __('From the order page, or filled in by the buyer.') }}</span></div></li>
         <li><i><x-ico n="kedai" /></i><div><strong>{{ __('Not marketplace orders') }}</strong><span class="kelabu">{{ __('Shopee, TikTok Shop and Lazada issue the e-Invoices for their own orders.') }}</span></div></li>
     </ol>
     <p class="nota-kos"><x-ico n="amaran" s="18" /><span>{{ __('Amounts are sent without SST. Do not use this yet if your shop charges SST.') }}</span></p>

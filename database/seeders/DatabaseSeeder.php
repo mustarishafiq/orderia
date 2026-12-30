@@ -20,6 +20,7 @@ use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
 use App\Support\CodDesk;
 use App\Support\Commission;
+use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
 use App\Support\MarketDesk;
 use App\Support\Message\WhatsApp;
@@ -288,7 +289,7 @@ class DatabaseSeeder extends Seeder
 
         // e-Invois dalam mod cubaan: beberapa pembeli yang minta, satu bulan gabungan, satu ditolak dan satu pulangan duit.
         InvoiceLink::create(['mode' => 'demo', 'name' => 'Rasa Kampung Enterprise', 'tin' => 'IG00000000000', 'id_no' => '202600000000', 'activity' => 'Retail sale of any kind of product over the Internet', 'address' => '1, Jalan Contoh 1', 'postcode' => '43000', 'city' => 'Kajang', 'state' => 'Selangor',
-            'phone' => '60100000000', 'email' => 'kedai@example.test', 'since' => $end->copy()->startOfMonth()->subMonths(2), 'checked_at' => $end]);
+            'ask' => true, 'code' => 'kedai234', 'phone' => '60100000000', 'email' => 'kedai@example.test', 'since' => $end->copy()->startOfMonth()->subMonths(2), 'checked_at' => $end]);
         $own = Order::with('items')->whereNull('ext')->where('status', 'done')->whereNotNull('paid_at');
         $minta = (clone $own)->whereDoesntHave('returns')->where('paid_at', '<', $end->copy()->subDay())->latest('id')->limit(5)->get()->reverse()->values()->concat((clone $own)->whereHas('returns', fn ($q) => $q->whereNotNull('refunded_at')->where('refund', '>', 0))->latest('id')->limit(1)->get());
         foreach ($minta as $i => $o) {
@@ -305,6 +306,15 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         $lepas = $end->copy()->startOfMonth()->subMonth();
         InvoiceDesk::pending(InvoiceLink::live(), $lepas, false)->exists() && InvoiceDesk::month($lepas, null)->each(fn ($x) => InvoiceDesk::push($x));
+        // Pembeli yang isi borang sendiri: seorang dah bayar, sebuah syarikat, dan seorang lagi masih menunggu COD.
+        $borang = Order::whereNull('ext')->whereNotIn('status', Order::VOID)->whereDoesntHave('returns')->whereNotExists(fn ($q) => $q->from('einvoice_orders as x')->whereColumn('x.order_id', 'orders.id')->whereNotNull('x.live'));
+        $minta = (clone $borang)->whereNotNull('paid_at')->latest('id')->skip(3)->limit(2)->get()->concat((clone $borang)->whereNull('paid_at')->where('pay', 'cod')->whereNull('done_at')->latest('id')->skip(2)->limit(1)->get());
+        foreach ($minta as $i => $o) {
+            Carbon::setTestNow($end->copy()->subHours(5 - $i));
+            InvoiceAsk::ask($o, InvoiceLink::live(), ($i === 1 ? ['type' => 'company', 'name' => 'Rasa Contoh Trading', 'tin' => 'C00000000009', 'id_type' => 'BRN', 'id_no' => '202600000009'] : ['type' => 'person', 'name' => $o->name, 'tin' => 'EI00000000010', 'id_type' => 'NRIC', 'id_no' => '00000000001'.$i])
+                + ['sst' => 'NA', 'email' => ''] + $o->only(['phone', 'address', 'postcode', 'city', 'state']));
+        }
+        Carbon::setTestNow($end);
         InvoiceDesk::fresh($team->id);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');

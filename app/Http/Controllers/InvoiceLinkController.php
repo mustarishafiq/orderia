@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\InvoiceLink;
 use App\Support\Invoice\InvoiceError;
 use App\Support\Invoice\MyInvois;
+use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,7 @@ class InvoiceLinkController extends Controller
         $t = $r->user()->team;
         $l = InvoiceLink::mine() ?? new InvoiceLink(['name' => $t->name, 'phone' => $t->phone, 'since' => today()->startOfMonth()] + $this->place($t->address));
 
-        return view('einvoices.settings', ['l' => $l, 'demo' => MyInvois::demoOn(), 'msic' => config('einvoice.msic')]);
+        return view('einvoices.settings', ['l' => $l, 'demo' => MyInvois::demoOn(), 'msic' => config('einvoice.msic'), 'url' => InvoiceAsk::url($l)]);
     }
 
     /** Pecahkan alamat kedai kalau bentuknya "jalan, 43000 Kajang, Selangor". */
@@ -69,6 +70,24 @@ class InvoiceLinkController extends Controller
         InvoiceDesk::fresh($l->team_id);
 
         return back()->with('ok', __('Connected to MyInvois.'));
+    }
+
+    /** Hidupkan atau tutup halaman permintaan pembeli. */
+    public function ask(Request $r)
+    {
+        $l = InvoiceLink::live() ?? abort(404);
+        $l->update(['ask' => $r->boolean('ask'), 'ask_auto' => $r->boolean('ask_auto')]);
+        $l->ask && InvoiceAsk::code($l);
+
+        return back()->with('ok', __('Saved.'));
+    }
+
+    /** Poster untuk kaunter. */
+    public function poster(Request $r)
+    {
+        $u = InvoiceAsk::url(InvoiceLink::live()) ?? abort(404);
+
+        return view('einvoices.poster', ['url' => $u, 'team' => $r->user()->team]);
     }
 
     /** Dokumen lama dan butiran kedai disimpan. Hanya kunci yang dibuang. */

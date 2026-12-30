@@ -25,7 +25,7 @@
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
-- **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
+- **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
@@ -64,6 +64,12 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![COD money owed by each courier](docs/cod.png)
 
 ![e-Invoices sent to LHDN](docs/einvoice.png)
+
+Buyers scan the code on the label, confirm the phone number of the order, and fill in their own details.
+
+| Find the order | Fill in the details | Done |
+| --- | --- | --- |
+| ![Request page on a buyer's phone](docs/phone-ask.png) | ![Tax details form on a buyer's phone](docs/phone-ask-form.png) | ![Request received](docs/phone-ask-done.png) |
 
 ![Sales and profit report](docs/reports.png)
 
@@ -267,6 +273,15 @@ For real e-Invoices:
 - A buyer e-Invoice can be cancelled within 72 hours of being accepted. After that, Orderia makes a refund or credit note.
 - **Shops that charge SST should not use this yet.** Amounts are sent without tax.
 - Documents use version 1.0 of the LHDN format, which needs no digital certificate.
+
+### Let buyers ask by themselves
+
+Turn on "Open the request page" in Settings, e-Invoice. Each packing label then carries a QR code to that order's form, and the shop gets one link and a printable poster for its counter or WhatsApp replies.
+
+- The buyer confirms with the order number and the full phone number of the order. Both are printed on the label, so the page never shows a MyKad number, TIN or company name that was filled in before.
+- The shop checks each request, then sends or declines it with a reason the buyer can read. With "Send without checking first" on, it goes out as soon as the order is paid or delivered.
+- An order with a waiting request stays out of the monthly e-Invoice. Once a sale is in the monthly e-Invoice, it can no longer be asked for.
+- Set `APP_URL` to the real address of the site before printing labels.
 
 LHDN does not require e-Invoices from most businesses with sales under RM3 million a year, but they may join. The rules are in the [general](https://www.hasil.gov.my/wp-content/uploads/IRBM-e-Invoice-Guideline.pdf) and [specific](https://www.hasil.gov.my/wp-content/uploads/IRBM-e-Invoice-Specific-Guideline.pdf) guidelines, and the format in the [MyInvois SDK](https://sdk.myinvois.hasil.gov.my/). This part has been tested against simulated answers, not yet with a live account.
 

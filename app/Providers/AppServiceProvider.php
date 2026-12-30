@@ -65,6 +65,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(6)->by(Str::lower((string) $r->input('email')).'|'.$r->ip()),
             Limit::perMinute(30)->by($r->ip()),
         ]);
+        RateLimiter::for('awam', fn (Request $r) => Limit::perMinute(120)->by('awam|'.$r->ip()));
+        // Orang tak boleh meneka nombor telefon untuk satu order, walaupun dari banyak tempat.
+        RateLimiter::for('cari-order', fn (Request $r) => [
+            Limit::perMinute(8)->by('cari|'.$r->ip()),
+            Limit::perHour(40)->by('cari|'.$r->route('code').'|'.preg_replace('/\D/', '', is_string($r->input('number')) ? substr($r->input('number'), 0, 20) : '')),
+        ]);
         RateLimiter::for('daftar', fn (Request $r) => Limit::perHour(10)->by($r->ip()));
     }
 }

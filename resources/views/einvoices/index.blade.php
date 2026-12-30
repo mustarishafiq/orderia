@@ -2,6 +2,13 @@
 <x-layout :title="__('e-Invoice')" at="einvoices">
 @if ($l->broken_at)<section class="kd perlu"><i><x-ico n="amaran" s="22" /></i><div><strong>{{ __('LHDN no longer accepts the connection') }}</strong><p>{{ __('Waiting e-Invoices go out once it is connected again.') }}</p></div>@can('admin')<a class="bt h" href="{{ route('einvoice.link') }}"><x-ico n="sambung" />{{ __('Connect again') }}</a>@endcan</section>@endif
 @if ($l->mode !== 'production')<p class="nota-kos ei-d"><x-ico n="amaran" s="18" /><span>{{ $l->mode === 'demo' ? __('Trial mode. Nothing is sent to LHDN.') : __('Connected to the LHDN test system. These are not real e-Invoices.') }}</span></p>@endif
+@if ($askn)
+<section class="kd jadual-kd ei-mh"><div class="kh"><div><h2>{{ __('Buyer requests') }} <em class="kira">{{ number_format($askn) }}</em></h2><p class="kelabu">{{ __('Buyers filled these in themselves.') }}</p></div>
+    @if ($todo['asked'])<form method="post" action="{{ route('einvoices.approve') }}">@csrf<button class="bt h"><x-ico n="hantar" />{{ __('Approve all :n', ['n' => number_format($todo['asked'])]) }}</button></form>@endif</div>
+    @foreach ($asks as $q)<a class="ei" href="{{ route('einvoices.create', $q->order) }}"><x-ei-ikon k="invoice" /><span class="ei-n"><strong>{{ $q->data['name'] }}</strong><small>{{ __('Order #:n', ['n' => $q->order->number]) }}, {{ $q->typeName() }}</small></span><span class="st {{ $q->status === 'ready' ? '' : (\App\Support\InvoiceAsk::sold($q->order) ? 'o-new' : 's-low') }}">{{ $q->status === 'ready' ? __('Approved') : (\App\Support\InvoiceAsk::sold($q->order) ? __('To check') : __('Not paid yet')) }}</span><span class="ei-r"><b>{{ rm($q->order->total) }}</b><small>{{ bila($q->asked_at) }}</small></span></a>@endforeach
+    @if ($askn > $asks->count())<p class="kelabu ei-lagi">{{ __('And :n more. They appear here as these are answered.', ['n' => number_format($askn - $asks->count())]) }}</p>@endif
+</section>
+@endif
 <div class="g2 ei-g">
 <section class="kd jadual-kd">
     <div class="kh"><h2>{{ __('All e-Invoices') }}</h2>@can('admin')<a class="ln" href="{{ route('einvoice.link') }}">{{ __('Settings') }}<x-ico n="kanan" s="16" /></a>@endcan</div>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CourierLink;
 use App\Models\Customer;
+use App\Models\InvoiceLink;
 use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\Product;
@@ -173,7 +174,7 @@ class OrderController extends Controller
         }
         Order::whereIn('id', $orders->pluck('id'))->whereNull('printed_at')->update(['printed_at' => now()]);
 
-        return view('orders.labels', ['orders' => $orders, 'courier' => $courier, 'team' => $r->user()->team]);
+        return view('orders.labels', ['orders' => $orders, 'courier' => $courier, 'team' => $r->user()->team, 'ei' => InvoiceLink::live()]);
     }
 
     public function csv(Request $r)

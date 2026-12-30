@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Invoice;
 use App\Models\InvoiceLink;
+use App\Models\InvoiceRequest;
 use App\Models\Order;
+use App\Support\Invoice\Buyer;
+use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -13,11 +16,12 @@ use BaconQrCode\Writer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
+    private const ASKS = 8;
+
     public function index(Request $r)
     {
         $l = InvoiceLink::live();
@@ -29,7 +33,7 @@ class InvoiceController extends Controller
             'search' => is_string($r->input('search')) ? Str::limit($r->input('search'), 80, '') : ''];
         $list = Invoice::now($l)->with('order')->when($f['kind'], fn ($q, $k) => $q->where('kind', $k))->when($f['status'], fn ($q, $k) => $q->where('status', $k))->search($f['search'])->orderByDesc('id')->paginate(25)->withQueryString();
 
-        return view('einvoices.index', ['l' => $l, 'f' => $f, 'list' => $list, 'months' => $this->months($l), 'todo' => InvoiceDesk::todo($l), 'loose' => InvoiceDesk::loose($l)]);
+        return view('einvoices.index', ['l' => $l, 'f' => $f, 'list' => $list, 'months' => $this->months($l), 'todo' => InvoiceDesk::todo($l), 'loose' => InvoiceDesk::loose($l), 'asks' => InvoiceAsk::queue($l, self::ASKS), 'askn' => InvoiceRequest::pending($l)->count()]);
     }
 
     /** Dua bulan lepas dan bulan ni. */
@@ -43,7 +47,7 @@ class InvoiceController extends Controller
             }
             $b = $this->brief($l, $m);
             // Bulan lepas yang tiada apa-apa tak perlu ambil tempat.
-            if (! $i || $b->docs->isNotEmpty() || $b->left['n'] || $b->done['n']) {
+            if (! $i || $b->docs->isNotEmpty() || $b->left['n'] || $b->asked['n'] || $b->done['n']) {
                 $out[] = $b;
             }
         }
@@ -56,17 +60,19 @@ class InvoiceController extends Controller
         $docs = Invoice::now($l)->where('kind', 'group')->where('month', $m)->orderByDesc('id')->get(['id', 'number', 'status', 'orders', 'total', 'error', 'created_at', 'validated_at', 'team_id', 'mode', 'kind', 'month']);
         $ok = $docs->whereIn('status', Invoice::LIVE);
         $left = InvoiceDesk::sum(InvoiceDesk::pending($l, $m, false));
+        $asked = InvoiceDesk::sum(InvoiceDesk::pending($l, $m, null, true));
         $due = InvoiceDesk::due($m);
         // Warna dan ayat keadaan satu bulan.
         $state = match (true) {
             $m->isCurrentMonth() => [__('Not over yet'), ''],
             $left['n'] > 0 => $due->isPast() ? [__('Late'), 's-out'] : [__('Send by :d', ['d' => tarikh($due)]), 's-low'],
+            $asked['n'] > 0 => [__('Requests waiting'), 's-low'],
             $ok->isEmpty() => [__('No sales'), ''],
             $ok->contains(fn ($i) => $i->status !== 'valid') => [__('Being checked by LHDN'), 'o-new'],
             default => [__('Done'), 's-ok'],
         };
 
-        return (object) ['m' => $m, 'key' => $m->format('Y-m'), 'name' => $m->locale(app()->getLocale())->translatedFormat('F Y'), 'docs' => $docs, 'left' => $left, 'done' => ['n' => (int) $ok->sum('orders'), 'rm' => (int) $ok->sum('total')], 'due' => $due, 'state' => $state];
+        return (object) ['m' => $m, 'key' => $m->format('Y-m'), 'name' => $m->locale(app()->getLocale())->translatedFormat('F Y'), 'docs' => $docs, 'left' => $left, 'asked' => $asked, 'done' => ['n' => (int) $ok->sum('orders'), 'rm' => (int) $ok->sum('total')], 'due' => $due, 'state' => $state];
     }
 
     public function month(string $month)
@@ -107,39 +113,38 @@ class InvoiceController extends Controller
         }
         $old = Invoice::now($l)->where('order_id', $order->id)->where('kind', 'invoice')->where('status', 'invalid')->latest('id')->first();
         $order->load('customer', 'items');
-        // Kenal pasti pembeli daripada invois yang ditolak, kemudian rekod pelanggan, kemudian order.
-        $b = ($old?->data['buyer'] ?? []) + ($order->customer?->tax ?? []) + ['type' => 'person', 'email' => (string) $order->email] + $order->only(['name', 'phone', 'address', 'postcode', 'city', 'state']);
-        str_starts_with($b['tin'] ?? '', 'EI') && $b['tin'] = '';
-        ($b['id_no'] ?? '') === str_repeat('0', 12) && $b['id_no'] = '';
-        ($b['sst'] ?? '') === 'NA' && $b['sst'] = '';
+        // Kenal pasti pembeli daripada permintaannya sendiri, invois yang ditolak, rekod pelanggan, kemudian order.
+        $req = InvoiceAsk::of($order, $l);
+        $req && ! in_array($req->status, InvoiceRequest::PENDING, true) && $req = null;
+        $b = Buyer::plain(($req?->data ?? []) + ($old?->data['buyer'] ?? []) + ($order->customer?->tax ?? []) + ['type' => 'person', 'email' => (string) $order->email] + $order->only(['name', 'phone', 'address', 'postcode', 'city', 'state']));
 
-        return view('einvoices.create', ['o' => $order, 'b' => $b, 'old' => $old, 'l' => $l]);
+        return view('einvoices.create', ['o' => $order, 'b' => $b, 'old' => $req ? null : $old, 'l' => $l, 'req' => $req]);
     }
 
     public function store(Request $r, Order $order)
     {
-        $clean = fn ($k) => strtoupper(preg_replace('/[\s\-]/', '', is_string($r->input($k)) ? $r->input($k) : ''));
-        $r->merge(['phone' => telefon($r->input('phone')), 'tin' => $clean('tin') ?: null, 'id_no' => $clean('id_no') ?: null]);
-        $t = $r->input('type');
-        $d = $r->validate([
-            'type' => ['required', Rule::in(['person', 'company', 'foreign'])], 'name' => 'required|string|max:200',
-            'tin' => [$t === 'company' ? 'required' : 'nullable', 'regex:/^(?!EI)[A-Z]{1,2}\d{8,12}$/'],
-            'id_no' => [$t === 'person' ? 'required_without:tin' : 'required', 'nullable', $t === 'person' ? 'regex:/^\d{12}$/' : ($t === 'company' ? 'regex:/^\d{12}$/' : 'regex:/^[A-Z0-9]{5,12}$/')],
-            'sst' => 'nullable|string|max:35', 'phone' => ['required', 'regex:/^\d{8,15}$/'], 'email' => 'nullable|email:rfc|max:190',
-            'address' => 'required|string|max:300', 'postcode' => ['required', 'regex:/^\d{5}$/'], 'city' => 'required|string|max:50', 'state' => ['required', Rule::in(config('orderia.states'))],
-        ], [
-            'tin.required' => __('A company needs its TIN.'), 'tin.regex' => __('This TIN does not look right. Example: IG12345678901 or C12345678900.'),
-            'id_no.required_without' => __('Enter the MyKad number or the TIN.'), 'id_no.required' => $t === 'company' ? __('Enter the registration number.') : __('Enter the passport number.'),
-            'id_no.regex' => $t === 'person' ? __('A MyKad number has 12 digits.') : ($t === 'company' ? __('The new registration number has 12 digits.') : __('This passport number does not look right.')),
-        ]);
-        $i = InvoiceDesk::invoice($order, [
-            'type' => $t, 'tin' => $d['tin'] ?? ['person' => 'EI00000000010', 'foreign' => 'EI00000000020'][$t],
-            'id_type' => ['person' => 'NRIC', 'company' => 'BRN', 'foreign' => 'PASSPORT'][$t], 'id_no' => $d['id_no'] ?? str_repeat('0', 12),
-            'sst' => $t === 'company' && ! empty($d['sst']) ? $d['sst'] : 'NA', 'email' => $d['email'] ?? '',
-        ] + array_intersect_key($d, array_flip(['name', 'phone', 'address', 'postcode', 'city', 'state'])), $r->user());
+        $i = InvoiceDesk::invoice($order, Buyer::from($r), $r->user());
         $i = InvoiceDesk::push($i);
 
         return redirect()->route('einvoices.show', $i)->with('ok', $i->status === 'valid' ? __('LHDN accepted this e-Invoice.') : __('e-Invoice created.'));
+    }
+
+    /** Setuju dengan semua permintaan pembeli yang menunggu. */
+    public function approve()
+    {
+        $l = InvoiceLink::live() ?? abort(404);
+        $n = InvoiceAsk::approve($l);
+
+        return back()->with('ok', $n ? trans_choice(':n request approved. It is sent within a few minutes once its order is paid.|:n requests approved. They are sent within a few minutes once their orders are paid.', $n, ['n' => $n]) : __('No requests are waiting.'));
+    }
+
+    public function decline(Request $r, Order $order)
+    {
+        $l = InvoiceLink::live() ?? abort(404);
+        $q = InvoiceAsk::of($order, $l) ?? abort(404);
+        InvoiceAsk::decline($q, $r->validate(['reason' => 'required|string|max:200'], ['reason.required' => __('Tell the buyer why.')])['reason']);
+
+        return redirect()->route('orders.show', $order)->with('ok', __('Request declined. The buyer sees the reason on the same page.'));
     }
 
     /** Batalkan atau keluarkan nota untuk order yang duitnya dipulangkan. */

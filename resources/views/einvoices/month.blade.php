@@ -12,6 +12,7 @@
         @else<p class="nota-kos"><x-ico n="amaran" s="18" /><span>{{ __('Complete the tax details of the shop in Settings first.') }}</span></p>@endif
     @endif
 </section>
+@if ($b->asked['n'])<section class="kd perlu ei-mt"><i><x-ico n="orang" s="22" /></i><div><strong>{{ trans_choice(':n buyer is waiting for an e-Invoice|:n buyers are waiting for an e-Invoice', $b->asked['n'], ['n' => number_format($b->asked['n'])]) }}</strong><p>{{ __('Their orders, :rm, are kept out of the monthly e-Invoice until you answer.', ['rm' => rm($b->asked['rm'])]) }}</p></div><a class="bt h" href="{{ route('einvoices') }}"><x-ico n="mata" />{{ __('Check requests') }}</a></section>@endif
 @if ($big->isNotEmpty())
 <section class="kd jadual-kd"><div class="kh"><div><h2>{{ __('Sales over RM10,000') }}</h2><p class="kelabu">{{ __('LHDN does not allow these in the monthly e-Invoice. Ask the buyer for their details.') }}</p></div></div>
     @foreach ($big as $o)<div class="ei"><x-ei-ikon k="invoice" /><span class="ei-n"><strong>{{ $o->name }}</strong><small>{{ __('Order #:n', ['n' => $o->number]) }}</small></span><span class="ei-r"><b>{{ rm((int) $o->net) }}</b></span><a class="bt l" href="{{ route('einvoices.create', $o) }}"><x-ico n="invois" />{{ __('Create') }}</a></div>@endforeach</section>

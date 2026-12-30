@@ -14,3 +14,4 @@ small { font-size: 3.2mm }
 footer { display: flex; gap: 4mm; align-items: center; border-top: .5mm solid; padding-top: 3mm } footer svg { width: 21mm; height: 21mm; flex: none } footer b { font-size: 6mm } footer span, footer strong, footer small { display: block } .dari { margin-left: auto; text-align: right; max-width: 42mm }
 @media print { body { background: none; padding: 0 } .bar { display: none } .label { margin: 0; break-after: page } .label:last-child { break-after: auto } }
 @media screen and (max-width: 420px) { .label { width: 100%; height: auto; min-height: 480px } }
+.isi { display: flex; gap: 3mm } .isi > div { flex: 1; min-width: 0 } .isi aside { width: 20mm; flex: none; text-align: center; font-size: 2.9mm; line-height: 1.2; font-weight: 600 } .isi aside svg { display: block; width: 18mm; height: 18mm; margin: 0 auto 1mm }

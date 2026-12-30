@@ -126,7 +126,8 @@ class PickDesk
     /** Cari apa yang diimbas: tracking, nombor order marketplace, atau nombor order kita. */
     public static function find(string $code): Order|PickList|null
     {
-        $s = ltrim(trim($code), '#');
+        // QR e-Invois pada label yang sama mungkin terimbas dulu. Nombor ordernya ada di hujung.
+        $s = preg_match('~/e/[a-z0-9]{8}/(\d{1,9})$~', trim($code), $m) ? $m[1] : ltrim(trim($code), '#');
         if ($s === '') {
             return null;
         }

@@ -15,7 +15,8 @@
     <header><div><strong>{{ __($o->courierInfo()['name']) }}</strong><span>{{ $o->tracking ?: __('No tracking yet') }}</span></div><em>{{ $o->courierInfo()['mark'] }}</em></header>
     @if ($o->pay === 'cod' && ! $o->paid_at)<div class="cod"><span>{{ __('Collect COD') }}</span><b>{{ rm($o->total) }}</b></div>@endif
     <div class="ke"><small>{{ __('To') }}</small><h1>{{ $o->name }}</h1><p>{{ nomborTelefon($o->phone) }}</p><p>{{ $o->address }}</p>@unless ($o->fromMarket() && $o->address)<p><b>{{ $o->postcode }}</b> {{ $o->city }}{{ $o->state && $o->city ? ', ' : '' }}{{ $o->state }}</p>@endunless</div>
-    <div class="isi"><ul>@foreach ($o->items->take(7) as $i)<li><b>{{ $i->qty }} x</b> {{ $i->name }} {{ $i->variant }}@if ($t = $i->contents()) <small>({{ $t }})</small>@endif</li>@endforeach @if ($o->items->count() > 7)<li>{{ __('and :n more products', ['n' => $o->items->count() - 7]) }}</li>@endif</ul>@if ($o->note)<p class="nota">{{ Str::limit($o->note, 160) }}</p>@endif</div>
+    @php($minta = \App\Support\InvoiceAsk::url($ei, $o))
+    <div class="isi"><div><ul>@foreach ($o->items->take(7) as $i)<li><b>{{ $i->qty }} x</b> {{ $i->name }} {{ $i->variant }}@if ($t = $i->contents()) <small>({{ $t }})</small>@endif</li>@endforeach @if ($o->items->count() > 7)<li>{{ __('and :n more products', ['n' => $o->items->count() - 7]) }}</li>@endif</ul>@if ($o->note)<p class="nota">{{ Str::limit($o->note, 160) }}</p>@endif</div>@if ($minta)<aside>{!! $qr($minta) !!}<span>{{ __('Need an e-Invoice? Scan this') }}</span></aside>@endif</div>
     <footer>{!! $qr((string) $o->number) !!}<div><b>#{{ $o->number }}</b><span>{{ tarikh($o->created_at) }}</span></div><div class="dari"><small>{{ __('From') }}</small><strong>{{ $team->name }}</strong><span>{{ $team->phone ? nomborTelefon($team->phone) : '' }}</span><span>{{ Str::limit($o->sender($team), 90) }}</span></div></footer>
 </section>
 @endforeach

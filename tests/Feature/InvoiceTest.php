@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Invoice;
 use App\Models\InvoiceLink;
+use App\Models\InvoiceRequest;
 use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Support\Invoice\Ubl;
@@ -343,5 +344,161 @@ class InvoiceTest extends TestCase
         $m = $d['LegalMonetaryTotal'][0];
         $this->assertEqualsWithDelta($sum - $m['AllowanceTotalAmount'][0]['_'], $m['PayableAmount'][0]['_'], 0.001);
         $this->assertEquals(42.0, $m['PayableAmount'][0]['_']);
+    }
+
+    private function minta(object $s, array $x = []): InvoiceLink
+    {
+        return $this->sambung($s, $x + ['ask' => true, 'code' => 'abcd2345']);
+    }
+
+    private function buka(Order $o): string
+    {
+        $this->post('/e/abcd2345', ['number' => "#$o->number", 'phone' => '012-345 6789'])->assertRedirect("/e/abcd2345/$o->number");
+
+        return "/e/abcd2345/$o->number";
+    }
+
+    public function test_pembeli_minta_sendiri_dan_kedai_semak(): void
+    {
+        $s = $this->shop();
+        $l = $this->minta($s);
+        $o = $this->jual($s, '2026-12-19 09:00:00');
+        $this->get('/e/abcd2345')->assertOk()->assertSee('Kedai A')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        // Tanpa telefon yang betul, order tak boleh dibuka.
+        $this->get("/e/abcd2345/$o->number")->assertOk()->assertDontSee('Siti Hajar')->assertDontSee('Sambal A');
+        $this->post("/e/abcd2345/$o->number", $this->pembeli())->assertRedirect();
+        $this->post('/e/abcd2345', ['number' => (string) $o->number, 'phone' => '012-345 6780'])->assertSessionHasErrors('number');
+        $this->post('/e/abcd2345', ['number' => ['a'], 'phone' => ['b']])->assertSessionHasErrors(['number', 'phone']);
+        $this->assertSame(0, InvoiceRequest::count());
+        $o->update(['email' => 'siti@contoh.test']);
+        $u = $this->buka($o);
+        $this->get($u)->assertOk()->assertSee('Sambal A')->assertDontSee('siti@contoh.test');
+        $this->post($u, $this->pembeli(['id_no' => '123']))->assertSessionHasErrors('id_no');
+        // Telefon ikut order, bukan apa yang dihantar.
+        $this->post($u, $this->pembeli(['phone' => '019-999 9999']))->assertSessionHasNoErrors()->assertRedirect($u);
+        $q = InvoiceRequest::sole();
+        $this->assertSame(['open', '60123456789', '900101101234'], [$q->status, $q->data['phone'], $q->data['id_no']]);
+        $this->assertStringNotContainsString('900101101234', DB::table('einvoice_requests')->value('data'));
+        // Nombor pengenalan tak ditunjuk semula, sebab telefon dan nombor order ada pada label.
+        $this->flushSession();
+        $u = $this->buka($o);
+        $this->get($u)->assertOk()->assertDontSee('900101101234');
+        $this->get("$u?edit=1")->assertOk()->assertDontSee('900101101234');
+        $this->assertSame(0, Invoice::count());
+        $this->actingAs($s->sales)->get('/einvoices')->assertOk()->assertSee('Permintaan pembeli');
+        $this->get("/orders/$o->id")->assertOk()->assertSee('Semak butiran');
+        $this->get("/orders/$o->id/einvoice")->assertOk()->assertSee('900101101234');
+        $this->post("/orders/$o->id/einvoice", $this->pembeli())->assertSessionHasNoErrors();
+        $this->assertSame(['sent', Invoice::sole()->id], [$q->refresh()->status, $q->einvoice_id]);
+        $this->get($this->buka($o))->assertOk()->assertSee('INV00001')->assertSee('/UINV00001/share/LINV00001')->assertDontSee('900101101234');
+        $this->post($u, $this->pembeli())->assertSessionHasErrors('order');
+        $this->assertSame(1, Invoice::count());
+        $this->assertSame(0, InvoiceDesk::todo($l)['asked']);
+    }
+
+    public function test_permintaan_automatik_tunggu_duit_masuk(): void
+    {
+        $s = $this->shop();
+        $l = $this->minta($s, ['ask_auto' => true]);
+        $a = $this->jual($s, '2026-12-19 09:00:00');
+        $u = $this->buka($a);
+        $this->post($u, $this->pembeli())->assertSessionHasNoErrors();
+        $this->assertSame('valid', Invoice::sole()->status);
+        $this->assertNull(Invoice::sole()->user_id);
+        $b = $this->order($s);
+        $u = $this->buka($b);
+        $this->post($u, $this->pembeli())->assertSessionHasNoErrors();
+        $this->artisan('einvoice:sync')->assertSuccessful();
+        $this->in($s->team);
+        $this->assertSame(1, Invoice::count());
+        $b->forceFill(['paid_at' => now()])->save();
+        $this->artisan('einvoice:sync')->assertSuccessful();
+        $this->in($s->team);
+        $this->assertSame(2, Invoice::where('order_id', '>', 0)->count());
+        // TIN yang LHDN tak kenal: pembeli diberitahu dan boleh minta semula.
+        $c = $this->order($s);
+        $this->post($this->buka($c), $this->pembeli(['type' => 'company', 'tin' => 'C12345678900', 'id_no' => '202601234567']))->assertSessionHasNoErrors();
+        $this->lhdn['tin'] = 404;
+        $this->in($s->team);
+        $c->forceFill(['paid_at' => now()])->save();
+        $this->artisan('einvoice:sync')->assertSuccessful();
+        $this->in($s->team);
+        $this->assertSame('declined', InvoiceRequest::where('order_id', $c->id)->value('status'));
+        $this->get("/e/abcd2345/$c->number")->assertOk()->assertSee('Permintaan sebelum ini tak berjaya')->assertDontSee('C12345678900');
+        $this->post("/e/abcd2345/$c->number", $this->pembeli(['type' => 'company', 'tin' => 'C12345678900', 'id_no' => '202601234567']))->assertSessionHasErrors('tin');
+    }
+
+    public function test_permintaan_diasingkan_daripada_invois_bulanan(): void
+    {
+        $s = $this->shop();
+        $l = $this->minta($s);
+        $a = $this->jual($s, '2026-11-10 09:00:00');
+        $b = $this->jual($s, '2026-11-11 09:00:00');
+        $this->post($this->buka($a), $this->pembeli())->assertSessionHasNoErrors();
+        $this->in($s->team);
+        $m = Carbon::parse('2026-11-01');
+        $this->assertSame([1, 1], [InvoiceDesk::sum(InvoiceDesk::pending($l, $m))['n'], InvoiceDesk::sum(InvoiceDesk::pending($l, $m, null, true))['n']]);
+        $this->assertSame([$b->id], InvoiceDesk::month($m, null)->sole()->covers->modelKeys());
+        $this->actingAs($s->sales)->get('/einvoices/months/2026-11')->assertOk()->assertSee('1 pembeli menunggu e-Invois');
+        // Yang dah masuk invois bulanan tak boleh minta lagi.
+        $u = $this->buka($b);
+        $this->get($u)->assertOk()->assertSee('Masa untuk meminta dah tamat');
+        $this->post($u, $this->pembeli())->assertSessionHasErrors('order');
+        // Tolak: jualannya kembali ke invois bulanan, dan pembeli nampak sebabnya.
+        $this->post("/orders/$a->id/einvoice/decline", ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post("/orders/$a->id/einvoice/decline", ['reason' => 'Nama syarikat salah'])->assertSessionHasNoErrors();
+        $this->assertSame(1, InvoiceDesk::sum(InvoiceDesk::pending($l, $m))['n']);
+        $this->get($this->buka($a))->assertOk()->assertSee('Nama syarikat salah');
+        $this->post("/e/abcd2345/$a->number", $this->pembeli())->assertSessionHasNoErrors();
+        $this->post('/einvoices/requests')->assertSessionHasNoErrors();
+        $this->assertSame('ready', InvoiceRequest::sole()->status);
+        $this->artisan('einvoice:sync')->assertSuccessful();
+        $this->in($s->team);
+        $this->assertSame(['valid', 'sent'], [Invoice::where('kind', 'invoice')->sole()->status, InvoiceRequest::sole()->status]);
+    }
+
+    public function test_halaman_permintaan_boleh_ditutup_dan_diasingkan_ikut_kedai(): void
+    {
+        $b = $this->shop('B');
+        $this->jual($b, '2026-12-19 09:00:00');
+        $x = $this->jual($b, '2026-12-19 09:00:00');
+        $s = $this->shop();
+        $l = $this->sambung($s);
+        $o = $this->jual($s, '2026-12-19 09:00:00');
+        $this->get('/e/abcd2345')->assertNotFound();
+        $this->actingAs($s->sales)->put('/settings/einvoice/requests', ['ask' => 1])->assertForbidden();
+        $this->actingAs($s->admin)->get('/settings/einvoice/poster')->assertNotFound();
+        $this->put('/settings/einvoice/requests', ['ask' => 1])->assertSessionHasNoErrors();
+        $c = $l->refresh()->code;
+        $this->assertMatchesRegularExpression('/^[a-z0-9]{8}$/', $c);
+        $this->get('/settings/einvoice')->assertOk()->assertSee("/e/$c");
+        $this->get('/settings/einvoice/poster')->assertOk()->assertSee('<svg', false);
+        $this->get('/orders/labels?ids[]='.$o->id)->assertOk()->assertSee('Perlu e-Invois?');
+        // Order kedai lain dan order marketplace tak boleh dibuka.
+        $this->post("/e/$c", ['number' => (string) $x->number, 'phone' => '012-345 6789'])->assertSessionHasErrors('number');
+        $this->in($s->team);
+        $o->forceFill(['ext' => 'SP1'])->save();
+        $this->post("/e/$c", ['number' => (string) $o->number, 'phone' => '012-345 6789'])->assertSessionHasErrors('number');
+        $o->forceFill(['ext' => null])->save();
+        $this->post("/e/$c", ['number' => (string) $o->number, 'phone' => '012-345 6789'])->assertSessionHasNoErrors();
+        $this->put('/settings/einvoice/requests', []);
+        $this->assertSame($c, $l->refresh()->code);
+        $this->get("/e/$c")->assertNotFound()->assertSee('Permintaan ditutup');
+        $this->post("/e/$c/$o->number", $this->pembeli())->assertRedirect();
+        $this->assertSame(0, InvoiceRequest::count());
+        $this->actingAs($s->store)->post('/einvoices/requests')->assertForbidden();
+        // Pengimbas yang terkena QR e-Invois tetap jumpa ordernya.
+        $this->get('/pack/find?code='.urlencode("http://x.test/e/$c/$o->number"))->assertRedirect("/pack/$o->id");
+    }
+
+    public function test_telefon_tak_boleh_diteka_banyak_kali(): void
+    {
+        $s = $this->shop();
+        $this->minta($s);
+        $o = $this->jual($s, '2026-12-19 09:00:00');
+        for ($i = 0; $i < 8; $i++) {
+            $this->post('/e/abcd2345', ['number' => (string) $o->number, 'phone' => "012-345 670$i"])->assertSessionHasErrors('number');
+        }
+        $this->post('/e/abcd2345', ['number' => (string) $o->number, 'phone' => '012-345 6789'])->assertStatus(429);
     }
 }

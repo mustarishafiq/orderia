@@ -10,6 +10,7 @@ use App\Http\Controllers\CourierLinkController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\InvoiceAskController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\MarketController;
@@ -43,6 +44,14 @@ Route::middleware('guest')->group(function () {
 });
 Route::get('invite/{token}', [AuthController::class, 'invite'])->middleware('throttle:masuk')->name('invite');
 Route::post('invite/{token}', [AuthController::class, 'accept'])->middleware('throttle:masuk');
+
+// Halaman awam untuk pembeli minta e-Invois. Pendek, sebab dicetak sebagai QR kecil pada label.
+Route::prefix('e/{code}')->where(['code' => '[a-z0-9]{8}', 'number' => '[0-9]{1,9}'])->middleware('throttle:awam')->group(function () {
+    Route::get('/', [InvoiceAskController::class, 'index'])->name('ask');
+    Route::post('/', [InvoiceAskController::class, 'find'])->middleware('throttle:cari-order');
+    Route::get('{number}', [InvoiceAskController::class, 'show'])->name('ask.order');
+    Route::post('{number}', [InvoiceAskController::class, 'store'])->middleware('throttle:10,1');
+});
 
 Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
     Route::post('logout', [AuthController::class, 'leave'])->name('logout');
@@ -164,6 +173,8 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
 
         Route::middleware('can:sales')->group(function () {
             Route::get('einvoices', [InvoiceController::class, 'index'])->name('einvoices');
+            Route::post('einvoices/requests', [InvoiceController::class, 'approve'])->middleware('throttle:12,1')->name('einvoices.approve');
+            Route::post('orders/{order}/einvoice/decline', [InvoiceController::class, 'decline'])->whereNumber('order')->name('einvoices.decline');
             Route::post('einvoices/settle', [InvoiceController::class, 'settle'])->middleware('throttle:30,1')->name('einvoices.settle');
             Route::get('einvoices/months/{month}', [InvoiceController::class, 'month'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('einvoices.month');
             Route::post('einvoices/months/{month}', [InvoiceController::class, 'storeMonth'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->middleware('throttle:10,1');
@@ -282,6 +293,8 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::put('settings/einvoice', [InvoiceLinkController::class, 'save']);
             Route::post('settings/einvoice', [InvoiceLinkController::class, 'connect'])->middleware('throttle:10,1');
             Route::delete('settings/einvoice', [InvoiceLinkController::class, 'disconnect']);
+            Route::put('settings/einvoice/requests', [InvoiceLinkController::class, 'ask'])->name('einvoice.ask');
+            Route::get('settings/einvoice/poster', [InvoiceLinkController::class, 'poster'])->name('einvoice.poster');
             Route::post('settings/staff', [SettingController::class, 'addStaff'])->name('staff.store');
             Route::put('settings/staff/{user}', [SettingController::class, 'saveStaff'])->name('staff.update');
             Route::post('settings/staff/{user}/invite', [SettingController::class, 'invite'])->name('staff.invite');

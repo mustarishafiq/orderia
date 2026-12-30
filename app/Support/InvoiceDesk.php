@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Invoice;
 use App\Models\InvoiceLink;
+use App\Models\InvoiceRequest;
 use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\User;
@@ -37,8 +38,12 @@ class InvoiceDesk
     /** Tarikh jualan: duit masuk atau parcel sampai, mana yang dulu. */
     private const SOLD = '(case when orders.paid_at is null then orders.done_at when orders.done_at is null then orders.paid_at when orders.paid_at < orders.done_at then orders.paid_at else orders.done_at end)';
 
-    /** Jualan sendiri dalam sebulan yang masih perlu e-Invois. */
-    public static function pending(InvoiceLink $l, Carbon $month, ?bool $big = null): Builder
+    /**
+     * Jualan sendiri dalam sebulan yang masih perlu e-Invois.
+     *
+     * Order yang pembelinya dah minta e-Invois sendiri diasingkan, supaya tak masuk invois gabungan. $asked memilih yang diasingkan tu.
+     */
+    public static function pending(InvoiceLink $l, Carbon $month, ?bool $big = null, bool $asked = false): Builder
     {
         $from = $month->copy()->startOfMonth();
         $to = $from->copy()->addMonth();
@@ -49,6 +54,7 @@ class InvoiceDesk
             ->where(fn ($q) => $q->where(fn ($w) => $w->where('orders.paid_at', '>=', $from)->where('orders.paid_at', '<', $to))->orWhere(fn ($w) => $w->where('orders.done_at', '>=', $from)->where('orders.done_at', '<', $to)))
             ->whereRaw(self::SOLD.' >= ?', [$from])->whereRaw("$net > 0")
             ->whereNotExists(fn ($q) => $q->from('einvoice_orders as x')->whereColumn('x.order_id', 'orders.id')->where('x.live', $l->mode))
+            ->whereExists(fn ($q) => $q->from('einvoice_requests as p')->whereColumn('p.order_id', 'orders.id')->where('p.mode', $l->mode)->whereIn('p.status', InvoiceRequest::PENDING), 'and', ! $asked)
             ->when($big !== null, fn ($q) => $q->whereRaw("$net ".($big ? '>' : '<=').' ?', [config('einvoice.single_over')]))
             ->select('orders.*')->selectRaw("$net as net");
     }
@@ -101,36 +107,44 @@ class InvoiceDesk
         $loose = self::loose($l, $o->id);
 
         return (object) [
+            'req' => $base ? null : InvoiceAsk::of($o, $l), 'url' => InvoiceAsk::url($l, $o),
             'docs' => Invoice::now($l)->where('order_id', $o->id)->when($base, fn ($q) => $q->orWhere('id', $base->id))->orderByDesc('id')->limit(6)->get()->unique('id'),
             'can' => self::refuse($o, $l) === null, 'big' => $o->total - self::back($o) > config('einvoice.single_over'), 'loose' => $loose,
             'batal' => $loose->contains(fn ($x) => ! $x->ret && $x->base->kind === 'invoice' && $x->base->canCancel()), 'sah' => $base && ($base->status === 'valid' || $base->canCancel()),
         ];
     }
 
-    /** e-Invois atas nama pembeli. @param array<string,string> $buyer */
-    public static function invoice(Order $o, array $buyer, User $by): Invoice
+    /** Semak TIN dengan LHDN, supaya nombor yang salah ditegur sekarang dan bukan lepas dihantar. @param array<string,string> $buyer */
+    public static function check(InvoiceLink $l, array $buyer): void
     {
-        $l = InvoiceLink::live();
-        // Semak dulu dengan LHDN, supaya nombor yang salah ditegur sekarang dan bukan lepas dihantar.
-        if ($l && $l->ready() && ! str_starts_with($buyer['tin'], 'EI') && $buyer['id_no'] !== str_repeat('0', 12)) {
-            try {
-                $same = MyInvois::for($l)->matches($buyer['tin'], $buyer['id_type'], $buyer['id_no']);
-            } catch (InvoiceError) {
-                $same = true;
-            }
-            $same || self::no('tin', __('LHDN has no record of this TIN with this ID number. Check both with the buyer.'));
+        if (! $l->ready() || str_starts_with($buyer['tin'], 'EI') || $buyer['id_no'] === str_repeat('0', 12)) {
+            return;
         }
+        try {
+            $same = MyInvois::for($l)->matches($buyer['tin'], $buyer['id_type'], $buyer['id_no']);
+        } catch (InvoiceError) {
+            $same = true;
+        }
+        $same || self::no('tin', __('LHDN has no record of this TIN with this ID number. Check both numbers.'));
+    }
 
-        return self::store($by->team_id, function (InvoiceLink $l) use ($o, $buyer, $by) {
+    /** e-Invois atas nama pembeli. @param array<string,string> $buyer */
+    public static function invoice(Order $o, array $buyer, ?User $by): Invoice
+    {
+        ($l = InvoiceLink::live()) && self::check($l, $buyer);
+
+        return self::store($o->team_id, function (InvoiceLink $l) use ($o, $buyer, $by) {
             $o = Order::lockForUpdate()->with('items')->findOrFail($o->id);
             ($no = self::refuse($o, $l)) && self::no('order', $no);
             $lines = $o->items->map(fn ($i) => ['code' => '022', 'text' => trim("$i->name $i->variant"), 'qty' => $i->qty, 'price' => $i->price, 'sum' => $i->qty * $i->price])->values()->all();
             $o->shipping && $lines[] = ['code' => '022', 'text' => __('Shipping'), 'qty' => 1, 'price' => $o->shipping, 'sum' => $o->shipping];
             $total = $o->total - self::back($o);
-            $i = self::add($l, 'invoice', ['user_id' => $by->id, 'order_id' => $o->id, 'slot' => "o$o->id", 'total' => $total, 'discount' => array_sum(array_column($lines, 'sum')) - $total,
+            $i = self::add($l, 'invoice', ['user_id' => $by?->id, 'order_id' => $o->id, 'slot' => "o$o->id", 'total' => $total, 'discount' => array_sum(array_column($lines, 'sum')) - $total,
                 'pay' => ['cod' => '01', 'bank' => '03'][$o->pay] ?? null, 'data' => ['buyer' => $buyer, 'lines' => $lines]]);
             $i->covers()->attach($o->id, ['amount' => $total, 'live' => $l->mode]);
             $o->customer?->update(['tax' => array_intersect_key($buyer, array_flip(['type', 'name', 'tin', 'id_type', 'id_no', 'sst']))]);
+            // Permintaan pembeli selesai, walaupun staf yang menaip butirannya.
+            InvoiceRequest::where('order_id', $o->id)->where('mode', $l->mode)->update(['status' => 'sent', 'einvoice_id' => $i->id, 'reason' => null]);
             OrderDesk::log($o->id, $by, 'invoiced', $i->number);
 
             return $i;
@@ -418,7 +432,7 @@ class InvoiceDesk
     /**
      * Perkara yang perlu dibuat orang. Disimpan sekejap sebab menu bertanya di setiap halaman.
      *
-     * @return array{month:?array,big:int,loose:int,invalid:int,n:int}
+     * @return array{month:?array,big:int,loose:int,invalid:int,asked:int,n:int}
      */
     public static function todo(InvoiceLink $l): array
     {
@@ -426,7 +440,7 @@ class InvoiceDesk
             $m = today()->startOfMonth()->subMonth();
             $s = self::sum(self::pending($l, $m, false));
             $r = ['month' => $s['n'] ? $s + ['key' => $m->format('Y-m')] : null, 'big' => self::pending($l, $m, true)->toBase()->getCountForPagination() + self::pending($l, today(), true)->toBase()->getCountForPagination(),
-                'loose' => self::loose($l)->count(), 'invalid' => self::rejected($l)->count()];
+                'loose' => self::loose($l)->count(), 'invalid' => self::rejected($l)->count(), 'asked' => InvoiceRequest::pending($l)->where('status', 'open')->count()];
 
             return $r + ['n' => count(array_filter($r))];
         });
