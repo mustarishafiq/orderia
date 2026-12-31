@@ -80,6 +80,7 @@ class AppServiceProvider extends ServiceProvider
         // Kedai online. Ramai pembeli boleh berkongsi satu alamat IP telefon, jadi hadnya lebih longgar untuk melihat.
         RateLimiter::for('kedai', fn (Request $r) => Limit::perMinute(300)->by('kedai|'.$r->ip()));
         RateLimiter::for('kedai-gambar', fn (Request $r) => Limit::perMinute(1500)->by('gambar|'.$r->ip()));
+        RateLimiter::for('kedai-simpan', fn (Request $r) => [Limit::perMinute(40)->by('simpan|'.$r->ip()), Limit::perHour(300)->by('simpan|'.$r->ip())]);
         RateLimiter::for('kedai-kod', fn (Request $r) => Limit::perMinute(20)->by('kod|'.$r->ip()));
         // Setiap order menempah stok dan mungkin menghantar mesej, jadi satu nombor telefon tak boleh dibanjiri.
         RateLimiter::for('kedai-beli', fn (Request $r) => [

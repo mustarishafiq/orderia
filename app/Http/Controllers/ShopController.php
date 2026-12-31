@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Basket;
 use App\Models\InvoiceLink;
 use App\Models\Order;
 use App\Models\Review;
@@ -9,6 +10,7 @@ use App\Models\Shopfront;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\AutoDesk;
+use App\Support\BasketDesk;
 use App\Support\InvoiceAsk;
 use App\Support\OrderDesk;
 use App\Support\PayDesk;
@@ -103,7 +105,7 @@ class ShopController extends Controller
         $qty = ShopDesk::keep($r, $was);
         $lines = ShopDesk::lines($qty);
 
-        return $this->page('shop.checkout', compact('f', 't', 'qty', 'lines') + ['harga' => PriceDesk::steps($lines), 'kod' => PriceDesk::hasCodes(), 'hantar' => ShopDesk::delivers($f, $t), 'ubah' => $was != $qty, 'n' => array_sum($qty), 'jumlah' => ShopDesk::sub($qty)]);
+        return $this->page('shop.checkout', compact('f', 't', 'qty', 'lines') + ['isi' => $r->session()->get(self::typed($f), []), 'ingat' => $f->baskets && $f->open && ! $this->staff($r, $f), 'harga' => PriceDesk::steps($lines), 'kod' => PriceDesk::hasCodes(), 'hantar' => ShopDesk::delivers($f, $t), 'ubah' => $was != $qty, 'n' => array_sum($qty), 'jumlah' => ShopDesk::sub($qty)]);
     }
 
     public function buy(Request $r, string $slug)
@@ -130,6 +132,7 @@ class ShopController extends Controller
         }
         $o = ShopDesk::buy(['expected' => (int) $d['expected']] + $d, $qty);
         ShopDesk::forget($r);
+        $r->session()->forget(self::typed($f));
 
         if ($o->pay === 'online' && ! $o->paid_at) {
             try {
@@ -141,6 +144,44 @@ class ShopController extends Controller
         }
 
         return redirect(ShopDesk::link($o, $f));
+    }
+
+    /**
+     * Troli yang nombor telefonnya dah diisi. Tanpa sesi, supaya permintaan yang lambat tak menghidupkan
+     * semula troli yang baru sahaja jadi order. Jawapannya sentiasa sama, jadi ia tak memberitahu apa-apa.
+     */
+    public function keep(Request $r, string $slug)
+    {
+        [$f] = $this->enter($r, $slug);
+        $text = fn (string $k) => is_string($r->input($k)) ? $r->input($k) : '';
+        $form = $text('token');
+        if ($f->open && $f->baskets && preg_match('/^[A-Za-z0-9]{32,64}$/', $form) && ! $r->filled('website')) {
+            $qty = array_slice($this->numbers($r->input('qty')), 0, ShopDesk::LINES, true);
+            $r->boolean('remind') && $qty
+                ? BasketDesk::keep($form, telefon(substr($text('phone'), 0, 25)), $text('name'), $qty, array_key_exists($text('lang'), config('app.locales')) ? $text('lang') : config('app.locale'))
+                : BasketDesk::forget($form);
+        }
+
+        return response()->noContent();
+    }
+
+    /** Pautan dalam mesej peringatan: isi semula troli dan sambung di halaman bayar. */
+    public function basket(Request $r, string $slug, string $key)
+    {
+        [$f] = $this->enter($r, $slug);
+        $b = Basket::where('key', $key)->whereNull('order_id')->first();
+        if (! $b || ! $f->open) {
+            return redirect()->route('shop', $slug);
+        }
+        ShopDesk::keep($r, ShopDesk::cart($r) + $b->items);
+        $r->session()->put(self::typed($f), ['name' => $b->name, 'phone' => $b->phone]);
+
+        return redirect()->route('shop.checkout', $slug);
+    }
+
+    private static function typed(Shopfront $f): string
+    {
+        return "isi.$f->team_id";
     }
 
     /** Caj pos untuk alamat yang sedang diisi. Nama peraturan kedai tak ditunjukkan. */
@@ -258,9 +299,14 @@ class ShopController extends Controller
     /** Kedai yang tutup masih boleh dilihat oleh stafnya sendiri sebelum dibuka. */
     private function seen(Request $r, Shopfront $f): bool
     {
+        return $f->open || $this->staff($r, $f);
+    }
+
+    private function staff(Request $r, Shopfront $f): bool
+    {
         $u = $r->user();
 
-        return $f->open || ($u && $u->team_id === $f->team_id && $u->active && in_array($u->role, User::ROLES, true));
+        return $u && $u->team_id === $f->team_id && $u->active && in_array($u->role, User::ROLES, true);
     }
 
     private function find(string $number, string $key): Order

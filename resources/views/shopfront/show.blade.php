@@ -14,6 +14,8 @@
         <a class="ln" href="{{ route('hours') }}"><x-ico n="jam" s="17" />{{ $jam->on ? __('Change opening hours') : __('Set opening hours') }}</a>
         <label class="suis sf-wk"><input type="checkbox" role="switch" name="reviews" value="1" @checked($c('reviews'))><span>{{ __('Product reviews') }}<small>{{ __('Buyers can review what they received. You check each one before it appears.') }}</small></span></label>
         @if ($f->exists)<a class="ln" href="{{ route('reviews') }}"><x-ico n="bintang" s="17" />{{ __('See reviews') }}</a>@endif
+        <label class="suis sf-wk"><input type="checkbox" role="switch" name="baskets" value="1" @checked($c('baskets'))><span>{{ __('Cart reminders') }}<small>{{ __('Buyers who leave at checkout are listed so you can remind them on WhatsApp. They can untick it.') }}</small></span></label>
+        @if ($f->exists)<a class="ln" href="{{ route('baskets') }}"><x-ico n="jam" s="17" />{{ __('See unfinished carts') }}</a>@endif
     </section>
     <section class="kd"><h2>{{ __('Delivery') }}</h2>
         <label class="suis"><input type="checkbox" role="switch" name="deliver" value="1" @checked($c('deliver'))><span>{{ __('Send by courier') }}<small>{{ $hantar ? __('The courier and charge follow your courier rules.') : __('No courier is switched on in Settings yet.') }}</small></span></label>

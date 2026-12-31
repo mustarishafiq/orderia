@@ -280,18 +280,28 @@ if (man) {
     man.addEventListener('input', soon); man.addEventListener('click', soon); man.addEventListener('change', e => { if (e.target === on) was = ''; soon(); }); addEventListener('pageshow', () => { was = ''; soon(); });
   }
   if (awam) {
-    const ambil = () => { const self = man.courier.value === 'self'; $$('[data-alamat]', man).forEach(l => { l.hidden = self; $('input,select', l).disabled = self; }); if (self) man.shipping.value = '0.00'; sum(); };
+    const ambil = () => { const self = man.courier.value === 'self'; $$('[data-alamat]', man).forEach(l => { l.hidden = self; $('input,select', l).disabled = self; }); const kedai = $('[data-ambil]', man); if (kedai) kedai.hidden = !self; if (self) man.shipping.value = '0.00'; sum(); };
     man.addEventListener('change', e => { if (e.target.name === 'courier') { if (e.target.value === 'auto') man.shipping.value = ''; ambil(); } }); ambil();
     // Bilangan disimpan dalam troli supaya kekal bila pembeli patah balik.
     const had = $('[data-had-s]', man), bil = p => $('.bil input', p); let t;
     const simpan = () => { clearTimeout(t); t = setTimeout(() => { const f = new FormData(); f.append('_token', man._token.value); items.forEach(p => f.append(bil(p).name, bil(p).value || 0)); fetch(awam, { method: 'POST', body: f, keepalive: true, headers: { Accept: 'application/json' } }).catch(() => {}); }, 400); };
     const semak = p => { const i = bil(p), lebih = +i.value > +i.max, n = lebih || +i.value === +i.max && +i.max < 999; if (lebih) { i.value = i.max; sum(); } had.hidden = !n; if (n) had.textContent = T('Only :n of :p left.', { n: i.max, p: p.dataset.nama }); simpan(); };
     man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (b) semak(b.closest('[data-produk]')); }); man.addEventListener('input', e => e.target.matches('.bil input') && semak(e.target.closest('[data-produk]')));
+    // Troli hanya disimpan untuk diingatkan bila kotaknya ditanda. Nyahtanda memadamnya.
+    const ingat = $('[data-ingat]', man);
+    if (ingat) {
+      let t2, akhir = ''; const tik = $('input', ingat);
+      const catat = () => { clearTimeout(t2); t2 = setTimeout(() => { if (man.dataset.sent || tik.checked && man.phone.value.replace(/\D/g, '').length < 9 || !tik.checked && !akhir) return; const f = new FormData(); ['token', 'name', 'phone', 'website'].forEach(k => f.append(k, man.elements[k].value)); f.append('lang', document.documentElement.lang); f.append('remind', tik.checked ? 1 : 0); items.forEach(p => +bil(p).value > 0 && f.append(bil(p).name, bil(p).value)); const kunci = [...f.values()].join('|'); if (kunci === akhir) return; akhir = kunci; fetch(ingat.dataset.ingat, { method: 'POST', body: f, keepalive: true, credentials: 'omit' }).catch(() => {}); }, 500); };
+      man.addEventListener('change', e => e.target.matches('[name=name],[name=phone],[name=remind],.bil input') && catat()); man.addEventListener('click', e => e.target.closest('[data-lebih],[data-kurang]') && catat()); if (man.phone.value) catat();
+    }
     // Jumlah yang dihantar mesti jumlah yang pembeli nampak, jadi tunggu caj pos dulu.
     man.addEventListener('submit', e => { if (man.courier.value === 'auto' && man.shipping.value === '') { e.preventDefault(); delete man.dataset.sent; } });
   }
   addEventListener('pageshow', sum); sum();
 }
+
+// Borang yang membuka tab lain mengubah senarai di sini juga.
+document.addEventListener('submit', e => e.target.matches('[data-luar]') && setTimeout(() => location.reload(), 1200));
 
 /* ---------- kedai online ---------- */
 document.addEventListener('submit', async e => {

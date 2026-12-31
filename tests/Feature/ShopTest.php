@@ -167,7 +167,7 @@ class ShopTest extends TestCase
         $this->get("$s->u/items/{$s->p->id}")->assertSee('Tutup, buka esok pukul 09:00');
         // Pembeli tetap boleh order waktu tutup.
         $this->postJson("$s->u/cart", ['add' => [$s->p->id => 2]]);
-        $this->get("$s->u/checkout")->assertSee('Anda masih boleh order')->assertSee('Isnin hingga Jumaat 09:00 - 18:00');
+        $this->get("$s->u/checkout")->assertSee('Anda masih boleh order')->assertSeeInOrder(['Isnin hingga Jumaat', '09:00 - 18:00']);
         $this->post("$s->u/checkout", $this->isi($s, ['courier' => 'self', 'expected' => 3780]))->assertSessionHasNoErrors();
         $this->in($s->team);
         $o = Order::sole();

@@ -227,6 +227,19 @@ Turn off Product reviews in Online shop to hide all reviews and stop new ones.
 | --- | --- | --- |
 | ![Ratings in the shop](docs/phone-shop-ratings.png) | ![Reviews of a product](docs/phone-shop-reviews.png) | ![Writing a review](docs/phone-shop-review.png) |
 
+### Unfinished carts
+
+A buyer who types a phone number at checkout and then leaves is listed, so you can remind them on WhatsApp.
+
+- **The list.** Open Unfinished carts in the menu (admin and sales). A cart appears one hour after the buyer stops. The bell tells you too.
+- **Reminding.** Remind opens WhatsApp with the message ready, in the language the buyer used, and you press send. Orderia does not send it by itself. The link in it fills the cart, name and phone number again.
+- **Results.** An order within 7 days of a reminder is counted under Bought, and the total for the last 30 days is at the top.
+- **Privacy.** The checkout page says that the cart is kept, with a tick that the buyer can remove. Removing it deletes the cart. Carts are also deleted when the buyer orders, or after 14 days. Buyers who stopped your WhatsApp messages are never listed.
+
+Turn off Cart reminders in Online shop to stop keeping carts.
+
+![Unfinished carts](docs/carts.png)
+
 Buyers can also pay online. See [Online payment with Billplz or CHIP](#online-payment-with-billplz-or-chip).
 
 ![Online shop](docs/shop.png)

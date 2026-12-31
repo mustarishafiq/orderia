@@ -215,8 +215,14 @@ final class Hours
         return implode(', ', $this->lines());
     }
 
-    /** Hari yang sama waktunya dikumpul. @return list<string> */
+    /** @return list<string> */
     public function lines(): array
+    {
+        return array_map(fn ($x) => implode(' ', $x), $this->rows());
+    }
+
+    /** Hari yang sama waktunya dikumpul. @return list<array{string,string}> hari dan waktunya */
+    public function rows(): array
     {
         $out = [];
         foreach ($this->days as $n => $d) {
@@ -228,7 +234,7 @@ final class Hours
             }
         }
 
-        return array_map(fn ($x) => ($x[0] === $x[1] ? self::name($x[0]) : __(':a to :b', ['a' => self::name($x[0]), 'b' => self::name($x[1])])).' '.self::range($x[2]), $out);
+        return array_map(fn ($x) => [$x[0] === $x[1] ? self::name($x[0]) : __(':a to :b', ['a' => self::name($x[0]), 'b' => self::name($x[1])]), self::range($x[2])], $out);
     }
 
     public static function name(int $day): string

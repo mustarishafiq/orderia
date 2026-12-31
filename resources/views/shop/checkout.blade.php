@@ -20,12 +20,19 @@
             <p class="kp-s tunggu" data-had-s hidden></p>
         </section>
         <section class="kd"><h2>{{ __('How do you want to get it?') }}</h2>
-            <div @class(['bayar', 'sf-2' => $hantar && $f->pickup])>
-                @if ($hantar)<label data-auto="{{ route('shop.shipping', $f->slug) }}"><input type="radio" name="courier" value="auto" @checked($cara === 'auto')><i class="ka"><x-ico n="lori" s="22" /></i><span><strong>{{ __('Deliver to me') }}</strong><small data-auto-n>{{ __('Choose a state to see the charge') }}</small></span><b data-auto-rm hidden></b><em><x-ico n="ok" s="14" w="3" /></em></label>@endif
-                @if ($f->pickup)<label><input type="radio" name="courier" value="self" data-caj="0" @checked($cara === 'self')><i class="kc"><x-ico n="kedai" s="22" /></i><span><strong>{{ __('Self pickup') }}</strong><small>{{ $t->address ?: __('Free') }}</small>@if ($h)@foreach ($h->lines() as $x)<small @class(['wb-a' => $loop->first])>{{ $x }}</small>@endforeach @endif</span><em><x-ico n="ok" s="14" w="3" /></em></label>@endif</div>
+            <div @class(['bayar', 'sf-2 sf-cr' => $hantar && $f->pickup])>
+                @if ($hantar)<label data-auto="{{ route('shop.shipping', $f->slug) }}"><input type="radio" name="courier" value="auto" @checked($cara === 'auto')><i class="ka"><x-ico n="lori" s="22" /></i><span><strong>{{ __('Delivery') }}</strong><small data-auto-n>{{ __('Charge depends on the state') }}</small></span><b data-auto-rm hidden></b><em><x-ico n="ok" s="14" w="3" /></em></label>@endif
+                @if ($f->pickup)<label><input type="radio" name="courier" value="self" data-caj="0" @checked($cara === 'self')><i class="kc"><x-ico n="kedai" s="22" /></i><span><strong>{{ __('Self pickup') }}</strong><small>{{ __('At the shop') }}</small></span><b>{{ __('Free') }}</b><em><x-ico n="ok" s="14" w="3" /></em></label>@endif</div>
+            @if ($f->pickup && ($t->address || $h))<div class="sf-am" data-ambil @if ($cara !== 'self') hidden @endif>
+                @if ($t->address)<div><x-ico n="pin" s="20" /><p>{{ $t->address }}<a class="ln" href="https://www.google.com/maps/search/?api=1&amp;query={{ rawurlencode($t->address) }}" target="_blank" rel="noopener">{{ __('Open the map') }}</a></p></div>@endif
+                @if ($h)<div><x-ico n="jam" s="20" /><dl>@foreach ($h->rows() as [$hari, $jam])<dt>{{ $hari }}</dt><dd>{{ $jam }}</dd>@endforeach</dl></div>@endif
+            </div>@endif
+        </section>
+        <section class="kd"><h2>{{ __('Your details') }}</h2>
             <div class="medan2">
-                <label class="md">{{ __('Name') }}<input name="name" required maxlength="100" autocomplete="name" value="{{ old('name') }}"></label>
-                <label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="{{ old('phone') ? nomborTelefon(old('phone')) : '' }}"></label>
+                <label class="md">{{ __('Name') }}<input name="name" required maxlength="100" autocomplete="name" value="{{ old('name', $isi['name'] ?? '') }}"></label>
+                <label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="{{ nomborTelefon(old('phone', $isi['phone'] ?? '')) }}"></label>
+                @if ($ingat)<label class="tik pj sf-ig" data-ingat="{{ route('shop.keep', $f->slug) }}"><input type="checkbox" name="remind" value="1" @checked(old('token') === null || old('remind'))><span>{{ __('Remind me on WhatsApp if I do not finish this order') }}<small>{{ __('The shop keeps your name, number and cart for up to :n days. Untick to remove them.', ['n' => \App\Support\BasketDesk::KEEP]) }}</small></span></label>@endif
                 <label class="md pj" @if ($perluEmail) data-email @endif><span>{{ __('Email') }} <small>{{ __('(optional)') }}</small></span><input name="email" type="email" maxlength="190" autocomplete="email" value="{{ old('email') }}"></label>
                 <label class="md pj" data-alamat>{{ __('Address') }}<input name="address" required maxlength="300" autocomplete="street-address" value="{{ old('address') }}"></label>
                 <label class="md" data-alamat>{{ __('Postcode') }}<input name="postcode" required inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" value="{{ old('postcode') }}"></label>
@@ -46,7 +53,7 @@
             <div class="du besar"><strong>{{ __('Total') }}</strong><strong data-total>{{ rm($jumlah) }}</strong></div>
         </div>
         <button class="bt h besar" data-hantar-o @disabled(! $f->open)><x-ico n="ok" />{{ __('Place order') }}</button>
-        <p class="kelabu sf-n">{{ $f->open ? __('Your details are used only by :shop to send this order.', ['shop' => $t->name]) : __('Open the shop to receive orders.') }}</p>
+        <p class="kelabu sf-n">{{ $f->open ? __('Your details are used only by :shop for this order.', ['shop' => $t->name]) : __('Open the shop to receive orders.') }}</p>
     </section>
 </form>
 @endif

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Basket;
 use App\Models\BillingLink;
 use App\Models\Chat;
 use App\Models\ChatMessage;
@@ -437,12 +438,28 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         $this->ulasan($p, $end);
         Carbon::setTestNow($end);
+        $this->tertinggal($p, $u['nadia'], $end);
+        Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
         $this->jejak($team, $u, $p, $end);
         $this->langganan($u['nadia'], $team, $end);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
+    }
+
+    /** Pembeli yang berhenti di halaman bayar: ada yang belum diingatkan, dah diingatkan, dan jadi order. */
+    private function tertinggal(array $p, User $by, Carbon $end): void
+    {
+        foreach ([['Farah Contoh', [0 => 2, 4 => 1], 95, null], ['Kumar Contoh', [7 => 1], 260, null], [null, [1 => 1, 5 => 2, 3 => 1], 900, null], ['Mei Contoh', [2 => 3], 1500, null], ['Zul Contoh', [6 => 1, 0 => 1], 2900, 1400], ['Aina Contoh', [3 => 2], 4300, 2800]] as $i => [$nama, $isi, $lalu, $ingat]) {
+            Carbon::setTestNow($end->copy()->subMinutes($lalu));
+            $qty = collect($isi)->filter(fn ($q, $k) => $p[$k]->shop)->mapWithKeys(fn ($q, $k) => [$p[$k]->id => $q])->all();
+            Basket::create(['key' => Str::random(24), 'phone' => '6011000600'.$i, 'name' => $nama, 'lang' => 'ms', 'items' => $qty, 'total' => ShopDesk::sub($qty), 'seen_at' => now(), 'reminded_at' => $ingat ? $end->copy()->subMinutes($ingat) : null, 'user_id' => $ingat ? $by->id : null]);
+        }
+        foreach (Order::with('items')->where('from_shop', true)->whereNotIn('status', Order::VOID)->where('created_at', '>=', $end->copy()->subDays(12))->latest('id')->skip(8)->limit(3)->get() as $o) {
+            Carbon::setTestNow($o->created_at);
+            Basket::create(['key' => Str::random(24), 'lang' => 'ms', 'items' => $o->items->pluck('qty', 'product_id')->all(), 'total' => $o->subtotal, 'seen_at' => $o->created_at->copy()->subHours(9), 'reminded_at' => $o->created_at->copy()->subHours(3), 'user_id' => $by->id, 'order_id' => $o->id]);
+        }
     }
 
     /** Order laman web yang dah sampai dijadikan order kedai online, dan sebahagiannya diulas. */

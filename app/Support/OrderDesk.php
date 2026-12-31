@@ -92,6 +92,7 @@ class OrderDesk
             self::reserve($o) || $by || $api || self::enough($o);
             self::check($o);
             BuyerDesk::tell([$o->id], 'received');
+            BasketDesk::bought($o);
 
             return $o;
         }, 3);
