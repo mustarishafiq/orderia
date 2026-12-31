@@ -10,6 +10,7 @@ const ms = document.documentElement.lang === 'ms', MS = {
   'Exact': 'Cukup', ':n in the cart': ':n dalam troli', ':n on hold': ':n jualan ditahan', ':c was not found.': ':c tak dijumpai.', 'Only :n of :p left here.': 'Tinggal :n :p sahaja di sini.', ':p added': ':p dimasukkan', 'Still short': 'Masih kurang', 'Rounded from :rm': 'Dibundarkan daripada :rm', 'Change': 'Baki', 'Balanced': 'Cukup', 'Over': 'Lebih', 'Short': 'Kurang', 'Less': 'Kurangkan', 'More': 'Tambah', 'Quantity': 'Bilangan', 'Continue': 'Sambung',
   'Too many. :p is already in the parcel.': 'Terlebih. :p dah ada dalam parcel.', 'Not saved. Check the internet connection and try again.': 'Belum disimpan. Semak sambungan internet dan cuba lagi.', 'units': 'unit', ':n short': 'kurang :n', 'put back :n': 'pulangkan :n',
   'Choose a state': 'Pilih negeri', 'Checking': 'Sedang kira', 'Only :n of :p left.': 'Tinggal :n :p sahaja.', '1 item': '1 barang', ':n items': ':n barang', 'Added': 'Dah masuk', 'No more': 'Dah habis',
+  'sending': 'sedang hantar', 'Try again': 'Cuba lagi', 'Not sent. Check the internet connection and try again.': 'Belum dihantar. Semak sambungan internet dan cuba lagi.',
   'Add :rm more to use this code.': 'Tambah :rm lagi untuk guna kod ni.', 'The code could not be checked. Try again.': 'Kod tak dapat disemak. Cuba lagi.', ':rm each': ':rm seunit', 'and :n more': 'dan :n lagi',
 };
 const T = (s, v = {}) => (ms && MS[s] || s).replace(/:(\w+)/g, (m, k) => v[k] ?? m);
@@ -110,6 +111,69 @@ document.addEventListener('submit', e => {
 addEventListener('pageshow', e => e.persisted && $$('form[data-sent]').forEach(f => delete f.dataset.sent));
 $$('.tabs [aria-current], .cip [aria-current], .hutang [aria-current]').forEach(t => { const b = t.parentNode; b.scrollLeft = t.offsetLeft - (b.clientWidth - t.offsetWidth) / 2; });
 document.addEventListener('change', e => e.target.matches('[data-hantar]') && e.target.form.requestSubmit());
+
+/* ---------- chat pembeli ---------- */
+const cht = $('[data-chat]');
+if (cht) {
+  const url = cht.dataset.chat, f = $('[data-ch-tulis]'), isi = () => $('[data-ch-isi]', cht); let busy = 0, seq = 0;
+  const bawah = b => b && (b.scrollTop = b.scrollHeight);
+  const put = (sel, html) => { if (html) $$(sel).forEach(old => { const t = el('template'); t.innerHTML = html.trim(); const n = t.content.firstElementChild; const clean = x => x.outerHTML.replace(/name="_?token" value="[^"]*"/g, ''); if (clean(n) !== clean(old)) { const s = $('.ch-l', old)?.scrollTop; old.replaceWith(n); if (s) $('.ch-l', n).scrollTop = s; } }); };
+  const lukis = (j, turun) => {
+    put('[data-ch-senarai]', j.list); put('[data-ch-order]', j.side);
+    const b = isi(), at = b && (turun || b.scrollHeight - b.scrollTop - b.clientHeight < 90), top = b?.scrollTop; put('[data-ch-isi]', j.talk); if (b) at ? bawah(isi()) : isi().scrollTop = top;
+    const d = $('[data-ch-selesai]'); if (d) d.hidden = !j.tunggu;
+    const m = $('[data-bil-chat]'); if (m) { m.textContent = j.wait; m.hidden = !j.wait; }
+  };
+  const minta = async (to, body) => {
+    const n = ++seq, r = await fetch(to, body ? { method: 'POST', body, headers: { Accept: 'application/json' } } : { headers: { Accept: 'application/json' } });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.message || ''), { code: r.status }); return n === seq ? j : null;
+  };
+  const baca = async () => { if (busy || document.hidden || $('dialog[open]')) return; try { const j = await minta(url); if (j && !busy) lukis(j); } catch (e) { if ([401, 403, 404, 419].includes(e.code)) clearInterval(t); } };
+  const t = setInterval(baca, 8000); document.addEventListener('visibilitychange', baca); bawah(isi());
+  $$('.ch-k img', cht).forEach(i => i.complete || i.addEventListener('load', () => bawah(isi()), { once: true }));
+  const uid = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const q = u => u + (u.includes('?') ? '&' : '?') + url.split('?').slice(1).join('?');
+  const hantar = async (form, data, gagal) => {
+    busy++; try { const j = await minta(q(form.action), data); j && lukis(j, true); } catch (e) { gagal((e.code < 500 && e.message) || T('Not sent. Check the internet connection and try again.')); } finally { busy--; }
+  };
+  const salah = (b, why, lagi) => { b.classList.add('gagal'); $('small', b).textContent = ''; const e = el('div', 'ch-e'), s = el('span', '', why); e.append(s); b.append(e); if (lagi) { const k = el('button', 'bt', T('Try again')); k.type = 'button'; k.prepend($('.bt.h .ico', f).cloneNode(true)); k.onclick = () => { e.remove(); b.classList.remove('gagal'); lagi(); }; e.append(k); } bawah(isi()); };
+  const gelembung = (teks, img) => { const g = el('div', 'ch-g kita'), k = el('div', 'ch-k' + (img ? ' k-image' : '')); if (img) { const i = el('img'); i.src = img; i.alt = ''; i.onload = () => bawah(isi()); k.append(i); } else k.append(el('p', '', teks)); g.append(k, el('small', '', T('sending'))); $('.kosong', isi())?.remove(); isi().append(g); bawah(isi()); return g; };
+  if (f) {
+    const x = f.text, foto = f.photo, box = $('[data-ch-foto]', f), KD = 'chat:' + f.action; let pic = null;
+    const tinggi = () => { x.style.height = 'auto'; x.style.height = Math.min(x.scrollHeight + 2, 150) + 'px'; };
+    if (!x.value) x.value = sessionStorage.getItem(KD) || ''; tinggi();
+    x.addEventListener('input', () => { tinggi(); x.value ? sessionStorage.setItem(KD, x.value) : sessionStorage.removeItem(KD); });
+    // Enter hantar pada keyboard biasa. Di telefon, Enter buat baris baru.
+    x.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer: fine)').matches) { e.preventDefault(); f.requestSubmit(); } });
+    const buang = () => { pic = null; foto.value = ''; box.hidden = true; };
+    $('button', box).onclick = buang;
+    foto.addEventListener('change', async () => {
+      const file = foto.files[0]; if (!file) return;
+      try {
+        const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), r = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = el('canvas'); c.width = Math.round(bmp.width * r); c.height = Math.round(bmp.height * r);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height); pic = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85));
+        $('img', box).src = URL.createObjectURL(pic); box.hidden = false;
+      } catch { buang(); alert(T('This photo cannot be read. Choose another one.')); }
+    });
+    f.addEventListener('submit', e => {
+      e.preventDefault(); e.stopImmediatePropagation(); const teks = x.value.trim(), send = [];
+      if (pic) send.push([null, pic]); if (teks) send.push([teks]); if (!send.length) return x.focus();
+      buang(); x.value = ''; sessionStorage.removeItem(KD); tinggi(); x.focus();
+      let queue = Promise.resolve();
+      send.forEach(([s, p]) => {
+        const d = new FormData(); d.set('_token', f._token.value); d.set('token', uid()); p ? d.set('photo', p, 'gambar.jpg') : d.set('text', s);
+        const g = gelembung(s, p && URL.createObjectURL(p)), go = () => hantar(f, d, why => { if (!g.isConnected) isi().append(g); salah(g, why, go); }); queue = queue.then(go);
+      });
+    });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-ch-isi-teks]'); if (!b) return; b.closest('dialog').close(); x.value = (x.value.trim() ? x.value.trimEnd() + '\n' : '') + b.dataset.chIsiTeks; x.dispatchEvent(new Event('input')); x.focus(); });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-ch-ubah]'); if (!b) return; const p = $('#b-cepat'), baru = !b.dataset.tajuk; b.closest('dialog').close(); p.action = $('#b-cepat-buang').action = b.dataset.chUbah; p.elements._method.value = baru ? 'post' : 'put'; p.elements.title.value = b.dataset.tajuk; p.elements.text.value = b.dataset.teks; $('[data-ch-buang]').hidden = baru; open('p-cepat-ubah'); });
+  }
+  cht.parentNode.addEventListener('submit', e => {
+    const k = e.target; if (!k.matches('[data-ch-hantar], [data-ch-selesai]')) return; e.preventDefault(); e.stopPropagation(); const b = e.submitter || $('button', k); if (b.disabled) return;
+    const d = new FormData(k); if (b.name) d.set(b.name, b.value); if (d.has('token')) d.set('token', uid()); b.disabled = true; k.closest('dialog')?.close();
+    hantar(k, d, why => alert(why)).finally(() => b.disabled = false);
+  });
+}
 
 /* ---------- gambar: kecilkan dalam telefon dulu supaya muat naik laju ---------- */
 document.addEventListener('change', async e => {

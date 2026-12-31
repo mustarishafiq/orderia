@@ -180,7 +180,7 @@ class MarketDesk
             'phone' => str_contains($phone, '*') || $phone === '' ? (Str::limit($phone, 20, '') ?: ($o?->phone ?? '')) : Str::limit(telefon($phone), 20, ''),
             'address' => self::text($d['address'], 300), 'postcode' => self::text($d['postcode'], 10), 'city' => self::text($d['city'], 60), 'state' => self::text($d['state'], 40),
             'courier' => array_find_key(config('orderia.courier_words'), fn ($w) => $word !== '' && Str::contains($word, $w)) ?? 'market',
-            'ext_status' => $status, 'ext_package' => self::text($d['package'], 40), 'ship_by' => $at('due'),
+            'ext_buyer' => self::text($d['buyer'] ?? null, 40), 'ext_status' => $status, 'ext_package' => self::text($d['package'], 40), 'ship_by' => $at('due'),
             'arranged_at' => $arranged ? ($o?->arranged_at ?? now()) : null,
             'paid_at' => $status === 'UNPAID' ? null : ($o?->paid_at ?? $at('paid') ?? now()),
         ], fn ($v) => $v !== null) + ($status === 'UNPAID' ? ['paid_at' => null] : []) + ($d['package'] === '' ? ['ext_package' => null] : []) + ($o ? [] : ['note' => self::text($d['note'], 500)]);

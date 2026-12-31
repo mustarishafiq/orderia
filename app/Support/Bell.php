@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Chat;
 use App\Models\CourierLink;
 use App\Models\GatewayLink;
 use App\Models\Hook;
@@ -46,6 +47,7 @@ final class Bell
             'cod' => $sales ? CodDesk::late()->count() : 0,
             'loose' => $admin ? Listing::shown()->whereNull('product_id')->count() : 0,
             'unsent' => $sales ? self::unsent()->count() : 0,
+            'chats' => $sales && ChatDesk::shops()->exists() ? Chat::waiting()->count() : null,
             'invoice' => $l ? InvoiceDesk::todo($l) : null,
             'stuck' => $sales && (GatewayLink::mine() || Payment::exists()) ? Payment::stuck()->count() : null,
             'purchases' => $stock ? Purchase::late()->count() : 0,
@@ -172,7 +174,7 @@ final class Bell
     private static function label(string $k): string
     {
         return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'), 'hold.store' => __('Does not match Shopify'),
-            'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
+            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
             'pay.stuck' => __('Online payments to check'), 'cod' => __('Late COD money'), 'invoice.ask' => __('e-Invoice requests'), 'invoice.bad' => __('Rejected e-Invoices'), 'pay.in' => __('Paid online'), 'loose' => __('Marketplace products not matched')][$k] ?? '';
     }
 
@@ -207,6 +209,13 @@ final class Bell
         foreach ($say as $k => [$tone, $icon, $t]) {
             $o = $who[$last[$k] ?? 0] ?? null;
             $out[] = self::row("hold.$k", $tone, $icon, self::c($t, $b[$k]), $o ? __('Latest: #:n, :who', ['n' => $o->number, 'who' => $o->name]) : null, route('orders', ['tab' => 'hold', 'hold' => $k]), $b[$k], (int) $o?->id);
+        }
+        if ($n = $this->nums['chats']) {
+            // Bila ada yang dah lama menunggu, itu yang disebut dulu.
+            $late = Chat::waiting()->where('waiting_at', '<', now()->subHours(Chat::LATE))->count();
+            $new = Carbon::parse(Chat::waiting()->max('waiting_at'))->timestamp;
+            $out[] = $late ? self::row('chat.late', 'me', 'chat', self::c(__('1 buyer has waited over :h hours for an answer|:n buyers have waited over :h hours for an answer', ['h' => Chat::LATE]), $late), __('Slow answers lower the shop rating'), route('chats'), $late)
+                : self::row('chat', 'ku', 'chat', self::c(__('1 buyer chat to answer|:n buyer chats to answer'), $n), null, route('chats'), $n, $new);
         }
         if ($n = $this->nums['unsent']) {
             $out[] = self::row('message', 'ku', 'hantar', self::c(__('1 message was not sent|:n messages were not sent'), $n), __('The buyer has not been told yet'), route('messages'), $n, (int) self::unsent()->max('id'));

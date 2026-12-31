@@ -2,6 +2,7 @@
 
 namespace App\Support\Market;
 
+use App\Models\Chat;
 use App\Models\MarketShop;
 use App\Models\Order;
 use Closure;
@@ -28,6 +29,9 @@ abstract class Client
 
     /** Kedai sendiri, bukan marketplace: order jadi order biasa, dan courier dipilih di sini. */
     public const OWN = false;
+
+    /** Chat pembeli boleh dibaca dan dijawab di sini. */
+    public const CHAT = false;
 
     /** Jarak antara semakan caj, dalam saat. */
     public const FEE_GAP = 0;
@@ -122,6 +126,69 @@ abstract class Client
 
     /** @return array<string,int> nombor order => duit yang penjual terima, dalam sen */
     abstract public function payouts(array $sn): array;
+
+    /**
+     * Satu halaman perbualan, yang terbaru dulu.
+     *
+     * @return array{0:array<int,array{ext:string,buyer:?string,name:mixed,photo:mixed,at:int,unread:int,last:?string,open:bool}>,1:?string} dan penanda halaman seterusnya
+     */
+    public function chats(string $cursor = ''): array
+    {
+        return [[], null];
+    }
+
+    /**
+     * Satu halaman mesej, yang terbaru dulu. from: buyer, shop, auto atau system. kind: text, image, video, sticker, order, product, gone atau other.
+     *
+     * @return array{0:array<int,array{ext:string,from:string,kind:string,text:mixed,url:mixed,ref:mixed,at:int,why:mixed}>,1:?string}
+     */
+    public function chatMessages(Chat $c, string $cursor = ''): array
+    {
+        return [[], null];
+    }
+
+    /** Hantar text, image (isi fail JPG) atau order (nombor order). @return array{ext:string,chat:?string,url:?string} */
+    public function say(Chat $c, string $kind, string $what): array
+    {
+        throw new MarketError(__('Chat is not available for :m.', ['m' => static::title()]));
+    }
+
+    public function readChat(Chat $c): void {}
+
+    /** Mulakan chat daripada satu order. ext kosong bermaksud chat wujud selepas mesej pertama. @return array{ext:?string,buyer:?string} */
+    public function openChat(Order $o): array
+    {
+        throw new MarketError(__('Chat is not available for :m.', ['m' => static::title()]));
+    }
+
+    /** Bentuk satu mesej, dengan medan yang tiada diisi kosong. */
+    protected static function note(array $d): array
+    {
+        return $d + ['text' => null, 'url' => null, 'ref' => null, 'why' => null];
+    }
+
+    /** Medan pertama yang ada. Nama medan dalam isi chat tak sama antara jenis mesej. */
+    protected static function any(array $d, string ...$keys): mixed
+    {
+        foreach ($keys as $k) {
+            if (isset($d[$k]) && is_scalar($d[$k]) && $d[$k] !== '') {
+                return $d[$k];
+            }
+        }
+
+        return null;
+    }
+
+    /** Masa dalam saat, milisaat, mikrosaat atau nanosaat. */
+    protected static function secs(mixed $t): int
+    {
+        $t = is_numeric($t) ? (int) $t : 0;
+        while ($t > 99_999_999_999) {
+            $t = intdiv($t, 1000);
+        }
+
+        return $t;
+    }
 
     /** @return array<int|string,array|string|false> false bermaksud token ditolak */
     abstract protected function send(string $method, string $path, array $part, int $wait): array;

@@ -46,6 +46,7 @@ class ShopeeDemo
             'product/get_item_list' => ['response' => ['item' => $d['item_status'] === 'NORMAL' ? array_map(fn ($id) => ['item_id' => $id], array_keys(self::ITEMS)) : [], 'has_next_page' => false]],
             'product/get_item_base_info' => ['response' => ['item_list' => array_map(self::item(...), array_map('intval', explode(',', $d['item_id_list'])))]],
             'product/get_model_list' => ['response' => self::models($d['item_id'])],
+            'sellerchat/get_conversation_list', 'sellerchat/get_message', 'sellerchat/upload_image', 'sellerchat/send_message' => ChatDemo::shopee($path, $d, $s),
             default => ['response' => []],
         };
     }
@@ -81,7 +82,7 @@ class ShopeeDemo
         $pick = array_unique([[9001, 9002, 9003, 9001, 9005, 9006, 9004, 9003, 9002, 9001, 9007, 9006][$h % 12], ...(($h >> 5) % 3 === 0 ? [[9003, 9004, 9001][($h >> 7) % 3]] : [])]);
 
         return ['order_sn' => $sn, 'order_status' => $status, 'create_time' => $made->timestamp, 'pay_time' => $status === 'UNPAID' ? null : $made->timestamp + 60, 'ship_by_date' => $made->copy()->addDays(2)->endOfDay()->timestamp,
-            'message_to_seller' => $h % 11 === 0 ? 'Tolong balut elok-elok ya.' : '', 'buyer_username' => 'pembeli'.$h % 1000, 'shipping_carrier' => ['SPX Express', 'J&T Express', 'SPX Express', 'Standard Delivery'][$h % 4],
+            'message_to_seller' => $h % 11 === 0 ? 'Tolong balut elok-elok ya.' : '', 'buyer_username' => 'pembeli'.$h % 1000, 'buyer_user_id' => $h, 'shipping_carrier' => ['SPX Express', 'J&T Express', 'SPX Express', 'Standard Delivery'][$h % 4],
             'buyer_cancel_reason' => $status === 'IN_CANCEL' ? 'Tersalah pilih variasi' : '',
             'recipient_address' => ['name' => $name, 'phone' => '******'.sprintf('%02d', $h % 100), 'city' => $city, 'state' => $state, 'zipcode' => $zip, 'full_address' => "****** $zip $city, $state"],
             'package_list' => [['package_number' => 'PKG'.$h]],

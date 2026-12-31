@@ -46,6 +46,7 @@ class TikTokDemo
             'finance/202501/orders/{id}/statement_transactions' => ($o = Order::where('market_shop_id', $s->id)->where('ext', $id)->first()) ? ['settlement_amount' => number_format($o->total * .92 / 100, 2, '.', ''), 'sku_transactions' => [[]]] : [],
             'product/202502/products/search' => ['products' => $b['status'] === 'ACTIVATE' ? array_map(fn ($i) => ['id' => (string) $i], array_keys(self::ITEMS)) : [], 'next_page_token' => ''],
             'product/202309/products/{id}' => self::item((int) $id),
+            'customer_service/202309/conversations', 'customer_service/202309/conversations/{id}/messages', 'customer_service/202309/images/upload', 'customer_service/202606/conversations/{id}/messages' => ChatDemo::tiktok($path, $d, $s),
             default => [],
         };
     }
@@ -100,7 +101,7 @@ class TikTokDemo
         $pick = [8001 + $h % 6, ...(($h >> 5) % 3 === 0 ? [8001 + ($h >> 7) % 5] : []), ...(($h >> 3) % 2 ? [8001 + $h % 6] : [])];
         $awb = $o?->arranged_at ? self::awb($sn) : '';
 
-        return ['id' => $sn, 'status' => self::STATUS[$status] ?? ($status === 'ON_HOLD' ? 'ON_HOLD' : ($o?->arranged_at ? 'AWAITING_COLLECTION' : 'AWAITING_SHIPMENT')), 'is_buyer_request_cancel' => $status === 'IN_CANCEL', 'cancel_reason' => $status === 'IN_CANCEL' ? 'Jumpa harga lebih murah' : '',
+        return ['id' => $sn, 'user_id' => (string) $h, 'status' => self::STATUS[$status] ?? ($status === 'ON_HOLD' ? 'ON_HOLD' : ($o?->arranged_at ? 'AWAITING_COLLECTION' : 'AWAITING_SHIPMENT')), 'is_buyer_request_cancel' => $status === 'IN_CANCEL', 'cancel_reason' => $status === 'IN_CANCEL' ? 'Jumpa harga lebih murah' : '',
             'create_time' => $at, 'paid_time' => $at + 40, 'rts_sla_time' => $at + 2 * 86400, 'fulfillment_type' => 'FULFILLMENT_BY_SELLER', 'shipping_type' => 'TIKTOK', 'shipping_provider' => $h % 3 ? 'J&T Express' : 'Ninja Van', 'tracking_number' => $awb,
             'buyer_message' => $h % 9 === 0 ? 'Nak cepat sikit boleh?' : '', 'packages' => [['id' => "11$sn"]],
             // Semasa tempoh tunggu, TikTok belum beri alamat.

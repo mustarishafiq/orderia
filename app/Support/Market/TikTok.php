@@ -2,6 +2,7 @@
 
 namespace App\Support\Market;
 
+use App\Models\Chat;
 use App\Models\Order;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
@@ -21,6 +22,8 @@ class TikTok extends Client
 {
     public const MARKET = 'tiktok';
 
+    public const CHAT = true;
+
     public const FEE_GAP = 3300;
 
     private const API = 'https://open-api.tiktokglobalshop.com';
@@ -31,7 +34,7 @@ class TikTok extends Client
     private const STATUS = ['UNPAID' => 'UNPAID', 'ON_HOLD' => 'ON_HOLD', 'READY_TO_SHIP' => 'AWAITING_SHIPMENT', 'RETRY_SHIP' => 'PARTIALLY_SHIPPING', 'PROCESSED' => 'AWAITING_COLLECTION',
         'SHIPPED' => 'IN_TRANSIT', 'TO_CONFIRM_RECEIVE' => 'DELIVERED', 'COMPLETED' => 'COMPLETED', 'CANCELLED' => 'CANCELLED'];
 
-    private const TOPICS = ['ORDER_STATUS_CHANGE', 'CANCELLATION_STATUS_CHANGE', 'PACKAGE_UPDATE', 'RECIPIENT_ADDRESS_UPDATE', 'SELLER_DEAUTHORIZATION'];
+    private const TOPICS = ['ORDER_STATUS_CHANGE', 'CANCELLATION_STATUS_CHANGE', 'PACKAGE_UPDATE', 'RECIPIENT_ADDRESS_UPDATE', 'SELLER_DEAUTHORIZATION', 'NEW_MESSAGE'];
 
     /** Pembeli boleh batal tanpa tanya dalam sejam selepas bayar. */
     private const REGRET = 3600;
@@ -126,7 +129,7 @@ class TikTok extends Client
         $live = array_filter($lines, fn ($i) => ($i['display_status'] ?? '') !== 'CANCELLED');
         $packs = array_unique(array_filter(array_column($live, 'package_id'))) ?: array_filter(array_column($d['packages'] ?? [], 'id'));
 
-        return ['sn' => (string) ($d['id'] ?? ''), 'status' => $status, 'at' => (int) ($d['create_time'] ?? 0), 'paid' => $paid, 'due' => (int) ($d['rts_sla_time'] ?? 0),
+        return ['sn' => (string) ($d['id'] ?? ''), 'status' => $status, 'at' => (int) ($d['create_time'] ?? 0), 'paid' => $paid, 'due' => (int) ($d['rts_sla_time'] ?? 0), 'buyer' => $d['user_id'] ?? null,
             'name' => $a['name'] ?? null, 'phone' => $a['phone_number'] ?? null, 'address' => $a['full_address'] ?? null, 'postcode' => $a['postal_code'] ?? null, 'city' => $area['L2'] ?? null, 'state' => $area['L1'] ?? null,
             'carrier' => $d['shipping_provider'] ?? null, 'note' => $d['buyer_message'] ?? null, 'asked' => ($d['cancel_reason'] ?? '') ?: null, 'why' => $d['cancel_reason'] ?? null,
             // Beberapa parcel, atau courier sendiri, hanya boleh diatur di Seller Center.
@@ -302,6 +305,66 @@ class TikTok extends Client
         return $key !== '' && hash_equals(hash_hmac('sha256', config('services.tiktok.key').$body, $key), strtolower($sign));
     }
 
+    public function chats(string $cursor = ''): array
+    {
+        $r = $this->call('get', 'customer_service/202309/conversations', ['q' => array_filter(['page_size' => 20, 'page_token' => $cursor])])['data'] ?? [];
+
+        return [array_map(function ($c) {
+            $who = collect($c['participants'] ?? [])->firstWhere('role', 'BUYER') ?? [];
+            $m = $c['latest_message'] ?? [];
+
+            return ['ext' => (string) ($c['id'] ?? ''), 'buyer' => isset($who['user_id']) ? (string) $who['user_id'] : null, 'name' => $who['nickname'] ?? null, 'photo' => $who['avatar'] ?? null,
+                'at' => self::secs($m['create_time'] ?? $c['create_time'] ?? 0), 'unread' => (int) ($c['unread_count'] ?? 0), 'last' => (string) ($m['id'] ?? ''), 'open' => (bool) ($c['can_send_message'] ?? true)];
+        }, $r['conversations'] ?? []), ($r['next_page_token'] ?? '') ?: null];
+    }
+
+    public function chatMessages(Chat $c, string $cursor = ''): array
+    {
+        $r = $this->call('get', 'customer_service/202309/conversations/{id}/messages', ['id' => $c->ext, 'q' => array_filter(['page_size' => 10, 'page_token' => $cursor, 'locale' => 'ms-MY'])])['data'] ?? [];
+
+        return [array_map(self::message(...), array_values(array_filter($r['messages'] ?? [], fn ($m) => $m['is_visible'] ?? true))), ($r['next_page_token'] ?? '') ?: null];
+    }
+
+    private static function message(array $m): array
+    {
+        $in = json_decode((string) ($m['content'] ?? ''), true);
+        $in = is_array($in) ? $in : [];
+        $type = (string) ($m['type'] ?? '');
+        $kind = ['TEXT' => 'text', 'IMAGE' => 'image', 'VIDEO' => 'video', 'EMOTICONS' => 'sticker', 'ORDER_CARD' => 'order', 'LOGISTICS_CARD' => 'order', 'RETURN_REFUND_CARD' => 'order', 'BUYER_ENTER_FROM_ORDER' => 'order',
+            'PRODUCT_CARD' => 'product', 'BUYER_ENTER_FROM_PRODUCT' => 'product', 'ALLOCATED_SERVICE' => 'text', 'NOTIFICATION' => 'text', 'BUYER_ENTER_FROM_TRANSFER' => 'text'][$type] ?? 'other';
+
+        return self::note(['ext' => (string) ($m['id'] ?? ''), 'from' => match (true) {
+            // Pembeli hanya membuka chat dari halaman order atau produk, belum tulis apa-apa.
+            str_starts_with($type, 'BUYER_ENTER'), in_array($type, ['ALLOCATED_SERVICE', 'NOTIFICATION'], true) => 'system',
+            default => ['BUYER' => 'buyer', 'CUSTOMER_SERVICE' => 'shop', 'SHOP' => 'auto', 'ROBOT' => 'auto'][$m['sender']['role'] ?? ''] ?? 'system',
+        }, 'kind' => $kind, 'text' => self::any($in, 'content'), 'url' => self::any($in, 'url'), 'ref' => $kind === 'order' ? self::any($in, 'order_id') : self::any($in, 'product_id'), 'at' => self::secs($m['create_time'] ?? 0)]);
+    }
+
+    public function say(Chat $c, string $kind, string $what): array
+    {
+        $in = $kind === 'order' ? ['order_id' => $what] : ['content' => $what];
+        if ($kind === 'image') {
+            $d = $this->call('post', 'customer_service/202309/images/upload', ['_file' => $what], 45)['data'] ?? [];
+            $in = ['url' => (string) ($d['url'] ?? ''), 'width' => (int) ($d['width'] ?? 0), 'height' => (int) ($d['height'] ?? 0)];
+            $in['url'] === '' && throw new MarketError(self::silent());
+        }
+        $r = $this->call('post', 'customer_service/202606/conversations/{id}/messages', ['id' => $c->ext, 'b' => ['type' => ['text' => 'TEXT', 'image' => 'IMAGE', 'order' => 'ORDER_CARD'][$kind], 'content' => json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'sender_role' => 'CUSTOMER_SERVICE']])['data'] ?? [];
+
+        return ['ext' => (string) ($r['message_id'] ?? ''), 'chat' => null, 'url' => $in['url'] ?? null];
+    }
+
+    public function readChat(Chat $c): void
+    {
+        $this->call('post', 'customer_service/202309/conversations/{id}/messages/read', ['id' => $c->ext]);
+    }
+
+    public function openChat(Order $o): array
+    {
+        $who = $o->ext_buyer ?? throw new MarketError(__('Update this order first, then try again.'));
+
+        return ['ext' => (string) ($this->call('post', 'customer_service/202309/conversations', ['b' => ['buyer_user_id' => $who]])['data']['conversation_id'] ?? throw new MarketError(self::silent())), 'buyer' => $who];
+    }
+
     protected function pretend(string $path, array $data): array
     {
         return ['code' => 0, 'data' => TikTokDemo::answer($path, $data, $this->shop)];
@@ -319,8 +382,13 @@ class TikTok extends Client
     {
         $path = '/'.str_replace('{id}', rawurlencode((string) ($d['id'] ?? '')), $path);
         $q = array_filter(['app_key' => config('services.tiktok.key'), 'timestamp' => time(), 'shop_cipher' => $cipher]) + ($d['q'] ?? []);
-        $body = $method === 'get' ? '' : json_encode(($d['b'] ?? []) ?: (object) [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $file = $d['_file'] ?? null;
+        $body = $method === 'get' || $file !== null ? '' : json_encode(($d['b'] ?? []) ?: (object) [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $url = self::API.$path.'?'.http_build_query($q + ['sign' => self::sign($path, $q, $body)]);
+        if ($file !== null) {
+            // Isi fail tak ditandatangani.
+            return $http->withHeaders(['x-tts-access-token' => $token])->withoutRedirecting()->connectTimeout(8)->timeout($wait)->attach('data', $file, 'gambar.jpg')->post($url);
+        }
         $http = $http->withHeaders(['x-tts-access-token' => $token, 'Content-Type' => 'application/json'])->withoutRedirecting()->connectTimeout(8)->timeout($wait);
 
         return $body === '' ? $http->get($url) : $http->withBody($body, 'application/json')->{$method}($url);

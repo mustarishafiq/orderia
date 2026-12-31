@@ -34,6 +34,7 @@
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
+- **Buyer chats from Shopee, TikTok Shop and Lazada in one inbox.** The buyer who has waited longest comes first, next to their orders. Answer with text, photos, an order card or a saved quick reply, or start a chat from the order page. Chats left waiting over 8 hours raise an alert.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled, and when an e-Invoice is ready or needs a correction. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
@@ -91,6 +92,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Choosing a courier for each order](docs/courier.png)
 
 ![Connected marketplace shops](docs/shops.png)
+
+![Answering buyers from every marketplace](docs/chats.png)
 
 ![Arranging marketplace orders](docs/marketplace.png)
 
@@ -385,7 +388,7 @@ Old orders count towards each customer's total. Reports only mention them in a s
 
 Open Settings, Export all data. An admin makes one zip in the background with an Excel file each for orders, products, customers, old orders, purchases and money, a folder of product photos named by SKU, and payment receipts. Photos can be left out. The products, customers and old orders files use the same columns as the import, so they can go straight back in, up to 5,000 rows a file.
 
-Downloading asks for the current password and is written to the activity log. Only the newest file is kept, in `storage/app/private/exports`, and it is deleted after 3 days. Staff passwords, connection keys, messages sent to buyers and the activity log are not included. A shop whose plan has ended can still make and download its file.
+Downloading asks for the current password and is written to the activity log. Only the newest file is kept, in `storage/app/private/exports`, and it is deleted after 3 days. Staff passwords, connection keys, messages sent to buyers, marketplace chats and the activity log are not included. A shop whose plan has ended can still make and download its file.
 
 ![Export all data](docs/export.png)
 
@@ -508,6 +511,26 @@ For a real shop:
 
 Requests, answers and signatures follow the Lazada Open Platform documentation as of December 2026. Everything has been tested against simulated answers, not yet with a live shop.
 
+## Answer buyer chats
+
+Buyer chats use the same marketplace connections as orders. There is nothing to connect twice, but each marketplace gives chat access separately, and a shop connected before that has to connect again.
+
+| Marketplace | What to ask for |
+| --- | --- |
+| Shopee | The chat (sellerchat) permission for your app. In the push settings, turn on the chat message push. |
+| TikTok Shop | The Customer Service permission (`seller.customer_service`). TikTok reviews it before it works. New shops then get chat news by push; shops connected earlier have to connect again. |
+| Lazada | The instant messaging (IM) permission for your app. No chat push was found in its documentation, so chats are fetched every minute. |
+
+`chats:sync` runs every minute from the scheduler. The first run brings in chats from the last 14 days. If a marketplace refuses, the reason is shown above the inbox and orders carry on as usual.
+
+- Anyone who can enter orders can read and answer chats. Outside agents and store staff cannot.
+- A chat counts as answered once a person replies, or when Done is pressed. The marketplace's automatic replies do not count.
+- If a message fails, it stays in the chat with the reason and can be sent again. Orderia first checks that it did not arrive after all.
+- Videos, stickers and vouchers can be seen or are named, but not sent. TikTok Shop decides when a chat may be started: usually an order in the last 60 days or a chat in the last 30.
+- Trial shops come with made-up chats, and the buyers answer back.
+
+TikTok Shop and Lazada requests follow their documentation as of December 2026. Shopee keeps its chat documentation for approved partners, so that part is based on public third-party sources and has to be checked before you rely on it. Everything has been tested against simulated answers, not yet with a live shop.
+
 ## Connect Shopify
 
 `SHOPIFY_DEMO=true` in `.env` turns on trial mode, the same way as Shopee.
@@ -562,7 +585,7 @@ Each person turns these on for themselves: open the bell, then the settings icon
 
 | What | When |
 | --- | --- |
-| Urgent alerts: a marketplace, courier, WhatsApp, payment or MyInvois connection is lost, stock runs out, a buyer wants to cancel, a payment does not fit its order | Within five minutes, at most once every three hours for the same thing |
+| Urgent alerts: a marketplace, courier, WhatsApp, payment or MyInvois connection is lost, stock runs out, a buyer wants to cancel or has waited over 8 hours for a chat answer, a payment does not fit its order | Within five minutes, at most once every three hours for the same thing |
 | New orders and online payments (phone only) | Grouped, at most once every 30 minutes |
 | Morning summary: yesterday's orders and sales, and what needs doing | 8 am |
 

@@ -23,7 +23,7 @@ class MarketShop extends Model
     protected function casts(): array
     {
         return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'cipher' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean', 'tell' => 'boolean', 'places' => 'array']
-            + array_fill_keys(['expires_at', 'relogin_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
+            + array_fill_keys(['expires_at', 'relogin_at', 'broken_at', 'since', 'synced_at', 'listed_at', 'chat_at', 'chat_try_at'], 'datetime');
     }
 
     public function warehouse(): BelongsTo

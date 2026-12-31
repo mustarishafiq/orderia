@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\BillingLink;
+use App\Models\ChatReply;
 use App\Models\Coupon;
 use App\Models\CourierLink;
 use App\Models\CourierRule;
@@ -31,6 +32,7 @@ use App\Models\WhatsAppLink;
 use App\Support\AutoDesk;
 use App\Support\BillDesk;
 use App\Support\BuyerDesk;
+use App\Support\ChatDesk;
 use App\Support\CodDesk;
 use App\Support\Commission;
 use App\Support\InvoiceAsk;
@@ -232,6 +234,12 @@ class DatabaseSeeder extends Seeder
             $s = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => $m, 'ext' => "demo-$team->id", 'claim' => "$m:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()]);
             MarketDesk::sync($s, true);
             OrderDesk::advance(Order::where('market_shop_id', $s->id)->toArrange()->orderBy('id')->limit($m === 'shopee' ? 5 : 3)->pluck('id'), 'new', $u['hakim']);
+        }
+        foreach (ChatDesk::shops()->get() as $k) {
+            ChatDesk::pull($k, true);
+        }
+        foreach ([['Bila pos', 'Hai {nama}! Order {order} akan keluar hari ini sebelum pukul 5 petang.'], ['Nombor tracking', 'Hai {nama}, nombor tracking order {order} ialah {tracking}.'], ['Barang rosak', 'Maaf atas masalah ni. Boleh hantar gambar barang dan kotaknya? Kami akan gantikan.']] as [$a, $b]) {
+            ChatReply::create(['title' => $a, 'text' => $b]);
         }
         // Kedai Shopify. Satu order ditukar pembeli selepas labelnya dicetak.
         $sf = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => 'shopify', 'ext' => "demo-$team->id", 'claim' => "shopify:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()] + ShopifyDemo::PLACE);

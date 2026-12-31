@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketShop;
+use App\Support\ChatDesk;
 use App\Support\Market\Lazada;
 use App\Support\Market\MarketError;
 use App\Support\Market\Shopee;
@@ -14,6 +15,7 @@ use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /** Berita order terus daripada marketplace. Jawab dulu, kemudian baru ambil butiran order. */
@@ -21,7 +23,12 @@ class MarketWebhook extends Controller
 {
     private const SHOPEE_OFF = 2;
 
+    private const SHOPEE_CHAT = 10;
+
     private const TIKTOK_OFF = 6;
+
+    /** Perbualan baru dan mesej baru. */
+    private const TIKTOK_CHAT = [13, 14];
 
     /** Order dan nombor tracking. */
     private const SHOPEE_ORDER = [3, 4];
@@ -32,7 +39,7 @@ class MarketWebhook extends Controller
         $d = is_array($r->json('data')) ? $r->json('data') : [];
         $code = $r->json('code');
 
-        return $this->news('shopee', $r->json('shop_id') ?? $d['shop_id'] ?? null, $code === self::SHOPEE_OFF, in_array($code, self::SHOPEE_ORDER, true) ? ($d['ordersn'] ?? $d['order_sn'] ?? null) : null);
+        return $this->news('shopee', $r->json('shop_id') ?? $d['shop_id'] ?? null, $code === self::SHOPEE_OFF, in_array($code, self::SHOPEE_ORDER, true) ? ($d['ordersn'] ?? $d['order_sn'] ?? null) : null, $code === self::SHOPEE_CHAT);
     }
 
     public function tiktok(Request $r): Response
@@ -42,7 +49,7 @@ class MarketWebhook extends Controller
         // Berita parcel boleh melibatkan beberapa order yang digabung.
         $sn = $d['order_id'] ?? collect($d['package_list'] ?? [])->pluck('order_id_list')->flatten()->all();
 
-        return $this->news('tiktok', $r->json('shop_id'), $r->json('type') === self::TIKTOK_OFF, $sn);
+        return $this->news('tiktok', $r->json('shop_id'), $r->json('type') === self::TIKTOK_OFF, $sn, in_array($r->json('type'), self::TIKTOK_CHAT, true));
     }
 
     public function lazada(Request $r): Response
@@ -76,7 +83,7 @@ class MarketWebhook extends Controller
         return $this->news('shopify', $all->whereNotNull('claim')->value('ext'), $topic === 'app/uninstalled', str_starts_with($topic, 'orders/') ? (string) $r->input('id') : null);
     }
 
-    private function news(string $market, mixed $id, bool $off, mixed $sn): Response
+    private function news(string $market, mixed $id, bool $off, mixed $sn, bool $chat = false): Response
     {
         $s = is_numeric($id) ? MarketShop::withoutGlobalScope('team')->where('claim', "$market:$id")->first() : null;
         if (! $s) {
@@ -92,6 +99,18 @@ class MarketWebhook extends Controller
                     MarketDesk::fetch($s, array_slice($sn, 0, 50));
                 } catch (MarketError) {
                     // Pusingan berjadual akan ambil order ni.
+                }
+            });
+        }
+
+        // Beberapa mesej serentak cukup dibaca sekali. Yang terlepas diambil oleh pusingan berjadual.
+        if ($chat && $s->works() && ! Sub::shut($s->team_id) && Cache::add("chat-news-$s->id", 1, 8)) {
+            app()->terminating(function () use ($s) {
+                app(Tenant::class)->id = $s->team_id;
+                try {
+                    ChatDesk::pull($s);
+                } catch (MarketError) {
+                    // Sebabnya dah disimpan pada kedai.
                 }
             });
         }

@@ -2,6 +2,7 @@
 
 namespace App\Support\Market;
 
+use App\Models\Chat;
 use App\Models\Order;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
@@ -21,11 +22,13 @@ class Shopee extends Client
 {
     public const MARKET = 'shopee';
 
+    public const CHAT = true;
+
     private const LIVE = ['https://partner.shopeemobile.com', 'https://open.shopee.com/auth'];
 
     private const SANDBOX = ['https://openplatform.sandbox.test-stable.shopee.sg', 'https://open.sandbox.test-stable.shopee.com/auth'];
 
-    private const DETAIL = 'buyer_username,recipient_address,item_list,pay_time,buyer_cancel_reason,cancel_by,cancel_reason,package_list,shipping_carrier,payment_method,total_amount';
+    private const DETAIL = 'buyer_user_id,buyer_username,recipient_address,item_list,pay_time,buyer_cancel_reason,cancel_by,cancel_reason,package_list,shipping_carrier,payment_method,total_amount';
 
     public static function configured(): bool
     {
@@ -78,7 +81,7 @@ class Shopee extends Client
         $a = $d['recipient_address'] ?? [];
         $p = $d['package_list'][0] ?? [];
 
-        return ['sn' => (string) ($d['order_sn'] ?? ''), 'status' => (string) ($d['order_status'] ?? ''), 'at' => (int) ($d['create_time'] ?? 0), 'paid' => (int) ($d['pay_time'] ?? 0), 'due' => (int) ($d['ship_by_date'] ?? 0),
+        return ['sn' => (string) ($d['order_sn'] ?? ''), 'status' => (string) ($d['order_status'] ?? ''), 'at' => (int) ($d['create_time'] ?? 0), 'paid' => (int) ($d['pay_time'] ?? 0), 'due' => (int) ($d['ship_by_date'] ?? 0), 'buyer' => $d['buyer_user_id'] ?? null,
             'name' => self::text($a['name'] ?? null, 100) ?? $d['buyer_username'] ?? null, 'phone' => $a['phone'] ?? null, 'address' => $a['full_address'] ?? null, 'postcode' => $a['zipcode'] ?? null, 'city' => $a['city'] ?? null, 'state' => $a['state'] ?? null,
             'carrier' => ($d['shipping_carrier'] ?? '') ?: ($p['shipping_carrier'] ?? null), 'package' => $p['package_number'] ?? null, 'note' => $d['message_to_seller'] ?? null, 'asked' => $d['buyer_cancel_reason'] ?? null, 'why' => $d['cancel_reason'] ?? null,
             'items' => array_map(fn ($i) => ['item_id' => $i['item_id'] ?? 0, 'model_id' => $i['model_id'] ?? 0, 'name' => $i['item_name'] ?? null, 'variant' => $i['model_name'] ?? null, 'sku' => ($i['model_sku'] ?? '') ?: ($i['item_sku'] ?? null),
@@ -268,6 +271,62 @@ class Shopee extends Client
         return $key !== '' && hash_equals(hash_hmac('sha256', "$url|$body", $key), strtolower($sign));
     }
 
+    /** Penanda halaman: masa mesej terakhir dalam nanosaat. "older" bermula dari yang terbaru. */
+    public function chats(string $cursor = ''): array
+    {
+        $r = $this->call('get', 'sellerchat/get_conversation_list', ['direction' => 'older', 'type' => 'all', 'page_size' => 50] + ($cursor === '' ? [] : ['next_timestamp_nano' => $cursor]))['response'] ?? [];
+        $page = $r['page_result'] ?? [];
+        $next = (string) (is_array($page['next_cursor'] ?? null) ? self::any($page['next_cursor'], 'next_message_time_nano') : ($page['next_cursor'] ?? ''));
+
+        return [array_map(fn ($c) => ['ext' => (string) ($c['conversation_id'] ?? ''), 'buyer' => isset($c['to_id']) ? (string) $c['to_id'] : null, 'name' => $c['to_name'] ?? null, 'photo' => $c['to_avatar'] ?? null,
+            'at' => self::secs($c['last_message_timestamp'] ?? 0), 'unread' => (int) ($c['unread_count'] ?? 0), 'last' => (string) ($c['latest_message_id'] ?? ''), 'open' => true], $r['conversations'] ?? []),
+            ($page['more'] ?? false) && ! in_array($next, ['', '0', $cursor], true) ? $next : null];
+    }
+
+    public function chatMessages(Chat $c, string $cursor = ''): array
+    {
+        $r = $this->call('get', 'sellerchat/get_message', ['conversation_id' => $c->ext, 'page_size' => 25] + ($cursor === '' ? [] : ['offset' => $cursor]))['response'] ?? [];
+        $next = (string) ($r['page_result']['next_offset'] ?? '');
+
+        return [array_map(function ($m) use ($c) {
+            $in = is_array($m['content'] ?? null) ? $m['content'] : [];
+            $type = (string) ($m['message_type'] ?? '');
+            $kind = ['text' => 'text', 'image' => 'image', 'image_with_text' => 'image', 'video' => 'video', 'sticker' => 'sticker', 'order' => 'order', 'item' => 'product'][$type] ?? 'other';
+
+            return self::note(['ext' => (string) ($m['message_id'] ?? ''), 'from' => match (true) {
+                $type === 'notification' => 'system',
+                (string) ($m['from_id'] ?? '') === $c->buyer => 'buyer',
+                default => 'shop',
+            }, 'kind' => in_array($m['status'] ?? '', ['recalled', 'deleted'], true) ? 'gone' : $kind, 'text' => self::any($in, 'text'), 'url' => self::any($in, 'url', 'image_url', 'video_url', 'thumb_url'),
+                'ref' => $kind === 'order' ? self::any($in, 'order_sn') : ($kind === 'product' ? self::any($in, 'item_id') : null), 'at' => self::secs($m['created_timestamp'] ?? 0)]);
+        }, $r['messages'] ?? []), in_array($next, ['', '0', $cursor], true) ? null : $next];
+    }
+
+    public function say(Chat $c, string $kind, string $what): array
+    {
+        $url = null;
+        if ($kind === 'image') {
+            $url = (string) ($this->call('post', 'sellerchat/upload_image', ['_file' => $what], 45)['response']['url'] ?? '');
+            $url === '' && throw new MarketError(self::silent());
+        }
+        $r = $this->call('post', 'sellerchat/send_message', ['to_id' => (int) $c->buyer, 'message_type' => $kind, 'content' => match ($kind) {
+            'image' => ['image_url' => $url], 'order' => ['order_sn' => $what], default => ['text' => $what],
+        }])['response'] ?? [];
+
+        return ['ext' => (string) ($r['message_id'] ?? ''), 'chat' => isset($r['conversation_id']) ? (string) $r['conversation_id'] : null, 'url' => $url];
+    }
+
+    public function readChat(Chat $c): void
+    {
+        $this->call('post', 'sellerchat/read_conversation', ['conversation_id' => (int) $c->ext, 'last_read_message_id' => (string) $c->last_ext]);
+    }
+
+    /** Shopee tiada langkah buka chat. Mesej pertama kepada pembeli yang memulakannya. */
+    public function openChat(Order $o): array
+    {
+        return ['ext' => null, 'buyer' => $o->ext_buyer ?? throw new MarketError(__('Update this order first, then try again.'))];
+    }
+
     protected function pretend(string $path, array $data): array
     {
         return ShopeeDemo::answer($path, $data, $this->shop);
@@ -289,6 +348,10 @@ class Shopee extends Client
         };
         $got = Http::pool(fn (Pool $p) => array_map(function ($k, $d) use ($p, $method, $url, $wait) {
             $q = $p->as((string) $k)->acceptJson()->asJson()->withoutRedirecting()->connectTimeout(8)->timeout($wait);
+
+            if (isset($d['_file'])) {
+                return $p->as((string) $k)->acceptJson()->withoutRedirecting()->connectTimeout(8)->timeout($wait)->attach('file', $d['_file'], 'gambar.jpg')->post($url([]));
+            }
 
             return $method === 'get' ? $q->get($url($d)) : $q->post($url([]), $d);
         }, array_keys($part), $part));

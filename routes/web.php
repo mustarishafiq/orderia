@@ -8,6 +8,7 @@ use App\Http\Controllers\AutomationController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\BundleController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CodController;
 use App\Http\Controllers\CommissionController;
 use App\Http\Controllers\CourierLinkController;
@@ -222,6 +223,16 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('counter/shifts/{shift}/print', [TillController::class, 'sheet'])->whereNumber('shift')->name('counter.print');
             Route::get('orders/{order}/receipt', [TillController::class, 'receipt'])->whereNumber('order')->name('counter.receipt');
 
+            Route::get('chats', [ChatController::class, 'index'])->name('chats');
+            Route::post('chats/refresh', [ChatController::class, 'refresh'])->middleware('throttle:12,1')->name('chats.refresh');
+            Route::post('chats/replies', [ChatController::class, 'save'])->name('chats.replies');
+            Route::put('chats/replies/{reply}', [ChatController::class, 'save'])->name('chats.replies.save');
+            Route::delete('chats/replies/{reply}', [ChatController::class, 'drop']);
+            Route::post('chats/orders/{order}', [ChatController::class, 'open'])->middleware('throttle:30,1')->name('chats.open');
+            Route::get('chats/{chat}', [ChatController::class, 'index'])->whereNumber('chat')->name('chats.show');
+            Route::post('chats/{chat}', [ChatController::class, 'reply'])->whereNumber('chat')->middleware('throttle:60,1')->name('chats.reply');
+            Route::post('chats/{chat}/done', [ChatController::class, 'done'])->whereNumber('chat')->name('chats.done');
+            Route::post('chats/{chat}/again/{message}', [ChatController::class, 'again'])->whereNumber('chat')->middleware('throttle:60,1')->name('chats.again');
             Route::get('messages', [MessageController::class, 'index'])->name('messages');
             Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');
             Route::post('messages/{message}/again', [MessageController::class, 'again'])->middleware('throttle:60,1')->name('messages.again');

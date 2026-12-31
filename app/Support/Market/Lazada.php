@@ -2,6 +2,7 @@
 
 namespace App\Support\Market;
 
+use App\Models\Chat;
 use App\Models\Order;
 use Closure;
 use Illuminate\Http\Client\ConnectionException;
@@ -19,6 +20,11 @@ use Illuminate\Support\Facades\Http;
 class Lazada extends Client
 {
     public const MARKET = 'lazada';
+
+    public const CHAT = true;
+
+    /** Nombor templat mesej => jenis. */
+    private const CARD = [1 => 'text', 3 => 'image', 4 => 'sticker', 6 => 'video', 10006 => 'product', 10007 => 'order'];
 
     public const FEE_GAP = 3300;
 
@@ -153,7 +159,7 @@ class Lazada extends Client
         return ['sn' => (string) $d['order_id'], 'status' => self::state($lines), 'at' => self::time($d['created_at'] ?? null), 'paid' => self::time($one['payment_time'] ?? null), 'due' => self::time($one['sla_time_stamp'] ?? null),
             'name' => trim(($a['first_name'] ?? '').' '.($a['last_name'] ?? '')) ?: ($d['customer_first_name'] ?? null), 'phone' => ($a['phone'] ?? '') ?: ($a['phone2'] ?? null),
             'address' => implode(', ', array_filter(array_unique([$a['address1'] ?? '', ($a['address5'] ?? '') === $zip ? '' : ($a['address5'] ?? ''), trim("$zip $city"), $a['address3'] ?? '']))), 'postcode' => $zip, 'city' => $city, 'state' => $a['address3'] ?? null,
-            'carrier' => $one['shipment_provider'] ?? null, 'note' => ($d['buyer_note'] ?? '') ?: ($d['remarks'] ?? null), 'asked' => $why, 'why' => $why, 'package' => count($packs) === 1 ? (string) $packs[0] : '',
+            'carrier' => $one['shipment_provider'] ?? null, 'buyer' => $one['buyer_id'] ?? null, 'note' => ($d['buyer_note'] ?? '') ?: ($d['remarks'] ?? null), 'asked' => $why, 'why' => $why, 'package' => count($packs) === 1 ? (string) $packs[0] : '',
             'items' => array_map(self::item(...), $lines)];
     }
 
@@ -396,6 +402,67 @@ class Lazada extends Client
         return $key !== '' && hash_equals(hash_hmac('sha256', config('services.lazada.key').$body, $key), strtolower($sign));
     }
 
+    /** Penanda halaman: masa mula dan id chat terakhir. */
+    public function chats(string $cursor = ''): array
+    {
+        [$at, $id] = explode('|', $cursor ?: now()->getTimestampMs().'|', 2);
+        $r = $this->call('get', 'im/session/list', array_filter(['start_time' => $at, 'page_size' => 20, 'last_session_id' => $id]))['data'] ?? [];
+
+        return [array_map(fn ($c) => ['ext' => (string) ($c['session_id'] ?? ''), 'buyer' => isset($c['buyer_id']) ? (string) $c['buyer_id'] : null, 'name' => $c['title'] ?? null, 'photo' => $c['head_url'] ?? null,
+            'at' => self::secs($c['last_message_time'] ?? 0), 'unread' => (int) ($c['unread_count'] ?? 0), 'last' => (string) ($c['last_message_id'] ?? ''), 'open' => true], $r['session_list'] ?? []), self::further($r, 'last_session_id', $cursor)];
+    }
+
+    private static function further(array $r, string $id, string $was): ?string
+    {
+        $next = ($r['next_start_time'] ?? '').'|'.($r[$id] ?? '');
+
+        return self::yes($r['has_more'] ?? false) && ! empty($r['next_start_time']) && $next !== $was ? $next : null;
+    }
+
+    public function chatMessages(Chat $c, string $cursor = ''): array
+    {
+        [$at, $id] = explode('|', $cursor ?: now()->getTimestampMs().'|', 2);
+        $r = $this->call('get', 'im/message/list', array_filter(['session_id' => $c->ext, 'start_time' => $at, 'page_size' => 20, 'last_message_id' => $id]))['data'] ?? [];
+
+        return [array_map(function ($m) {
+            $in = json_decode((string) ($m['content'] ?? ''), true);
+            $in = is_array($in) ? $in : ['txt' => $m['content'] ?? null];
+            $kind = self::CARD[(int) ($m['template_id'] ?? 0)] ?? 'other';
+
+            return self::note(['ext' => (string) ($m['message_id'] ?? ''), 'from' => match (true) {
+                (int) ($m['type'] ?? 1) === 2 => 'system',
+                (int) ($m['from_account_type'] ?? 0) === 1 => 'buyer',
+                default => self::yes($m['auto_reply'] ?? false) ? 'auto' : 'shop',
+            }, 'kind' => (int) ($m['status'] ?? 0) === 1 ? 'gone' : $kind, 'text' => self::any($in, 'txt', 'text', 'title'), 'url' => self::any($in, 'imgUrl', 'img_url', 'videoUrl', 'video_url', 'url'),
+                'ref' => $kind === 'order' ? self::any($in, 'orderId', 'order_id') : self::any($in, 'itemId', 'item_id'), 'at' => self::secs($m['send_time'] ?? 0), 'why' => ($m['process_msg'] ?? '') ?: null]);
+        }, $r['message_list'] ?? []), self::further($r, 'last_message_id', $cursor)];
+    }
+
+    public function say(Chat $c, string $kind, string $what): array
+    {
+        $in = $kind === 'order' ? ['order_id' => $what] : ['txt' => $what];
+        if ($kind === 'image') {
+            [$w, $h] = getimagesizefromstring($what) ?: [0, 0];
+            $in = ['img_url' => (string) ($this->call('post', 'image/upload', ['_file' => $what], 45)['data']['image']['url'] ?? ''), 'width' => $w, 'height' => $h];
+            $in['img_url'] === '' && throw new MarketError(self::silent());
+        }
+        $r = $this->call('post', 'im/message/send', ['session_id' => $c->ext, 'template_id' => array_search($kind, self::CARD, true)] + $in)['data'] ?? [];
+
+        return ['ext' => (string) ($r['message_id'] ?? ''), 'chat' => null, 'url' => $in['img_url'] ?? null];
+    }
+
+    public function readChat(Chat $c): void
+    {
+        $this->call('post', 'im/session/read', ['session_id' => $c->ext, 'last_read_message_id' => (string) $c->last_ext]);
+    }
+
+    public function openChat(Order $o): array
+    {
+        $r = $this->call('post', 'im/session/open', ['order_id' => $o->ext]);
+
+        return ['ext' => (string) (self::any($r, 'session_id') ?? self::any(is_array($r['data'] ?? null) ? $r['data'] : [], 'session_id') ?? throw new MarketError(self::silent())), 'buyer' => null];
+    }
+
     protected function pretend(string $path, array $data): array
     {
         return ['code' => '0'] + LazadaDemo::answer($path, $data, $this->shop);
@@ -412,8 +479,14 @@ class Lazada extends Client
     private static function ask(mixed $http, string $method, string $path, array $d, ?string $token, int $wait, string $host = self::API): mixed
     {
         $q = array_filter(['app_key' => config('services.lazada.key'), 'access_token' => $token, 'sign_method' => 'sha256', 'timestamp' => (string) now()->getTimestampMs()]);
+        // Isi fail tak ditandatangani.
+        $file = $d['_file'] ?? null;
+        unset($d['_file']);
         $q['sign'] = self::sign("/$path", $q + $d);
         $http = $http->withoutRedirecting()->connectTimeout(8)->timeout($wait);
+        if ($file !== null) {
+            return $http->attach('image', $file, 'gambar.jpg')->post("$host/$path?".http_build_query($q));
+        }
 
         return $method === 'get' ? $http->get("$host/$path?".http_build_query($q + $d)) : $http->asForm()->post("$host/$path?".http_build_query($q), $d);
     }
@@ -437,6 +510,8 @@ class Lazada extends Client
 
         return match (true) {
             $code === '0' && is_array($in) && isset($in['success']) && ! self::yes($in['success']) => self::said((string) (($in['error_msg'] ?? '') ?: ($in['error_code'] ?? '-'))),
+            // Jawapan chat simpan hasilnya di luar.
+            $code === '0' && isset($j['success']) && ! self::yes($j['success']) => self::said((string) (($j['err_message'] ?? '') ?: ($j['err_code'] ?? '-'))),
             $code === '0' => $j,
             $code === 'IllegalAccessToken' => false,
             $code === '901', (bool) preg_match('/CallLimit/i', $code), (bool) preg_match('/too frequent|frequency exceeds/i', $say) => self::busy(),

@@ -49,6 +49,7 @@ class LazadaDemo
             'order/reverse/cancel/create', 'order/reverse/cancel/seller/decide' => self::drop($d, $s),
             'finance/transaction/details/get' => ['data' => ($o = $of($d['trade_order_id'])) ? [['amount' => number_format($o->total / 100, 2, '.', ''), 'paid_status' => 'Yes'], ['amount' => number_format(-$o->total * .07 / 100, 2, '.', ''), 'paid_status' => 'Yes']] : []],
             'products/get' => ['data' => ['products' => $d['filter'] === 'live' && empty($d['offset']) ? array_map(self::item(...), array_keys(self::ITEMS)) : []]],
+            'im/session/list', 'im/message/list', 'im/message/send', 'im/session/open', 'image/upload' => ChatDemo::lazada($path, $d, $s),
             default => ['data' => []],
         };
     }
@@ -107,7 +108,7 @@ class LazadaDemo
         return array_map(function ($id, $n) use ($sn, $h, $at, $status, $real) {
             [$name, , $v, $sku, $rm] = self::ITEMS[$id];
 
-            return ['order_item_id' => $sn.$n, 'order_id' => $sn, 'shop_sku' => "{$id}_MY-{$id}1", 'sku_id' => "{$id}1", 'sku' => $sku, 'name' => $name, 'variation' => $v, 'item_price' => $rm, 'voucher_seller' => 0, 'status' => $real,
+            return ['order_item_id' => $sn.$n, 'order_id' => $sn, 'buyer_id' => $h, 'shop_sku' => "{$id}_MY-{$id}1", 'sku_id' => "{$id}1", 'sku' => $sku, 'name' => $name, 'variation' => $v, 'item_price' => $rm, 'voucher_seller' => 0, 'status' => $real,
                 'payment_time' => $at->copy()->addMinute()->getTimestampMs(), 'sla_time_stamp' => $at->copy()->addDays(2)->toIso8601String(), 'shipment_provider' => $h % 3 ? 'LEX MY' : 'J&T Express',
                 'package_id' => in_array($real, ['pending', 'unpaid'], true) ? '' : "FP$sn", 'tracking_code' => in_array($real, ['pending', 'unpaid'], true) ? '' : 'DEMOLZ'.sprintf('%010d', $h),
                 'need_cancel_confirm' => $status === 'IN_CANCEL', 'reverse_order_id' => $status === 'IN_CANCEL' ? $sn : '', 'reason' => $status === 'IN_CANCEL' ? 'Tukar fikiran' : ''];

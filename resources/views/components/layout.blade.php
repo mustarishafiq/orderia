@@ -9,6 +9,7 @@
     $gudang = Gate::check('stock') && \App\Models\Warehouse::open()->count() > 1;
     $jalan = $gudang ? \App\Models\Transfer::where('status', 'sent')->count() : 0;
     $komisen = Gate::check('admin') || (Gate::check('sales') && \App\Models\Seller::mine($me));
+    $chat = $kira['chats'] ?? null;
     $tab ??= request('tab', 'new');
     $sub = ['new' => [__('New orders'), 'a'], 'processing' => [__('Processing'), 'b'], 'ready' => [__('Waiting pickup'), 'c'], 'shipped' => [__('Shipped'), 'g'], 'hold' => [__('Needs attention'), 'e'], 'all' => [__('All orders'), 'f']];
 @endphp
@@ -32,6 +33,7 @@
         <a href="{{ route('orders', ['tab' => $k]) }}" @if ($at === 'orders' && $tab === $k) aria-current="page" @endif><span>{{ $n }}</span><em class="k{{ $w }}">{{ number_format($bil[$k]) }}</em></a>
         @endforeach
     </div>
+    @if ($chat !== null)<a href="{{ route('chats') }}" @if ($at === 'chats') aria-current="page" @endif><x-ico n="chat" /><span>{{ __('Buyer chats') }}</span>@if ($chat)<em class="kb" data-bil-chat title="{{ __('Waiting for an answer') }}">{{ number_format($chat) }}</em>@endif</a>@endif
     @can('sales')<a href="{{ route('counter') }}" @if ($at === 'counter') aria-current="page" @endif><x-ico n="kaunter" /><span>{{ __('Counter') }}</span></a>@endcan
     @can('sales')<a href="{{ route('promotions') }}" @if ($at === 'promotions') aria-current="page" @endif><x-ico n="tag" /><span>{{ __('Promotions') }}</span></a>@endcan
     @can('admin')<a href="{{ route('shopfront') }}" @if ($at === 'shopfront') aria-current="page" @endif><x-ico n="beg" /><span>{{ __('Online shop') }}</span></a>@endcan
