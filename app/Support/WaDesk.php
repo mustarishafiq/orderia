@@ -133,7 +133,7 @@ class WaDesk
     private static function merge(Chat $from, Chat $to): void
     {
         ChatMessage::where('chat_id', $from->id)->update(['chat_id' => $to->id]);
-        $to->update(['order_id' => $to->order_id ?? $from->order_id]);
+        $to->update(['order_id' => $to->order_id ?? $from->order_id, 'user_id' => $to->user_id ?? $from->user_id]);
         $from->delete();
     }
 

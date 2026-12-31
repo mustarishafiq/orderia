@@ -7,9 +7,11 @@ use App\Models\ChatMessage;
 use App\Models\ChatReply;
 use App\Models\Listing;
 use App\Models\Order;
+use App\Models\User;
 use App\Models\WhatsAppLink;
 use App\Support\BuyerDesk;
 use App\Support\ChatDesk;
+use App\Support\ChatShare;
 use App\Support\Market\Client;
 use App\Support\Market\MarketError;
 use App\Support\Message\WaChat;
@@ -17,9 +19,11 @@ use App\Support\Photos;
 use App\Support\WaDemo;
 use App\Support\WaDesk;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /** Chat pembeli dari semua marketplace dan WhatsApp dalam satu senarai. */
@@ -40,13 +44,18 @@ class ChatController extends Controller
         $wa = WhatsAppLink::first();
         $wa?->demo && rescue(fn () => Cache::add("chat-demo-wa-$wa->id", 1, 5) && WaDemo::run($wa));
         $chat && ChatDesk::seen($chat->refresh());
-        $data = $this->list($r, $chat) + $this->talk($r, $chat) + ['shops' => $shops, 'wa' => $wa, 'chat' => $chat, 'replies' => ChatReply::orderBy('title')->get()];
+        $staff = ChatShare::staff();
+        $here = $chat ? ChatShare::here($chat, $r->user(), $staff) : collect();
+        $chat?->given_at && $chat->user_id === $r->user()->id && $chat->update(['given_at' => null]);
+        $data = $this->list($r, $staff) + ['staff' => $staff, 'here' => $here, 'names' => $chat ? User::ours()->pluck('name', 'id') : collect()] + $this->talk($r, $chat) + ['shops' => $shops, 'wa' => $wa, 'chat' => $chat, 'replies' => ChatReply::orderBy('title')->get()];
 
         return $r->expectsJson() ? $this->parts($data) : view('chats.index', $data);
     }
 
-    private function list(Request $r, ?Chat $chat): array
+    private function list(Request $r, Collection $staff): array
     {
+        // Selain diri sendiri, boleh juga tengok chat staf lain dan yang tiada pemegang.
+        $who = $r->input('who') === 'none' ? 'none' : ($staff->has($r->integer('who')) ? $r->integer('who') : $r->user()->id);
         $shop = $r->input('shop') === 'wa' ? 'wa' : ($r->integer('shop') ?: null);
         $q = Str::limit(trim(is_string($r->input('search')) ? $r->input('search') : ''), 80, '');
         $tel = telefon($q);
@@ -56,13 +65,20 @@ class ChatController extends Controller
                 ->orWhereExists(fn ($o) => $o->from('orders')->whereColumn('orders.team_id', 'chats.team_id')->whereNotNull('chats.phone')->whereColumn('orders.phone', 'chats.phone')->where('orders.number', ltrim($q, '#')))
                 ->when(strlen($tel) > 5, fn ($x) => $x->orWhereLike('phone', "%$tel%"))));
         $wait = $from()->whereNotNull('waiting_at')->count();
+        $held = fn () => $from()->where('user_id', $who === 'none' ? null : $who);
         // Bila tiada yang menunggu, terus tunjuk semua.
-        $show = in_array($r->input('show'), ['wait', 'all'], true) ? $r->input('show') : ($wait ? 'wait' : 'all');
-        $rows = $from()->with(['shop', 'link', 'last'])->when($show === 'wait', fn ($x) => $x->whereNotNull('waiting_at')->orderBy('waiting_at')->orderBy('id'), fn ($x) => $x->latest('last_at')->latest('id'))->simplePaginate(40)->withQueryString();
+        $show = in_array($r->input('show'), ['wait', 'mine', 'all'], true) ? $r->input('show') : ($wait ? 'wait' : 'all');
+        $rows = match ($show) {
+            'wait' => $from()->whereNotNull('waiting_at')->orderBy('waiting_at')->orderBy('id'),
+            // Yang perlu dijawab dulu, kemudian yang dah selesai.
+            'mine' => $held()->orderByRaw('waiting_at is null')->orderBy('waiting_at')->latest('last_at')->latest('id'),
+            default => $from()->latest('last_at')->latest('id'),
+        };
+        $rows = $rows->with(['shop', 'link', 'last', 'user'])->simplePaginate(40)->withQueryString();
         // Halaman seterusnya sentiasa halaman penuh, bukan jawapan JSON.
         $rows->withPath(route('chats'));
 
-        return ['rows' => $rows, 'show' => $show, 'wait' => $wait, 'search' => $q, 'shop' => $shop, 'keep' => array_filter(['show' => $r->has('show') ? $show : null, 'shop' => $shop, 'search' => $q, 'page' => $rows->currentPage() > 1 ? $rows->currentPage() : null])];
+        return ['rows' => $rows, 'show' => $show, 'wait' => $wait, 'who' => $who, 'held' => $held()->whereNotNull('waiting_at')->count(), 'search' => $q, 'shop' => $shop, 'keep' => array_filter(['show' => $r->has('show') ? $show : null, 'who' => $r->has('who') ? $who : null, 'shop' => $shop, 'search' => $q, 'page' => $rows->currentPage() > 1 ? $rows->currentPage() : null])];
     }
 
     private function talk(Request $r, ?Chat $c): array
@@ -86,12 +102,12 @@ class ChatController extends Controller
 
     private function parts(array $d)
     {
-        return response()->json(['list' => view('chats.senarai', $d)->render(), 'talk' => $d['chat'] ? view('chats.cakap', $d)->render() : null, 'side' => $d['chat'] ? view('chats.pembeli', $d)->render() : null, 'wait' => Chat::waiting()->count(), 'tunggu' => (bool) $d['chat']?->waiting_at, 'boleh' => $d['chat']?->state()])->header('Cache-Control', 'no-store');
+        return response()->json(['list' => view('chats.senarai', $d)->render(), 'talk' => $d['chat'] ? view('chats.cakap', $d)->render() : null, 'side' => $d['chat'] ? view('chats.pembeli', $d)->render() : null, 'hold' => $d['chat'] ? view('chats.pegang', $d)->render() : null, 'wait' => Chat::waiting()->count(), 'tunggu' => (bool) $d['chat']?->waiting_at, 'boleh' => $d['chat']?->state()])->header('Cache-Control', 'no-store');
     }
 
     private function answer(Request $r, Chat $c, ?string $ok = null)
     {
-        return $r->expectsJson() ? $this->index($r, $c) : redirect()->route('chats.show', [$c] + $r->only(['show', 'shop', 'search']))->with($ok ? ['ok' => $ok] : []);
+        return $r->expectsJson() ? $this->index($r, $c) : redirect()->route('chats.show', [$c] + $r->only(['show', 'who', 'shop', 'search']))->with($ok ? ['ok' => $ok] : []);
     }
 
     public function reply(Request $r, Chat $chat)
@@ -146,6 +162,45 @@ class ChatController extends Controller
         ChatDesk::done($chat, $r->boolean('on'));
 
         return $this->answer($r, $chat);
+    }
+
+    /** Beri chat kepada staf lain, ambil sendiri, atau lepaskan. */
+    public function hold(Request $r, Chat $chat)
+    {
+        $d = $r->validate(['user' => ['nullable', 'integer', Rule::in(ChatShare::staff()->keys())]]);
+        ChatShare::give($chat, isset($d['user']) ? ChatShare::staff()[$d['user']] : null, $r->user());
+
+        return $this->answer($r, $chat);
+    }
+
+    /** Nota untuk staf sahaja. Ia tak pernah dihantar kepada pembeli. */
+    public function note(Request $r, Chat $chat)
+    {
+        $d = $r->validate(['token' => ['required', 'string', 'max:64'], 'note' => ['required', 'string', 'max:2000'], 'user' => ['nullable', 'integer', Rule::in(ChatShare::staff()->keys())]]);
+        $m = ChatMessage::firstOrCreate(['chat_id' => $chat->id, 'token' => $d['token']], ['user_id' => $r->user()->id, 'from' => 'note', 'kind' => 'text', 'text' => trim($d['note']), 'sent_at' => now()]);
+        $m->wasRecentlyCreated && isset($d['user']) && ChatShare::give($chat, ChatShare::staff()[$d['user']], $r->user());
+
+        return $this->answer($r, $chat);
+    }
+
+    public function unnote(Request $r, Chat $chat, ChatMessage $message)
+    {
+        abort_unless($message->chat_id === $chat->id && $message->from === 'note', 404);
+        abort_unless($message->user_id === $r->user()->id || $r->user()->isAdmin(), 403);
+        $message->delete();
+
+        return $this->answer($r, $chat);
+    }
+
+    /** Siapa yang dapat chat baru secara automatik. */
+    public function staff(Request $r)
+    {
+        $ids = $r->validate(['staff' => ['nullable', 'array'], 'staff.*' => ['integer', Rule::in(ChatShare::staff()->keys())]])['staff'] ?? [];
+        $t = $r->user()->team;
+        $t->update(['settings' => ['chat_staff' => array_values(array_unique(array_map('intval', $ids)))] + ($t->settings ?? [])]);
+        Chat::waiting()->whereNull('user_id')->orderBy('waiting_at')->limit(500)->get()->each(ChatShare::share(...));
+
+        return back()->with('ok', $ids ? __('New chats are now shared between the ticked staff.') : __('New chats are no longer shared automatically.'));
     }
 
     /** Chat dengan pembeli satu order. */

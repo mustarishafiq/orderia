@@ -29,12 +29,17 @@ class Chat extends Model
 
     protected function casts(): array
     {
-        return ['open' => 'boolean'] + array_fill_keys(['last_at', 'asked_at', 'waiting_at', 'read_at', 'done_at'], 'datetime');
+        return ['open' => 'boolean'] + array_fill_keys(['last_at', 'asked_at', 'waiting_at', 'read_at', 'done_at', 'given_at'], 'datetime');
     }
 
     public function shop(): BelongsTo
     {
         return $this->belongsTo(MarketShop::class, 'market_shop_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /** Nombor mod cuba ialah '0', jadi jangan uji lajurnya terus. */

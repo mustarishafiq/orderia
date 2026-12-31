@@ -4,7 +4,9 @@
     @forelse ($talk as $m)
     @if ($loop->first || ! $m->sent_at->isSameDay($talk[$loop->index - 1]->sent_at))<p class="ch-h">{{ $m->sent_at->isToday() ? __('Today') : ($m->sent_at->isYesterday() ? __('Yesterday') : tarikh($m->sent_at)) }}</p>@endif
     @php($milik = in_array($m->from, ['shop', 'auto'], true))
-    @if ($m->from === 'system')<p class="ch-s">{{ $m->brief($mp) }}</p>
+    @if ($m->kind === 'give')<p class="ch-s">{{ ! $m->ref ? __(':a no longer handles this chat', ['a' => $names[$m->user_id] ?? '-']) : ((int) $m->ref === $m->user_id ? __(':a took this chat', ['a' => $names[$m->user_id] ?? '-']) : __(':a gave this chat to :b', ['a' => $names[$m->user_id] ?? '-', 'b' => $names[(int) $m->ref] ?? '-'])) }}</p>
+    @elseif ($m->from === 'note')<div class="ch-nt"><x-ico n="nota" s="18" /><div><p>{{ $m->text }}</p><small>{{ __('Note by :n, :t. The buyer cannot see it.', ['n' => $names[$m->user_id] ?? '-', 't' => $m->sent_at->format('H:i')]) }}</small></div>@if ($m->user_id === auth()->id() || Gate::check('admin'))<form method="post" action="{{ route('chats.unnote', [$chat, $m]) }}" data-ch-hantar>@csrf @method('delete')<button class="bulat" aria-label="{{ __('Delete note') }}" title="{{ __('Delete note') }}"><x-ico n="silang" s="17" /></button></form>@endif</div>
+    @elseif ($m->from === 'system')<p class="ch-s">{{ $m->brief($mp) }}</p>
     @else
     <div @class(['ch-g', 'kita' => $milik, 'gagal' => in_array($m->status, ['failed', 'blocked'], true)])>
         <div class="ch-k k-{{ $m->kind }}">

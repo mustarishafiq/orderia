@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\BillingLink;
+use App\Models\Chat;
+use App\Models\ChatMessage;
 use App\Models\ChatReply;
 use App\Models\Coupon;
 use App\Models\CourierLink;
@@ -33,6 +35,7 @@ use App\Support\AutoDesk;
 use App\Support\BillDesk;
 use App\Support\BuyerDesk;
 use App\Support\ChatDesk;
+use App\Support\ChatShare;
 use App\Support\CodDesk;
 use App\Support\Commission;
 use App\Support\InvoiceAsk;
@@ -243,6 +246,14 @@ class DatabaseSeeder extends Seeder
         foreach ([['Bila pos', 'Hai {nama}! Order {order} akan keluar hari ini sebelum pukul 5 petang.'], ['Nombor tracking', 'Hai {nama}, nombor tracking order {order} ialah {tracking}.'], ['Barang rosak', 'Maaf atas masalah ni. Boleh hantar gambar barang dan kotaknya? Kami akan gantikan.']] as [$a, $b]) {
             ChatReply::create(['title' => $a, 'text' => $b]);
         }
+        // Chat dibahagi dua. Satu diserah dengan nota, dan yang paling lama menunggu belum ada pengurus.
+        foreach (Chat::waiting()->orderBy('waiting_at')->skip(1)->limit(8)->get() as $i => $c) {
+            ChatShare::give($c, $u[$i % 2 ? 'nadia' : 'aisyah'], null);
+            $c->update(['given_at' => null]);
+        }
+        $c = Chat::where('name', 'Farid')->first();
+        ChatMessage::create(['chat_id' => $c->id, 'user_id' => $u['aisyah']->id, 'from' => 'note', 'kind' => 'text', 'text' => 'Dah janji ganti satu balang. Tunggu dia sahkan alamat dulu.', 'sent_at' => $c->last_at->copy()->addMinutes(3)]);
+        ChatShare::give($c, $u['nadia'], $u['aisyah']);
         // Kedai Shopify. Satu order ditukar pembeli selepas labelnya dicetak.
         $sf = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => 'shopify', 'ext' => "demo-$team->id", 'claim' => "shopify:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()] + ShopifyDemo::PLACE);
         MarketDesk::sync($sf, true);

@@ -121,7 +121,7 @@ if (cht) {
   const lukis = (j, turun) => {
     // Ruang menulis dibuka atau ditutup oleh WhatsApp. Ayat yang belum dihantar tersimpan.
     if (j.boleh != null && j.boleh !== cht.dataset.boleh && !$('dialog[open]')) return location.reload();
-    put('[data-ch-senarai]', j.list); put('[data-ch-order]', j.side);
+    put('[data-ch-senarai]', j.list); put('[data-ch-order]', j.side); put('[data-ch-pegang]', j.hold);
     const b = isi(), at = b && (turun || b.scrollHeight - b.scrollTop - b.clientHeight < 90), top = b?.scrollTop; put('[data-ch-isi]', j.talk); if (b) at ? bawah(isi()) : isi().scrollTop = top;
     const d = $('[data-ch-selesai]'); if (d) d.hidden = !j.tunggu;
     const m = $('[data-bil-chat]'); if (m) { m.textContent = j.wait; m.hidden = !j.wait; }
@@ -171,9 +171,9 @@ if (cht) {
     document.addEventListener('click', e => { const b = e.target.closest('[data-ch-ubah]'); if (!b) return; const p = $('#b-cepat'), baru = !b.dataset.tajuk; b.closest('dialog').close(); p.action = $('#b-cepat-buang').action = b.dataset.chUbah; p.elements._method.value = baru ? 'post' : 'put'; p.elements.title.value = b.dataset.tajuk; p.elements.text.value = b.dataset.teks; $('[data-ch-buang]').hidden = baru; open('p-cepat-ubah'); });
   }
   cht.parentNode.addEventListener('submit', e => {
-    const k = e.target; if (!k.matches('[data-ch-hantar], [data-ch-selesai]')) return; e.preventDefault(); e.stopPropagation(); const b = e.submitter || $('button', k); if (b.disabled) return;
-    const d = new FormData(k); if (b.name) d.set(b.name, b.value); if (d.has('token')) d.set('token', uid()); b.disabled = true; k.closest('dialog')?.close();
-    hantar(k, d, why => alert(why)).finally(() => b.disabled = false);
+    const k = e.target; if (!k.matches('[data-ch-hantar], [data-ch-selesai]')) return; e.preventDefault(); e.stopPropagation(); const b = e.submitter || $('button', k), kotak = b && k.closest('dialog'); if (b?.disabled) return; let gagal = 0;
+    const d = new FormData(k); if (b?.name) d.set(b.name, b.value); if (d.has('token')) d.set('token', uid()); if (b) b.disabled = true; kotak?.close();
+    hantar(k, d, why => { gagal = 1; alert(why); }).finally(() => { if (b) b.disabled = false; if (k.matches('[data-kosongkan]')) gagal ? open(kotak.id) : k.reset(); });
   });
 }
 

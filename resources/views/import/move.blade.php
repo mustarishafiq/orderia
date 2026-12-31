@@ -7,7 +7,7 @@
     $kini = collect($langkah)->keys()->first(fn ($k) => ! isset($last[$k]) && ! ($k === 'products' && $n['products']));
 @endphp
 <x-layout :title="__('Move to Orderia')" at="settings" :back="route('settings')">
-<section class="kd mv-a"><i><x-ico n="naik" s="28" /></i><div><h2>{{ __('Bring your data with you') }}</h2><p>{{ __('Export each list from the system you use now, then upload it here. You check everything before it is saved.') }}</p></div></section>
+<section class="kd bk-a"><i><x-ico n="naik" s="28" /></i><div><h2>{{ __('Bring your data with you') }}</h2><p>{{ __('Export each list from the system you use now, then upload it here. You check everything before it is saved.') }}</p></div></section>
 <div class="gm">
     <section class="kd mv-l">@foreach ($langkah as $k => [$i, $w, $t, $d, $u, $b])@php($siap = isset($last[$k]))
         <article @class(['mv-ok' => $siap])><i class="ikon-g {{ $siap ? 'w-hi' : $w }}"><x-ico :n="$siap ? 'ok' : $i" s="22" :w="$siap ? 2.8 : 2" /></i>

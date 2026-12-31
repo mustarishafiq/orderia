@@ -26,8 +26,9 @@
         @if ($chat)
         <header>@include('chats.muka', ['c' => $chat, 's' => 42])<div><h2>{{ $chat->name }}</h2><p class="kelabu">{{ ! $chat->byWa() ? $chat->info()['name'].', '.$chat->shop->name : ($chat->phone ? nomborTelefon($chat->phone) : __('Number hidden')) }}</p></div>
             <form method="post" action="{{ route('chats.done', $chat) }}" data-ch-selesai @if (! $chat->waiting_at) hidden @endif>@csrf<input type="hidden" name="on" value="1"><button class="bt" title="{{ __('No answer needed') }}"><x-ico n="ok" /><span>{{ __('Done') }}</span></button></form>
-            <button type="button" class="bt ch-j" data-buka="p-pembeli"><x-ico n="order" /><span>{{ __('Orders') }}</span></button></header>
+            <button type="button" class="bt ch-j" data-buka="p-pembeli"><x-ico n="order" /><span>{{ __('Details') }}</span></button></header>
         @include('chats.cakap')
+        @include('chats.pegang')
         @if ($boleh)
         @if ($tutup?->lt(now()->addHours(6)))<p class="ch-had"><x-ico n="jam" s="16" />{{ __('WhatsApp closes this chat at :t if the buyer does not write again.', ['t' => $tutup->format('H:i')]) }}</p>@endif
         <form class="ch-f" method="post" action="{{ route('chats.reply', $chat) }}" enctype="multipart/form-data" data-ch-tulis>@csrf<input type="hidden" name="token" value="{{ Str::uuid() }}">
@@ -45,10 +46,28 @@
         <div class="kosong besar"><x-ico n="chat" s="44" /><strong>{{ __('Choose a chat') }}</strong>@if ($show === 'wait')<p>{{ __('The buyer who has waited longest is at the top.') }}</p>@endif</div>
         @endif
     </section>
-    @if ($chat)<aside class="kd ch-d"><h2>{{ __('Orders from this buyer') }}</h2>@include('chats.pembeli')</aside>@endif
+    @if ($chat)<aside class="kd ch-d" aria-label="{{ __('Chat details') }}">@include('chats.pembeli')</aside>@endif
 </div>
+@if ($staff->count() > 1)
+@php($beban = \App\Support\ChatShare::load())
+@php($pilih = \App\Support\ChatShare::picked(auth()->user()->team))
+<x-panel id="p-agih" :title="__('Who answers chats')">
+    <form method="post" action="{{ route('chats.staff') }}" id="b-agih">@csrf @method('put')
+        @can('admin')<p class="kelabu">{{ __('New chats are shared evenly between the ticked staff. If nobody is ticked, whoever answers first keeps the chat.') }}</p>@endcan
+        <ul class="ch-ag">@foreach ($staff as $u)<li><label>@can('admin')<input type="checkbox" name="staff[]" value="{{ $u->id }}" @checked(in_array($u->id, $pilih, true))>@endcan<x-muka :u="$u" s="38" /><span><strong>{{ $u->name }}</strong><small>{{ in_array($u->id, $pilih, true) ? __('Gets new chats') : $u->roleName() }}</small></span></label><a class="ln" href="{{ route('chats', ['show' => 'mine', 'who' => $u->id]) }}">{{ trans_choice(':n waiting|:n waiting', $beban[$u->id] ?? 0, ['n' => $beban[$u->id] ?? 0]) }}</a></li>@endforeach
+            @if ($beban[0] ?? 0)<li><label>@can('admin')<i class="ch-xt"></i>@endcan<span class="muka ch-xm" style="--s: 38px"><x-ico n="orang" s="20" /></span><span><strong>{{ __('No holder') }}</strong><small>{{ __('Waiting for someone to answer') }}</small></span></label><a class="ln" href="{{ route('chats', ['show' => 'mine', 'who' => 'none']) }}">{{ trans_choice(':n waiting|:n waiting', $beban[0], ['n' => $beban[0]]) }}</a></li>@endif</ul></form>
+    @can('admin')<div class="panel-bawah"><button class="bt h" form="b-agih"><x-ico n="ok" />{{ __('Save') }}</button></div>@endcan
+</x-panel>
+@endif
 @if ($chat)
-<x-panel id="p-pembeli" :title="__('Orders from this buyer')">@include('chats.pembeli')</x-panel>
+<x-panel id="p-pembeli" :title="__('Chat details')">@include('chats.pembeli')</x-panel>
+<x-panel id="p-nota" :title="__('Note for staff')">
+    <form method="post" action="{{ route('chats.note', $chat) }}" id="b-nota" data-ch-hantar data-kosongkan>@csrf<input type="hidden" name="token" value="{{ Str::uuid() }}">
+        <label class="md">{{ __('Note') }}<textarea name="note" rows="4" maxlength="2000" required placeholder="{{ __('Example: Promised a new jar, send tomorrow') }}"></textarea></label>
+        @if ($staff->count() > 1)<label class="md jarak-a"><span>{{ __('Give this chat to') }} <small>{{ __('(optional)') }}</small></span><select name="user"><option value="">{{ __('Leave as it is') }}</option>@foreach ($staff as $u)<option value="{{ $u->id }}">{{ $u->id === auth()->id() ? Str::before($u->name, ' ').' ('.__('you').')' : $u->name }}</option>@endforeach</select></label>@endif
+        <p class="kelabu jarak-a">{{ __('Only staff see this. It is never sent to the buyer.') }}</p></form>
+    <div class="panel-bawah"><button class="bt h" form="b-nota"><x-ico n="ok" />{{ __('Save note') }}</button></div>
+</x-panel>
 @if ($boleh)
 <x-panel id="p-cepat" :title="__('Quick replies')">
     @forelse ($replies as $x)@if ($loop->first)<ul class="ch-q">@endif<li><button type="button" data-ch-isi-teks="{{ $x->filled($chat, $terbaru) }}"><strong>{{ $x->title }}</strong><span>{{ $x->filled($chat, $terbaru) }}</span></button><button type="button" class="bulat" data-ch-ubah="{{ route('chats.replies.save', $x) }}" data-tajuk="{{ $x->title }}" data-teks="{{ $x->text }}" aria-label="{{ __('Edit :n', ['n' => $x->title]) }}"><x-ico n="ubah" s="19" /></button></li>@if ($loop->last)</ul>@endif

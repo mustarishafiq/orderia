@@ -174,7 +174,7 @@ final class Bell
     private static function label(string $k): string
     {
         return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'), 'hold.store' => __('Does not match Shopify'),
-            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
+            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'chat.given' => __('Chats given to you'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
             'pay.stuck' => __('Online payments to check'), 'cod' => __('Late COD money'), 'invoice.ask' => __('e-Invoice requests'), 'invoice.bad' => __('Rejected e-Invoices'), 'pay.in' => __('Paid online'), 'loose' => __('Marketplace products not matched')][$k] ?? '';
     }
 
@@ -216,6 +216,9 @@ final class Bell
             $new = Carbon::parse(Chat::waiting()->max('waiting_at'))->timestamp;
             $out[] = $late ? self::row('chat.late', 'me', 'chat', self::c(__('1 buyer has waited over :h hours for an answer|:n buyers have waited over :h hours for an answer', ['h' => Chat::LATE]), $late), __('Slow answers lower shop ratings, and WhatsApp closes after 24 hours'), route('chats'), $late)
                 : self::row('chat', 'ku', 'chat', self::c(__('1 buyer chat to answer|:n buyer chats to answer'), $n), null, route('chats'), $n, $new);
+        }
+        if ($this->nums['chats'] !== null && $n = ($mine = fn () => Chat::shown()->where('user_id', $this->me->id)->whereNotNull('given_at'))()->count()) {
+            $out[] = self::row('chat.given', 'ku', 'orang', self::c(__('1 chat was given to you|:n chats were given to you'), $n), null, route('chats', ['show' => 'mine']), $n, Carbon::parse($mine()->max('given_at'))->timestamp);
         }
         if ($n = $this->nums['unsent']) {
             $out[] = self::row('message', 'ku', 'hantar', self::c(__('1 message was not sent|:n messages were not sent'), $n), __('The buyer has not been told yet'), route('messages'), $n, (int) self::unsent()->max('id'));

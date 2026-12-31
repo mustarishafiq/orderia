@@ -52,7 +52,7 @@
     <div class="tindak">
         @if ($gerak && ! $o->hold)<form method="post" action="{{ route('orders.move') }}">@csrf<input type="hidden" name="from" value="{{ $o->status }}"><button class="bt h" name="one" value="{{ $o->id }}"><x-ico :n="$gerak[0]" />{{ $gerak[1] }}</button></form>@endif
         @if ($o->status === 'processing' && ! $minta && Gate::check('stock'))<a class="bt l" href="{{ route('pack.show', $o) }}"><x-ico n="imbas" />{{ __('Scan and pack') }}</a>@endif
-        @if ($aturS)<form method="post" action="{{ route('market.pick') }}">@csrf<button @class(['bt', 'h' => ! $gerak, 'l' => $gerak]) name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Arrange shipment') }}</button></form>@endif
+        @if ($aturS)<form method="post" action="{{ route('market.pick') }}">@csrf<button @class(['bt', 'h' => ! $gerak, 'l' => $gerak]) name="one" value="{{ $o->id }}"><x-ico n="lori" /><span class="ll-b">{{ __('Arrange shipment') }}</span><span class="ll-k">{{ __('Arrange') }}</span></button></form>@endif
         @if ($sembang)<form method="post" action="{{ route('chats.open', $o) }}">@csrf<button class="bt"><x-ico n="chat" />{{ __('Chat with buyer') }}</button></form>@endif
         @if ($o->canReturn())<a class="bt" href="{{ route('returns.create', $o) }}"><x-ico n="pulang" />{{ __('Return') }}</a>@endif
         @if ($o->atCounter() && Gate::check('sales'))<a class="bt h" href="{{ route('counter.receipt', $o) }}" target="_blank" data-resit><x-ico n="cetak" />{{ __('Print receipt') }}</a>@endif

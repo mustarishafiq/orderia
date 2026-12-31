@@ -1,4 +1,7 @@
 <div data-ch-order>
+<div class="ch-ur">@if ($staff->count() > 1)<form method="post" action="{{ route('chats.hold', $chat) }}" data-ch-hantar>@csrf<label class="md">{{ __('Handled by') }}<select name="user" data-hantar><option value="">{{ __('Nobody yet') }}</option>@foreach ($staff as $u)<option value="{{ $u->id }}" @selected($chat->user_id === $u->id)>{{ $u->id === auth()->id() ? Str::before($u->name, ' ').' ('.__('you').')' : $u->name }}</option>@endforeach</select></label></form>@endif
+    <button type="button" class="bt" data-buka="p-nota"><x-ico n="nota" />{{ __('Note') }}</button></div>
+<h2>{{ __('Orders from this buyer') }}</h2>
 @php($baru = $chat->byWa() ? route('orders.create', ['chat' => $chat->id]) : null)
 @forelse ($orders as $o)
 @if ($loop->first)<div class="ch-o">@endif

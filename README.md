@@ -34,7 +34,7 @@
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
-- **Buyer chats from Shopee, TikTok Shop, Lazada and WhatsApp in one inbox.** The buyer who has waited longest comes first, next to their orders. Answer with text, photos, an order card or a saved quick reply, or start a chat from the order page. Chats left waiting over 8 hours raise an alert.
+- **Buyer chats from Shopee, TikTok Shop, Lazada and WhatsApp in one inbox.** The buyer who has waited longest comes first, next to their orders. Answer with text, photos, an order card or a saved quick reply, or start a chat from the order page. Each chat has one person looking after it, with notes only staff can see. Chats left waiting over 8 hours raise an alert.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled, and when an e-Invoice is ready or needs a correction. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
@@ -528,6 +528,18 @@ Buyer chats use the same marketplace connections as orders. There is nothing to 
 - If a message fails, it stays in the chat with the reason and can be sent again. For marketplaces, Orderia first checks that it did not arrive after all.
 - Videos, stickers and vouchers can be seen or are named, but not sent. TikTok Shop decides when a chat may be started: usually an order in the last 60 days or a chat in the last 30.
 - Trial shops come with made-up chats, and the buyers answer back.
+
+### Share chats between staff
+
+Each chat can have one person looking after it, so two people do not answer the same buyer. This shows up once a shop has at least two people who can answer chats.
+
+![A chat with a staff note, handled by a colleague](docs/chats-share.png)
+
+- Whoever answers a chat first looks after it. Hand it over with **Handled by**, or press **Take over** on a colleague's chat. Others can still answer; they only see whose chat it is and who has it open.
+- **Notes** are for staff. They sit in the conversation, are never sent to the buyer and do not count as an answer. A note can hand the chat over at the same time.
+- **Mine** lists your own chats. The person button next to it shows how many buyers wait for each person, and for nobody.
+- Admins can tick who gets new chats there. Each new chat goes to the ticked person with the fewest buyers waiting, and a returning buyer stays with the same person.
+- A chat given to you shows up under the bell until you open it. When someone is deactivated or moved to the store, their chats are free again.
 
 ### WhatsApp replies
 

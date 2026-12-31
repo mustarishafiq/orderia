@@ -32,7 +32,19 @@ class User extends Authenticatable implements HasLocalePreference
     protected static function booted(): void
     {
         // Nama dalam komisen ikut nama staf.
-        static::updated(fn (self $u) => $u->wasChanged('name') && Seller::withoutGlobalScopes()->where('user_id', $u->id)->update(['name' => $u->name]));
+        static::updated(function (self $u): void {
+            $u->wasChanged('name') && Seller::withoutGlobalScopes()->where('user_id', $u->id)->update(['name' => $u->name]);
+        });
+        // Staf yang tak lagi menjawab chat melepaskan chatnya kepada orang lain.
+        static::updated(function (self $u): void {
+            $u->wasChanged(['active', 'role']) && ! ($u->active && in_array($u->role, ['admin', 'sales'], true)) && $u->freeChats();
+        });
+        static::deleted(fn (self $u) => $u->freeChats());
+    }
+
+    private function freeChats(): void
+    {
+        Chat::withoutGlobalScopes()->where('user_id', $this->id)->update(['user_id' => null, 'given_at' => null]);
     }
 
     public function preferredLocale(): string
