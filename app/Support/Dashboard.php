@@ -35,6 +35,9 @@ class Dashboard
         return $c;
     }
 
+    /** Jualan selepas duit yang dipulangkan, sama seperti dalam Laporan. */
+    private const NET = "(orders.total - (select coalesce(sum(r.refund), 0) from order_returns r where r.order_id = orders.id and r.refunded_at is not null and r.status != 'cancelled'))";
+
     public static function returns(): array
     {
         $n = OrderReturn::toBase()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->all() + ['waiting' => 0, 'refund' => 0, 'done' => 0, 'cancelled' => 0];
@@ -47,7 +50,7 @@ class Dashboard
         $now = now();
         $day = fn (Carbon $a, Carbon $b) => Order::whereNotIn('status', Order::VOID)->where('created_at', '>=', $a)->where('created_at', '<', $b);
         $sum = function ($q) {
-            $r = $q->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first();
+            $r = $q->toBase()->selectRaw('count(*) as n, coalesce(sum('.self::NET.'), 0) as rm')->first();
 
             return ['n' => (int) $r->n, 'rm' => (int) $r->rm, 'avg' => $r->n ? intdiv((int) $r->rm, (int) $r->n) : 0];
         };
@@ -59,15 +62,15 @@ class Dashboard
         $up = fn ($k) => $b[$k] ? (int) round(($a[$k] - $b[$k]) / $b[$k] * 100) : null;
         $hours = function ($from, $to) use ($day) {
             $h = array_fill(0, 24, ['n' => 0, 'rm' => 0]);
-            foreach ($day($from, $to)->toBase()->get(['created_at', 'total']) as $o) {
+            foreach ($day($from, $to)->toBase()->selectRaw('created_at, '.self::NET.' as rm')->get() as $o) {
                 $i = (int) substr($o->created_at, 11, 2);
                 $h[$i]['n']++;
-                $h[$i]['rm'] += $o->total;
+                $h[$i]['rm'] += (int) $o->rm;
             }
 
             return $h;
         };
-        $channels = $day($start, $now->copy()->addSecond())->toBase()->selectRaw('channel, count(*) as n, sum(total) as rm')->groupBy('channel')->orderByDesc('rm')->get()
+        $channels = $day($start, $now->copy()->addSecond())->toBase()->selectRaw('channel, count(*) as n, sum('.self::NET.') as rm')->groupBy('channel')->orderByDesc('rm')->get()
             ->map(fn ($r) => ['key' => $r->channel, 'n' => (int) $r->n, 'rm' => (int) $r->rm, 'pct' => $a['rm'] ? round($r->rm / $a['rm'] * 100) : 0] + config("orderia.channels.$r->channel"));
 
         return ['sum' => $a, 'up' => ['n' => $up('n'), 'rm' => $up('rm'), 'avg' => $up('avg')], 'hour' => $now->hour,

@@ -399,6 +399,27 @@ Open http://127.0.0.1:8000 and log in as `nadia@example.test` (admin), `aisyah@e
 
 Run the tests with `php artisan test`.
 
+## Put it on a server
+
+Copy `.env.example` to `.env`, then check these before anyone else can reach the site.
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| `APP_ENV` | `production` | Turns off every trial mode. Trial connections made earlier are closed by themselves. |
+| `APP_DEBUG` | `false` | Otherwise error pages show code and settings to visitors. |
+| `APP_URL` | The full `https://` address | Used in emails and webhooks. Requests for any other domain are refused, apart from its subdomains. |
+| `TRUSTED_PROXIES` | Address of your proxy, or `*` if the server can only be reached through it | Needed behind Cloudflare, a load balancer or a container proxy. Without it, links start with `http://`, marketplace messages fail their signature check, and all visitors share one login limit. |
+| `SESSION_SECURE_COOKIE` | `true` | The login cookie is sent over https only. |
+| `LOG_LEVEL` | `warning` | Keeps the log small. |
+| `MAIL_*` | Your mail server | Password resets and messages to buyers need it. |
+
+1. Point the web server at the `public` folder, never at the project folder.
+2. Run `composer install --no-dev --optimize-autoloader`, `php artisan key:generate`, `php artisan migrate --force` and `php artisan optimize`. Keep a copy of `APP_KEY` somewhere else.
+3. Add one cron line: `* * * * * cd /path/to/orderia && php artisan schedule:run >> /dev/null 2>&1`. No queue worker is needed.
+4. Set up [backups](#backups), and try restoring one.
+
+With 300,000 orders and 100,000 customers in SQLite, the pages staff use every day open in under half a second on a 4-core machine.
+
 ## Two-step login
 
 If someone loses both their phone and backup codes, an admin turns two-step login off for them in Settings, Staff and access. If the only admin is locked out, run this on the server:

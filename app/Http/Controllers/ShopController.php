@@ -128,7 +128,7 @@ class ShopController extends Controller
             'name' => 'required|string|max:100', 'phone' => ['required', 'regex:/^\d{8,15}$/'], 'email' => [$r->input('pay') === 'online' && PayDesk::offered()?->kind === 'chip' ? 'required' : 'nullable', 'email:rfc', 'max:190'], 'note' => 'nullable|string|max:300',
             'courier' => ['required', Rule::in($ways)], 'pay' => ['required', Rule::in($f->pays())],
             'address' => [$need, 'string', 'max:300'], 'postcode' => [$need, 'regex:/^\d{5}$/'], 'city' => [$need, 'string', 'max:60'], 'state' => [$need, Rule::in(config('orderia.states'))],
-            'coupon' => 'nullable|string|max:40', 'expected' => 'required|integer|min:0', 'token' => 'required|string|min:32|max:64', 'qty' => 'required|array|max:'.ShopDesk::LINES, 'qty.*' => 'integer|min:1|max:'.ShopDesk::UNITS,
+            'coupon' => 'nullable|string|max:40', 'expected' => 'required|integer|min:0', 'token' => ['required', 'regex:/^[A-Za-z0-9]{32,64}$/'], 'qty' => 'required|array|max:'.ShopDesk::LINES, 'qty.*' => 'integer|min:1|max:'.ShopDesk::UNITS,
         ], ['qty.required' => __('Your cart is empty.'), 'email.required' => __('Enter your email. The payment receipt is sent there.')]);
         if (ShopDesk::shown()->whereIn('id', array_keys($qty))->count() !== count($qty)) {
             throw ValidationException::withMessages(['qty' => __('One of the products is no longer sold. Check your cart again.')]);

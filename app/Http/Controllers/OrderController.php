@@ -80,7 +80,7 @@ class OrderController extends Controller
         $couriers = $r->user()->team->couriers();
         $d = $r->validate($this->contact($couriers + ['auto' => 1]) + [
             'channel' => ['required', Rule::in(array_keys(array_filter(config('orderia.channels'), fn ($x) => $x['manual'])))],
-            'pay' => ['required', Rule::in(PayDesk::offered() ? Order::PAY : array_diff(Order::PAY, ['online']))], 'token' => 'required|string|max:64', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
+            'pay' => ['required', Rule::in(PayDesk::offered() ? Order::PAY : array_diff(Order::PAY, ['online']))], 'token' => 'required|string|max:64|not_regex:/:/', 'warehouse' => ['nullable', 'integer', Rule::in(Warehouse::choices()->keys())],
             'seller' => ['nullable', 'integer', Rule::in(Seller::choices()->keys())],
             'shipping' => $this->money(), 'discount' => $this->money(), 'coupon' => 'nullable|string|max:40', 'note' => 'nullable|string|max:500',
             'qty' => 'required|array|max:100', 'qty.*' => 'integer|min:1|max:9999',

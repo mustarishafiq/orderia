@@ -48,7 +48,7 @@ class TillController extends Controller
     {
         $r->merge(['phone' => telefon(is_string($r->input('phone')) ? $r->input('phone') : '') ?: null]);
         $d = $r->validate([
-            'token' => 'required|string|max:64', 'expected' => 'required|integer|min:0', 'discount' => 'required|integer|min:0|max:99999999', 'coupon' => 'nullable|string|max:40',
+            'token' => 'required|string|max:64|not_regex:/:/', 'expected' => 'required|integer|min:0', 'discount' => 'required|integer|min:0|max:99999999', 'coupon' => 'nullable|string|max:40',
             'pay_by' => ['required', Rule::in(array_keys(TillDesk::PAY))], 'pay_ref' => 'nullable|string|max:60', 'tendered' => ['nullable', ...self::RM],
             'name' => 'nullable|string|max:100', 'phone' => ['nullable', 'regex:/^\d{8,15}$/'],
             'qty' => 'required|array|max:100', 'qty.*' => 'required|integer|min:1|max:9999',

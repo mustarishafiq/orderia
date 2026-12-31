@@ -489,4 +489,19 @@ class MarketTest extends TestCase
         $this->get('/market')->assertOk()->assertDontSee("/market/$k->id/sync");
         $this->assertSame([1, 0], [MarketShop::count(), MarketShop::open()->count()]);
     }
+
+    public function test_caj_ditanya_bergilir(): void
+    {
+        $s = $this->linked();
+        foreach (['L1', 'L2'] as $sn) {
+            foreach (['READY_TO_SHIP', 'SHIPPED', 'COMPLETED'] as $x) {
+                $o = $this->take($s, $this->sp($sn, $x));
+                $x === 'READY_TO_SHIP' && OrderDesk::advance([$o->id], 'new', $s->store) && OrderDesk::advance([$o->id], 'processing', $s->store);
+            }
+        }
+        $this->api(['order/get_order_list' => ['order_list' => [], 'more' => false], 'payment/get_escrow_detail_batch' => []]);
+        Order::where('ext', 'L2')->update(['fee_asked_at' => now()->subHour()]);
+        MarketDesk::sync($s->m);
+        $this->assertSame(2, Order::whereNull('market_fee')->where('fee_asked_at', '>', now()->subMinute())->count());
+    }
 }

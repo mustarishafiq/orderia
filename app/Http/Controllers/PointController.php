@@ -20,8 +20,11 @@ class PointController extends Controller
         $q = is_string($r->input('search')) ? Str::limit(trim($r->input('search')), 80, '') : '';
         $sum = PointMove::toBase()->where('created_at', '>=', now()->startOfMonth())->selectRaw("coalesce(sum(case when kind in ('earn', 'take') then points else 0 end), 0) as given, coalesce(sum(case when kind in ('spend', 'back') then -points else 0 end), 0) as swapped")->first();
 
+        // Pelanggan dah pun milik kedai ni. Tanpa tapisan kedua, pangkalan data terus guna indeks pelanggan.
+        $mine = fn ($m) => $m->withoutGlobalScope('team');
+
         return view('points.index', ['p' => PointDesk::prefs($r->user()->team), 'q' => $q, 'sum' => $sum, 'held' => (int) Customer::where('points', '>', 0)->sum('points'),
-            'rows' => Customer::search($q)->where(fn ($w) => $w->where('points', '!=', 0)->orWhereHas('pointMoves'))->withMax(['pointMoves as last_point' => fn ($m) => $m->where('kind', 'earn')], 'created_at')->orderByDesc('points')->orderBy('id')->paginate(25)->withQueryString()]);
+            'rows' => Customer::search($q)->where(fn ($w) => $w->where('points', '!=', 0)->orWhereHas('pointMoves', $mine))->withMax(['pointMoves as last_point' => fn ($m) => $mine($m)->where('kind', 'earn')], 'created_at')->orderByDesc('points')->orderBy('id')->paginate(25)->withQueryString()]);
     }
 
     public function update(Request $r)

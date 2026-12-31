@@ -179,7 +179,7 @@ class InvoiceDesk
                 $lines = $cover = [];
                 $last = null;
             };
-            foreach (self::pending($l, $month, false)->toBase()->orderBy('orders.number')->get() as $o) {
+            foreach (self::pending($l, $month, false)->toBase()->select('orders.id', 'orders.number')->selectRaw('orders.total - '.self::BACK.' as net')->orderBy('orders.number')->get() as $o) {
                 // Baris baru setiap kali turutan nombor order terputus, ikut garis panduan.
                 if ($last === null || $o->number !== $last + 1) {
                     count($lines) >= config('einvoice.lines') && $flush();
@@ -209,7 +209,7 @@ class InvoiceDesk
             ->whereExists(fn ($q) => $base($q)->whereColumn('x.order_id', 'order_returns.order_id')->whereColumn('e.created_at', '<', 'order_returns.refunded_at'))
             ->whereNotExists(fn ($q) => $used($q)->whereColumn('n.order_return_id', 'order_returns.id'))->with('order')->orderBy('id')->limit(200)->get();
         $v = Order::where(fn ($q) => $q->where('status', 'cancelled')->orWhere(fn ($w) => $w->where('status', 'returned')->whereNull('paid_at')))->when($order, fn ($q) => $q->whereKey($order))
-            ->whereExists(fn ($q) => $base($q)->whereColumn('x.order_id', 'orders.id'))->whereNotExists(fn ($q) => $used($q)->whereColumn('n.order_id', 'orders.id')->whereNull('n.order_return_id'))->orderBy('id')->limit(200)->get();
+            ->whereIn('orders.id', fn ($q) => $base($q)->where('e.team_id', $l->team_id)->when($order, fn ($w) => $w->where('x.order_id', $order))->select('x.order_id'))->whereNotExists(fn ($q) => $used($q)->whereColumn('n.order_id', 'orders.id')->whereNull('n.order_return_id'))->orderBy('id')->limit(200)->get();
         $seen = [];
 
         return $r->map(fn ($x) => (object) ['order' => $x->order, 'ret' => $x])->concat($v->map(fn ($o) => (object) ['order' => $o, 'ret' => null]))->map(function ($x) use ($l, &$seen) {

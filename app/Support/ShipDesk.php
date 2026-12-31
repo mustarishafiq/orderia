@@ -172,11 +172,13 @@ class ShipDesk
     /** Hantar kali pertama, atau hantar semula permintaan yang sama selepas jawapan tak sampai. */
     public static function send(CourierBatch $b): void
     {
+        $again = $b->sent_at !== null;
         $b->update(['status' => 'sending', 'sent_at' => now()]);
         try {
             $got = EasyParcel::mine()->submit($b->body, $b->key);
         } catch (CourierError $e) {
-            $e->unsure ? $b->update(['status' => 'unsure']) : self::settle($b, [], $e->getMessage());
+            // Hantaran pertama mungkin dah ditempah dan dibayar. Ia hanya gagal kalau EasyParcel sendiri menolaknya.
+            $e->unsure || ($again && $e->blocked) ? $b->update(['status' => 'unsure']) : self::settle($b, [], $e->getMessage());
 
             return;
         }
@@ -311,10 +313,23 @@ class ShipDesk
         }
         $api = EasyParcel::mine();
         $n = 0;
+        $bad = null;
         $q = fn () => Shipment::with('order')->where('status', 'booked')->when($only, fn ($q) => $q->whereIn('id', $only))->orderBy('checked_at')->orderBy('id');
         foreach ($q()->whereNull('awb')->limit(min(60, $max))->get() as $s) {
-            $d = $api->details($s->number)['shipment_details'] ?? [];
+            // Dicatat dulu, supaya tempahan yang bermasalah pergi ke belakang barisan dan tak menghalang yang lain.
             $s->update(['checked_at' => now()]);
+            try {
+                $d = $api->details($s->number)['shipment_details'] ?? [];
+            } catch (CourierError $e) {
+                $bad = $e;
+                if ($e->blocked) {
+                    throw $e;
+                } elseif ($e->unsure) {
+                    break;
+                }
+
+                continue;
+            }
             if (! empty($d['awb_number'])) {
                 self::awb($s, $d['awb_number'], $d['awb_url'] ?? null, $d['tracking_url'] ?? null);
                 $n++;
@@ -324,15 +339,27 @@ class ShipDesk
         }
         foreach ($q()->whereNotNull('awb')->where(fn ($w) => $w->whereNull('track_code')->orWhereNotIn('track_code', [Shipment::DELIVERED, Shipment::RETURNED]))->limit($max)->get()->chunk(50) as $part) {
             $by = $part->keyBy('awb');
-            foreach ($api->track($part->pluck('awb')->values()->all()) as $r) {
+            Shipment::whereIn('id', $part->pluck('id'))->update(['checked_at' => now()]);
+            try {
+                $got = $api->track($part->pluck('awb')->values()->all());
+            } catch (CourierError $e) {
+                $bad = $e;
+                if ($e->blocked || $e->unsure) {
+                    break;
+                }
+
+                continue;
+            }
+            foreach ($got as $r) {
                 if (($s = $by[$r['awb_number'] ?? ''] ?? null) && ($r['status'] ?? '') === 'success' && isset($r['latest_shipment_status_code'])) {
                     $before = $s->track_code;
                     self::moved($s, (int) $r['latest_shipment_status_code'], $r['latest_tracking_status'] ?? null, self::time($r['latest_event_date'] ?? null));
                     $n += (int) ($before !== (int) $r['latest_shipment_status_code']);
                 }
             }
-            Shipment::whereIn('id', $part->pluck('id'))->update(['checked_at' => now()]);
         }
+        // Yang lain dah disemak. Baru beritahu tentang yang gagal.
+        $bad && throw $bad;
 
         return $n;
     }

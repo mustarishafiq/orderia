@@ -276,12 +276,8 @@ class PayDesk
         foreach (Order::where('status', 'new')->where('pay', 'online')->whereNull('paid_at')->where('created_at', '<', now()->subHours($l->hours))
             // Duitnya dah masuk tapi jumlahnya lain. Orang yang patut putuskan.
             ->whereDoesntHave('payments', fn ($q) => $q->stuck())->with('payments.link')->orderBy('id')->limit(300)->get() as $o) {
-            // Kalau tak dapat jawapan, tunggu. Lebih baik lambat batal daripada batalkan order yang dah dibayar.
-            foreach ($o->payments->whereIn('status', ['open', 'closing'])->filter(fn ($p) => $p->ref && $p->link->secret) as $p) {
-                $f = self::check($p, 0);
-                if ((! $f && $p->refresh()->status !== 'closed') || $f?->paid || $f?->busy) {
-                    continue 2;
-                }
+            if (! self::silent($o)) {
+                continue;
             }
             try {
                 OrderDesk::cancel($o, null, trans_choice('Not paid after :n hour|Not paid after :n hours', $l->hours, ['n' => $l->hours]), true);
@@ -289,6 +285,19 @@ class PayDesk
                 // Baru sahaja bergerak.
             }
         }
+    }
+
+    /** Tiada duit yang sedang masuk untuk order ni. Kalau tak dapat jawapan, tunggu: lebih baik lambat batal daripada batalkan order yang dah dibayar. */
+    public static function silent(Order $o): bool
+    {
+        foreach ($o->loadMissing('payments.link')->payments->whereIn('status', ['open', 'closing'])->filter(fn ($p) => $p->ref && $p->link->secret) as $p) {
+            $f = self::check($p, 0);
+            if ((! $f && $p->refresh()->status !== 'closed') || $f?->paid || $f?->busy) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // ---------- staf ----------

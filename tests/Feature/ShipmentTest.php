@@ -8,10 +8,12 @@ use App\Models\Order;
 use App\Models\OrderReturn;
 use App\Models\Shipment;
 use App\Models\Warehouse;
+use App\Support\Courier\CourierError;
 use App\Support\Courier\EasyParcel;
 use App\Support\Courier\EasyParcelDemo;
 use App\Support\Courier\LabelPdf;
 use App\Support\Report;
+use App\Support\ShipDesk;
 use App\Support\Tenant;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
@@ -379,5 +381,45 @@ class ShipmentTest extends TestCase
         $this->assertNotNull(Order::find($hold->id)->hold);
         $this->actingAs($s->store)->post('/shipments/pick', ['ids' => [$hold->id, $self->id]])->assertSessionHasErrors('ids');
         $this->get('/shipments/new')->assertRedirect();
+    }
+
+    public function test_hantar_semula_yang_dihalang_tak_dianggap_gagal(): void
+    {
+        $s = $this->linked();
+        $jawab = [504, 429, 401];
+        $this->api(function () use (&$jawab) {
+            return Http::response(['status_code' => $c = array_shift($jawab) ?? 401], $c);
+        }, ['*/oauth/token' => Http::response([], 503)]);
+        $o = $this->order($s, 1, ['pay' => 'paid']);
+        $this->book($s, [$o->id => 'JT']);
+        $b = CourierBatch::sole();
+        $this->assertSame('unsure', $b->status);
+        // Had permintaan dan sambungan luput tak kata apa-apa tentang tempahan yang pertama.
+        foreach ([1, 2] as $_) {
+            ShipDesk::send($b->fresh());
+            $this->assertSame(['unsure', 'pending'], [$b->fresh()->status, Shipment::sole()->status]);
+            $this->assertNotNull($b->fresh()->body);
+        }
+    }
+
+    public function test_satu_tempahan_rosak_tak_menghalang_parcel_lain(): void
+    {
+        $s = $this->linked();
+        $this->api(null, [
+            '*/shipment/details*' => Http::response(['status_code' => 404, 'message' => 'Shipment not found'], 404),
+            '*/shipment/tracking_status' => fn (Request $r) => Http::response(['status_code' => 200, 'data' => ['results' => [['status' => 'success', 'awb_number' => 'AWB2', 'latest_shipment_status_code' => Shipment::DELIVERED, 'latest_tracking_status' => 'Delivered']]]]),
+        ]);
+        $a = $this->order($s, 1, ['pay' => 'paid']);
+        $b = $this->order($s, 1, ['pay' => 'paid']);
+        $this->book($s, [$a->id => 'JT', $b->id => 'JT']);
+        Shipment::where('order_id', $a->id)->update(['awb' => null]);
+        Shipment::where('order_id', $b->id)->update(['awb' => 'AWB2']);
+        try {
+            ShipDesk::sync();
+            $this->fail('Masalah patut dilaporkan.');
+        } catch (CourierError) {
+        }
+        $this->assertSame(Shipment::DELIVERED, Shipment::where('order_id', $b->id)->sole()->track_code);
+        $this->assertNotNull(Shipment::where('order_id', $a->id)->sole()->checked_at);
     }
 }

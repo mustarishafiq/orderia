@@ -515,4 +515,28 @@ class PaymentTest extends TestCase
         $this->post('/settings/payments', ['kind' => 'billplz', 'mode' => 'live', 'account' => 'kol', 'secret' => 'a', 'sign' => 'b'])->assertSessionHasErrors('secret');
         $this->assertSame(1, Team::count());
     }
+
+    public function test_order_bank_tak_dibatalkan_kalau_dibayar_melalui_pautan(): void
+    {
+        $s = $this->shop();
+        $this->sambung($s);
+        $this->billplz($s);
+        AutoDesk::save($s->team, 'cancel', ['on' => true, 'days' => 3]);
+        $o = $this->order($s, 1, ['pay' => 'bank']);
+        PayDesk::url($o);
+        $this->bayar($o);
+        // Dah dibayar di Billplz, tapi beritanya tak sampai.
+        $s->bil['bil1'] = ['paid' => true, 'state' => 'paid', 'paid_amount' => 2690] + $s->bil['bil1'];
+        Order::whereKey($o->id)->update(['created_at' => now()->subDays(4)]);
+        $this->assertSame(0, AutoDesk::expire($s->team->fresh()));
+        $this->assertNotSame('cancelled', $o->fresh()->status);
+        $this->assertNotNull($o->fresh()->paid_at);
+
+        // Duit masuk tapi jumlahnya lain: orang yang putuskan.
+        $b = $this->order($s, 1, ['pay' => 'bank']);
+        Order::whereKey($b->id)->update(['created_at' => now()->subDays(4)]);
+        $this->assertSame(1, AutoDesk::unpaid(3)->count());
+        Payment::create(['order_id' => $b->id, 'gateway_link_id' => Payment::first()->gateway_link_id, 'amount' => 100, 'status' => 'paid', 'problem' => 'amount', 'paid_at' => now()]);
+        $this->assertSame(0, AutoDesk::unpaid(3)->count());
+    }
 }

@@ -388,4 +388,36 @@ class ShopTest extends TestCase
         $this->assertStringContainsString(ShopDesk::link($o), $isi->getHtmlBody());
         $this->assertStringContainsString(ShopDesk::link($o), $isi->getTextBody());
     }
+
+    public function test_order_yang_menunggu_stok_tetap_menempah_unitnya(): void
+    {
+        $s = $this->kedai(stok: 1);
+        $w = StockDesk::add(['name' => 'Kedua']);
+        OrderDesk::adjust($s->p, 1, false, $s->admin, null, $w->id);
+        $this->post("$s->u/checkout", $this->isi($s))->assertSessionHasNoErrors();
+        // Dua unit sahaja yang wujud, dan kedua-duanya dah dijanjikan.
+        $this->post("$s->u/checkout", $this->isi($s))->assertSessionHasErrors('qty');
+        $this->assertSame(1, Order::count());
+        $this->get($s->u)->assertSee('Habis');
+        OrderDesk::cancel(Order::sole(), $s->admin, 'x');
+        $this->post("$s->u/checkout", $this->isi($s))->assertSessionHasNoErrors();
+    }
+
+    public function test_order_yang_ditampung_diskaun_sepenuhnya_dikira_berbayar(): void
+    {
+        $s = $this->kedai();
+        Coupon::create(['code' => 'PERCUMA', 'off_kind' => 'rm', 'off_value' => 3780, 'min_spend' => 0, 'starts_on' => today()]);
+        $this->post("$s->u/checkout", $this->isi($s, ['courier' => 'self', 'pay' => 'bank', 'coupon' => 'PERCUMA', 'expected' => 0]))->assertSessionHasNoErrors();
+        $o = Order::sole();
+        $this->assertSame([0, 'paid', null], [$o->total, $o->pay, $o->hold]);
+        $this->assertNotNull($o->paid_at);
+    }
+
+    public function test_tanda_order_import_tak_boleh_diteka(): void
+    {
+        $s = $this->kedai();
+        $o = $this->order($s, 1, ['token' => $t = 'x:'.sha1('ra101|1')]);
+        $r = $this->post("$s->u/checkout", $this->isi($s, ['token' => $t, 'expected' => 0]))->assertSessionHasErrors('token');
+        $this->assertStringNotContainsString($o->slip(), (string) $r->headers->get('Location'));
+    }
 }

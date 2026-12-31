@@ -66,6 +66,12 @@ class OrderDesk
                 throw ValidationException::withMessages(['discount' => __('The discount is more than the order total.')]);
             }
             $total = $sub + $d['shipping'] - $less;
+            // Diskaun dah menampung semuanya, jadi tiada apa lagi untuk dibayar atau dikutip.
+            if ($total === 0) {
+                $d['pay'] = 'paid';
+            } elseif ($d['pay'] === 'online' && $total < PayDesk::LEAST && ! $api) {
+                throw ValidationException::withMessages(['pay' => __('Online payment starts from RM1.00. Choose another way to pay.')]);
+            }
             if (isset($d['expected']) && $total > $d['expected']) {
                 throw ValidationException::withMessages(['expected' => __('A price or the shipping charge has changed. The total is now :rm. Check it and send again.', ['rm' => rm($total)])]);
             }
@@ -107,16 +113,16 @@ class OrderDesk
      */
     public static function sell(TillShift $s, array $d, array $qty, User $by): Order
     {
-        return DB::transaction(function () use ($s, $d, $qty, $by) {
-            if ($o = Order::where('token', $d['token'])->first()) {
-                return $o;
-            }
+        $old = fn () => Order::where('token', $d['token'])->first();
+
+        return $old() ?? DB::transaction(function () use ($s, $d, $qty, $by, $old) {
+            // Kunci dulu sebelum membaca apa-apa, sebab MySQL terus melihat data seperti pada bacaan pertama.
             $s = TillDesk::lock($s);
-            // Tekan dua kali: yang kedua menunggu kunci syif, kemudian jumpa jualan yang pertama.
-            if ($o = Order::where('token', $d['token'])->first()) {
+            $team = Team::lockForUpdate()->find($by->team_id);
+            // Tekan dua kali: yang kedua menunggu kunci, kemudian jumpa jualan yang pertama.
+            if ($o = $old()) {
                 return $o;
             }
-            $team = Team::lockForUpdate()->find($by->team_id);
             $products = self::goods($qty);
             $steps = PriceDesk::steps($products);
             $sub = PriceDesk::sub($steps, $qty);
@@ -595,11 +601,24 @@ class OrderDesk
     private static function enough(Order $o): void
     {
         $need = self::need($o);
+        $held = self::promised($o->id);
         foreach (Product::whereIn('id', array_keys($need))->orderBy('id')->get() as $p) {
-            if ($p->free() < $need[$p->id]) {
+            if ($p->free() - ($held[$p->id] ?? 0) < $need[$p->id]) {
                 throw ValidationException::withMessages(['qty' => __('Someone just bought the last of :p. Check your cart and try again.', ['p' => trim("$p->name $p->variant")])]);
             }
         }
+    }
+
+    /**
+     * Unit untuk pembeli online yang dah diterima tapi masih menunggu stok dipindahkan antara gudang. Stoknya belum
+     * ditahan, jadi tanpa ini unit yang sama boleh dijual berkali-kali.
+     *
+     * @return array<int,int> id produk => unit
+     */
+    public static function promised(?int $but = null): array
+    {
+        return OrderPart::rows()->where('orders.team_id', app(Tenant::class)->id)->where('orders.status', 'new')->where('orders.stock_held', false)->where('orders.from_shop', true)->when($but, fn ($q) => $q->where('orders.id', '!=', $but))
+            ->groupBy('order_parts.product_id')->selectRaw('order_parts.product_id, sum('.OrderPart::UNITS.') as n')->pluck('n', 'product_id')->map(fn ($n) => (int) $n)->all();
     }
 
     private static function release(Order $o): void

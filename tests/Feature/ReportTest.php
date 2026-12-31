@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\OrderReturn;
 use App\Models\Product;
 use App\Support\CodDesk;
+use App\Support\Dashboard;
 use App\Support\OrderDesk;
 use App\Support\Report;
 use App\Support\ReturnDesk;
@@ -125,5 +127,15 @@ class ReportTest extends TestCase
         $this->actingAs($b->admin)->get('/reports')->assertOk()->assertDontSee('RM45.80');
         $this->in($b->team);
         $this->assertSame([0, 0], [Report::between(today(), today())->total()->n, Report::between(today(), today())->products()->count()]);
+    }
+
+    public function test_jualan_hari_ini_sama_dengan_laporan_selepas_duit_dipulangkan(): void
+    {
+        $s = $this->shop();
+        $o = $this->order($s, 1, ['pay' => 'paid']);
+        OrderReturn::create(['order_id' => $o->id, 'number' => 1, 'status' => 'done', 'reason' => 'other', 'refund' => 500, 'refunded_at' => now()]);
+        $this->assertSame([1, 2190], [Dashboard::today()['sum']['n'], Dashboard::today()['sum']['rm']]);
+        $this->assertSame(2190, Dashboard::today()['channels'][0]['rm']);
+        $this->assertSame(2190, array_sum(array_column(Dashboard::today()['hours'], 'rm')));
     }
 }

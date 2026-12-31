@@ -68,6 +68,7 @@ class SettingController extends Controller
     {
         // Login ejen diurus di halaman Komisen.
         abort_if($user->isAgent(), 404);
+        self::guard($r, $user);
         $d = $r->validate(['name' => 'required|string|max:80', 'role' => ['required', Rule::in(User::ROLES)]]) + ['active' => $r->boolean('active')];
         if ($user->is($r->user()) && (! $d['active'] || $d['role'] !== 'admin')) {
             throw ValidationException::withMessages(['role' => __('You cannot remove your own admin access. Ask another admin.')]);
@@ -78,11 +79,18 @@ class SettingController extends Controller
         return redirect(route('settings').'#staff')->with('ok', __('Saved.'));
     }
 
-    public function invite(User $user)
+    public function invite(Request $r, User $user)
     {
         abort_if(! $user->active || $user->isAgent(), 404);
+        self::guard($r, $user);
 
         return redirect(route('settings').'#staff')->with('invite', ['name' => $user->name, 'url' => $user->newInvite()]);
+    }
+
+    /** Pemilik sistem hanya dilantik dari server, jadi admin lain tak boleh mengambil alih akaunnya. */
+    public static function guard(Request $r, User $user): void
+    {
+        abort_if($user->operator && ! $user->is($r->user()), 403);
     }
 
     public function account(Request $r)

@@ -82,7 +82,7 @@ class StoreDesk
         $part = (bool) ($x->seen['part'] ?? false);
         $items = self::items($d, $part);
         // Semua barang dibuang atau duitnya dipulangkan sama ertinya dengan batal.
-        if ($d['cancelled'] || (! $items && ! $d['sent'] && $o->isOpen())) {
+        if ($d['cancelled'] || ((! $items || $d['money'] === 'REFUNDED') && ! $d['sent'] && $o->isOpen())) {
             $new = ! $x->cancelled_at;
             $x->fill(['cancelled_at' => $x->cancelled_at ?? now(), 'due_at' => null])->save();
             $new && $o->isOpen() && self::drop($x, $o);

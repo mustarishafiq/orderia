@@ -76,7 +76,11 @@ class ShopDesk
     /** Paling banyak yang boleh dibeli sekarang. */
     public static function most(Product $p): int
     {
-        return max(0, min(self::UNITS, $p->free()));
+        // Sekali sahaja bagi setiap halaman, sebab senarai produk memanggilnya berkali-kali.
+        $r = request()->attributes;
+        $r->has('dijanji') || $r->set('dijanji', OrderDesk::promised());
+
+        return max(0, min(self::UNITS, $p->free() - ($r->get('dijanji')[$p->id] ?? 0)));
     }
 
     /** Barang dalam troli ikut susunan ia dimasukkan. @param array<int,int> $qty */

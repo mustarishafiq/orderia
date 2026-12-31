@@ -57,6 +57,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Syarikat mesti ditetapkan sebelum rekod dalam URL dicari.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: SetTenant::class);
         $middleware->prependToPriorityList(before: SetTenant::class, prepend: SetLocale::class);
+        // Pautan dalam email dibina daripada alamat permintaan, jadi alamat palsu tak boleh diterima.
+        $middleware->trustHosts(at: fn () => ['^(.+\.)?'.preg_quote((string) parse_url((string) config('app.url'), PHP_URL_HOST)).'$'], subdomains: false);
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo('/');
     })

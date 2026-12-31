@@ -111,6 +111,8 @@ class AutoDesk
     public static function unpaid(int $days)
     {
         return Order::where('status', 'new')->whereNull('ext')->where('pay', 'bank')->whereNull('paid_at')->whereNull('proof')->where('created_at', '<', now()->subDays($days))
+            // Duit online dah masuk tapi jumlahnya lain. Orang yang patut putuskan.
+            ->whereDoesntHave('payments', fn ($q) => $q->stuck())
             // Duitnya dah ditahan di Shopify, cuma kedai belum ambil.
             ->whereDoesntHave('store', fn ($q) => $q->where('money', 'AUTHORIZED'));
     }
@@ -119,7 +121,11 @@ class AutoDesk
     {
         $c = self::prefs($t)['cancel'];
         $n = 0;
-        foreach ($c['on'] ? self::unpaid($c['days'])->orderBy('id')->limit(1000)->get() : [] as $o) {
+        foreach ($c['on'] ? self::unpaid($c['days'])->with('payments.link')->orderBy('id')->limit(1000)->get() : [] as $o) {
+            // Order pindahan bank pun boleh dibayar online melalui pautan.
+            if (! PayDesk::silent($o)) {
+                continue;
+            }
             try {
                 $n += (int) OrderDesk::cancel($o, null, trans_choice('Not paid after :n day|Not paid after :n days', $c['days'], ['n' => $c['days']]), true);
             } catch (ValidationException) {

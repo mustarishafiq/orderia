@@ -130,6 +130,7 @@ class TwoStepController extends Controller
     public function reset(Request $r, User $user)
     {
         abort_if($user->is($r->user()) || ! $user->two_at, 404);
+        SettingController::guard($r, $user);
         $this->mine($r);
         TwoStep::off($user);
 

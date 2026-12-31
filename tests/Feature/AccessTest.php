@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\WhatsAppLink;
+use App\Support\DemoEnd;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -108,5 +110,27 @@ class AccessTest extends TestCase
         $this->post('/orders', $f);
         $this->assertSame(650, Order::sole()->shipping);
         $this->post('/orders', $this->form(['qty' => [$s->p->id => 1], 'courier' => 'dhl']))->assertSessionHasErrors('courier');
+    }
+
+    public function test_admin_lain_tak_boleh_ambil_alih_akaun_pemilik_sistem(): void
+    {
+        $s = $this->shop();
+        $s->admin->forceFill(['operator' => true, 'two_at' => now()])->save();
+        $lain = User::create(['team_id' => $s->team->id, 'name' => 'Admin dua', 'role' => 'admin', 'email' => 'dua@contoh.test', 'password' => 'rahsia123']);
+        $this->actingAs($lain)->post(route('staff.invite', $s->admin))->assertForbidden();
+        $this->put(route('staff.update', $s->admin), ['name' => 'X', 'role' => 'sales', 'active' => 0])->assertForbidden();
+        $this->assertSame(['admin', true, null], [$s->admin->fresh()->role, $s->admin->fresh()->active, $s->admin->fresh()->invite_hash]);
+        $this->post(route('staff.invite', $s->sales))->assertSessionHasNoErrors()->assertRedirect();
+    }
+
+    public function test_sambungan_cubaan_tamat_bila_sistem_dibuka(): void
+    {
+        $s = $this->shop();
+        WhatsAppLink::create(['demo' => true, 'account_id' => '1', 'number' => '1', 'name' => 'X', 'phone_id' => '1', 'token' => 't', 'secret' => 's', 'verify' => 'v', 'hook' => 'h']);
+        $this->assertSame(0, DemoEnd::run());
+        $this->app['env'] = 'production';
+        $this->assertSame(1, DemoEnd::run());
+        $this->assertFalse(WhatsAppLink::sole()->works());
+        $this->assertSame(0, DemoEnd::run());
     }
 }

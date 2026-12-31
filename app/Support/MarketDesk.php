@@ -332,8 +332,11 @@ class MarketDesk
         if ($api::FEE_GAP && ! Cache::add("caj-$s->id", 1, $api::FEE_GAP)) {
             return;
         }
-        $all = Order::where('market_shop_id', $s->id)->where('ext_status', 'COMPLETED')->where('status', 'done')->whereNull('market_fee')->withSum(['returns as back' => fn ($q) => $q->where('status', '!=', 'cancelled')], 'refund')->latest('id')->limit(200)->get();
+        $all = Order::where('market_shop_id', $s->id)->where('ext_status', 'COMPLETED')->where('status', 'done')->whereNull('market_fee')->withSum(['returns as back' => fn ($q) => $q->where('status', '!=', 'cancelled')], 'refund')
+            // Bergilir. Kalau hanya yang terbaru ditanya, order lama yang dah dibayar tak pernah sampai gilirannya.
+            ->orderByRaw('case when fee_asked_at is null then 0 else 1 end')->orderBy('fee_asked_at')->orderByDesc('id')->limit(200)->get();
         foreach ($all->chunk(20) as $part) {
+            Order::whereIn('id', $part->pluck('id'))->toBase()->update(['fee_asked_at' => now()]);
             $paid = $api->payouts($part->pluck('ext')->values()->all());
             foreach ($part as $o) {
                 isset($paid[$o->ext]) && Order::whereKey($o->id)->update(['market_fee' => $o->total - (int) $o->back - $paid[$o->ext]]);

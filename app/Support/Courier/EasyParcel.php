@@ -32,7 +32,7 @@ class EasyParcel
     {
         $l = CourierLink::first() ?? throw new CourierError(__('EasyParcel is not connected yet. Ask an admin to connect it in Settings.'));
         if ($l->broken_at) {
-            throw new CourierError(self::expired());
+            throw new CourierError(self::expired(), blocked: true);
         }
 
         return new self($l);
@@ -98,7 +98,7 @@ class EasyParcel
     private function call(string $method, string $path, array $body = [], int $wait = 20, array $head = [], bool $again = false): array
     {
         if ($this->link->demo) {
-            app()->isProduction() && throw new CourierError(self::expired());
+            app()->isProduction() && throw new CourierError(self::expired(), blocked: true);
 
             return EasyParcelDemo::answer($path, $body);
         }
@@ -125,10 +125,10 @@ class EasyParcel
         if ($code === 429) {
             $s = (int) ($r->header('Retry-After') ?: ($j['rate_limit']['retry_after'] ?? 60));
 
-            return new CourierError(__('Too many requests to EasyParcel. Try again in :n seconds.', ['n' => max(1, $s)]));
+            return new CourierError(__('Too many requests to EasyParcel. Try again in :n seconds.', ['n' => max(1, $s)]), blocked: true);
         }
         if ($code === 401) {
-            return new CourierError(self::expired());
+            return new CourierError(self::expired(), blocked: true);
         }
         // 409: permintaan yang sama masih diproses. 5xx: mungkin gagal selepas tempahan dibuat.
         if ($code === 409 || $code >= 500) {
@@ -159,14 +159,14 @@ class EasyParcel
         try {
             return Cache::lock("easyparcel-{$this->link->id}", 40)->block(20, $get);
         } catch (LockTimeoutException) {
-            throw new CourierError(__('EasyParcel did not answer. Try again in a moment.'));
+            throw new CourierError(__('EasyParcel did not answer. Try again in a moment.'), blocked: true);
         }
     }
 
     private function giveUp(): never
     {
         $this->link->update(['broken_at' => now()]);
-        throw new CourierError(self::expired());
+        throw new CourierError(self::expired(), blocked: true);
     }
 
     private static function token(array $body, ?callable $refused = null): array
@@ -175,14 +175,14 @@ class EasyParcel
             $r = Http::asForm()->acceptJson()->withBasicAuth((string) config('services.easyparcel.id'), (string) config('services.easyparcel.secret'))->withoutRedirecting()->connectTimeout(8)->timeout(20)
                 ->post(self::URL.'/oauth/token', $body + ['redirect_uri' => route('courier.callback')]);
         } catch (ConnectionException) {
-            throw new CourierError(__('EasyParcel did not answer. Try again in a moment.'));
+            throw new CourierError(__('EasyParcel did not answer. Try again in a moment.'), blocked: true);
         }
         if ($r->status() >= 500 || $r->status() === 429) {
-            throw new CourierError(__('EasyParcel did not answer. Try again in a moment.'));
+            throw new CourierError(__('EasyParcel did not answer. Try again in a moment.'), blocked: true);
         }
         if (! $r->successful() || ! is_string($r->json('access_token'))) {
             $refused && $refused();
-            throw new CourierError(__('EasyParcel refused the connection. Try connecting again.'));
+            throw new CourierError(__('EasyParcel refused the connection. Try connecting again.'), blocked: true);
         }
 
         return ['access_token' => $r->json('access_token'), 'expires_at' => now()->addSeconds((int) $r->json('expires_in', 3600))]

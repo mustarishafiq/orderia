@@ -636,4 +636,13 @@ class ShopifyTest extends TestCase
         $this->get(route('market'))->assertOk();
         $this->get(route('market.listings'))->assertOk();
     }
+
+    public function test_duit_dipulangkan_sepenuhnya_sebelum_dihantar_sama_dengan_batal(): void
+    {
+        $s = $this->linked();
+        $o = $this->take($s);
+        $this->assertSame('new', $o->status);
+        $this->assertSame('cancelled', $this->take($s, ['displayFinancialStatus' => 'REFUNDED'])->status);
+        $this->assertSame(0, $s->p->fresh()->reserved);
+    }
 }

@@ -2,12 +2,14 @@
 
 use App\Models\Import;
 use App\Support\BasketDesk;
+use App\Support\DemoEnd;
 use App\Support\ExportDesk;
 use App\Support\HookDesk;
 use App\Support\Trail;
 use App\Support\WaitDesk;
 use Illuminate\Support\Facades\Schedule;
 
+Schedule::call(fn () => DemoEnd::run())->everyMinute()->name('demo:end');
 Schedule::command('courier:sync')->everyFifteenMinutes()->withoutOverlapping(30);
 Schedule::command('market:sync')->everyFiveMinutes()->withoutOverlapping(30);
 Schedule::command('chats:sync')->everyMinute()->withoutOverlapping(15);
