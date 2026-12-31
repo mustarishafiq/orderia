@@ -9,6 +9,7 @@ use App\Models\Review;
 use App\Models\Shopfront;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\Wait;
 use App\Support\AutoDesk;
 use App\Support\BasketDesk;
 use App\Support\InvoiceAsk;
@@ -20,6 +21,7 @@ use App\Support\ReviewDesk;
 use App\Support\ShopDesk;
 use App\Support\Sub;
 use App\Support\Tenant;
+use App\Support\WaitDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -58,7 +60,7 @@ class ShopController extends Controller
         $p = ShopDesk::shown()->with($with)->findOrFail((int) $item);
         $lain = ShopDesk::shown()->with($with)->whereKeyNot($p->id)->when($p->category, fn ($q, $c) => $q->orderByRaw('case when category = ? then 0 else 1 end', [$c]))->orderBy('name')->limit(4)->get();
 
-        return $this->page('shop.item', $this->cartInfo($r) + compact('f', 't', 'p', 'lain') + ['harga' => PriceDesk::steps($lain->concat([$p])), 'nilai' => $f->reviews ? ReviewDesk::scores($lain->modelKeys()) : [], 'bintang' => $f->reviews ? ReviewDesk::spread($p->id) : ['n' => 0],
+        return $this->page('shop.item', $this->cartInfo($r) + compact('f', 't', 'p', 'lain') + ['tunggu' => ($w = $r->session()->get(self::asked($f).$p->id)) ? Wait::waiting()->where('key', $w)->first() : null, 'harga' => PriceDesk::steps($lain->concat([$p])), 'nilai' => $f->reviews ? ReviewDesk::scores($lain->modelKeys()) : [], 'bintang' => $f->reviews ? ReviewDesk::spread($p->id) : ['n' => 0],
             'ulasan' => $f->reviews ? Review::shown()->where('product_id', $p->id)->latest('sent_at')->latest('id')->paginate(6)->fragment('reviews') : null]);
     }
 
@@ -177,6 +179,42 @@ class ShopController extends Controller
         $r->session()->put(self::typed($f), ['name' => $b->name, 'phone' => $b->phone]);
 
         return redirect()->route('shop.checkout', $slug);
+    }
+
+    /** Minta diberitahu bila produk yang habis ada stok semula. */
+    public function wait(Request $r, string $slug, string $item)
+    {
+        [$f, $t] = $this->enter($r, $slug);
+        $p = ShopDesk::shown()->with('parts.stocks')->findOrFail((int) $item);
+        abort_unless($f->open && $f->waits, 404);
+        $back = redirect()->route('shop.item', [$slug, $p->id]);
+        // Medan ni disorok daripada orang. Hanya bot yang mengisinya. Stok pula mungkin dah masuk sejak halaman dibuka.
+        if ($r->filled('website') || ShopDesk::most($p) > 0) {
+            return $back;
+        }
+        $r->merge(['phone' => telefon(is_string($r->input('phone')) ? $r->input('phone') : '')]);
+        $d = $r->validate(['phone' => ['required', 'regex:/^\d{10,15}$/'], 'name' => 'nullable|string|max:100']);
+        $w = WaitDesk::ask($p, $d['phone'], $d['name'] ?? null, app()->getLocale());
+        if (! $w) {
+            return $back->withErrors(['phone' => __('Too many requests today. Try again tomorrow.')]);
+        }
+        $r->session()->put(self::asked($f).$p->id, $w->key);
+
+        return $back;
+    }
+
+    public function unwait(Request $r, string $slug, string $item)
+    {
+        [$f] = $this->enter($r, $slug);
+        $k = $r->session()->pull(self::asked($f).(int) $item);
+        $k && Wait::where('key', $k)->whereNull('order_id')->delete();
+
+        return redirect()->route('shop.item', [$slug, (int) $item]);
+    }
+
+    private static function asked(Shopfront $f): string
+    {
+        return "tunggu.$f->team_id.";
     }
 
     private static function typed(Shopfront $f): string

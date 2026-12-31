@@ -41,7 +41,7 @@ class ShopfrontController extends Controller
         $old = $f->banner;
         $new = Photos::store($r->file('banner'), 1600);
         unset($d['banner']);
-        $f->fill($d + array_combine($k = ['cod', 'bank', 'online', 'deliver', 'pickup', 'reviews', 'baskets'], array_map($r->boolean(...), $k)));
+        $f->fill($d + array_combine($k = ['cod', 'bank', 'online', 'deliver', 'pickup', 'reviews', 'baskets', 'waits'], array_map($r->boolean(...), $k)));
         if ($new || $r->boolean('no_banner')) {
             $f->banner = $new;
         }

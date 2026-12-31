@@ -46,6 +46,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TillController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\TwoStepController;
+use App\Http\Controllers\WaitController;
 use App\Http\Controllers\WarehouseController;
 use App\Models\Shopfront;
 use App\Support\Photos;
@@ -84,6 +85,8 @@ Route::prefix('s/{slug}')->where(['slug' => Shopfront::SLUG, 'item' => '[0-9]{1,
     Route::middleware('throttle:kedai')->group(function () {
         Route::get('/', [ShopController::class, 'index'])->name('shop');
         Route::get('items/{item}', [ShopController::class, 'item'])->name('shop.item');
+        Route::post('items/{item}/wait', [ShopController::class, 'wait'])->middleware('throttle:kedai-tunggu')->name('shop.wait');
+        Route::delete('items/{item}/wait', [ShopController::class, 'unwait'])->middleware('throttle:kedai-tunggu');
         Route::post('cart', [ShopController::class, 'cart'])->name('shop.cart');
         Route::get('checkout', [ShopController::class, 'checkout'])->name('shop.checkout');
         Route::post('checkout', [ShopController::class, 'buy'])->middleware('throttle:kedai-beli');
@@ -208,6 +211,9 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('carts', [BasketController::class, 'index'])->name('baskets');
             Route::post('carts/{basket}', [BasketController::class, 'remind'])->whereNumber('basket')->name('baskets.remind');
             Route::delete('carts/{basket}', [BasketController::class, 'destroy'])->whereNumber('basket')->name('baskets.destroy');
+            Route::get('waiting', [WaitController::class, 'index'])->name('waits');
+            Route::post('waiting/{wait}', [WaitController::class, 'tell'])->whereNumber('wait')->name('waits.tell');
+            Route::delete('waiting/{wait}', [WaitController::class, 'destroy'])->whereNumber('wait')->name('waits.destroy');
             Route::get('reviews', [ReviewController::class, 'index'])->name('reviews');
             Route::post('reviews', [ReviewController::class, 'many'])->name('reviews.many');
             Route::put('reviews/{review}', [ReviewController::class, 'update'])->whereNumber('review')->name('reviews.update');

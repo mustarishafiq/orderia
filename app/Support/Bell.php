@@ -18,6 +18,7 @@ use App\Models\Purchase;
 use App\Models\Review;
 use App\Models\Shopfront;
 use App\Models\User;
+use App\Models\Wait;
 use App\Models\WhatsAppLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -55,6 +56,8 @@ final class Bell
             'stuck' => $sales && (GatewayLink::mine() || Payment::exists()) ? Payment::stuck()->count() : null,
             'reviews' => $sales && ($f = Shopfront::mine()) ? Review::waiting()->count() : null,
             'baskets' => $sales && ($f?->baskets || ($f && Basket::left()->exists())) ? Basket::waiting()->count() : null,
+            // Menu ni keluar hanya bila ada pembeli yang meminta.
+            'waits' => $sales && ($f ?? null) && Wait::exists() ? (($p = WaitDesk::ready()) ? Wait::waiting()->whereIn('product_id', $p)->count() : 0) : null,
             'purchases' => $stock ? Purchase::late()->count() : 0,
         ];
     }
@@ -179,7 +182,7 @@ final class Bell
     private static function label(string $k): string
     {
         return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'), 'hold.store' => __('Does not match Shopify'),
-            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'chat.given' => __('Chats given to you'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'review' => __('Reviews to check'), 'basket' => __('Unfinished carts'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
+            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'chat.given' => __('Chats given to you'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'review' => __('Reviews to check'), 'basket' => __('Unfinished carts'), 'wait' => __('Back in stock, tell buyers'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
             'pay.stuck' => __('Online payments to check'), 'cod' => __('Late COD money'), 'invoice.ask' => __('e-Invoice requests'), 'invoice.bad' => __('Rejected e-Invoices'), 'pay.in' => __('Paid online'), 'loose' => __('Marketplace products not matched')][$k] ?? '';
     }
 
@@ -233,6 +236,9 @@ final class Bell
         }
         if ($n = $this->nums['baskets']) {
             $out[] = self::row('basket', 'ku', 'jam', self::c(__('1 buyer left a cart|:n buyers left a cart'), $n), __('Remind them on WhatsApp'), route('baskets'), $n, Carbon::parse(Basket::waiting()->max('seen_at'))->timestamp);
+        }
+        if ($n = $this->nums['waits']) {
+            $out[] = self::row('wait', 'ku', 'loceng', self::c(__('1 buyer is waiting for something back in stock|:n buyers are waiting for something back in stock'), $n), __('Tell them on WhatsApp'), route('waits'), $n, crc32(implode(',', WaitDesk::ready())));
         }
         if ($n = $this->nums['reviews']) {
             $out[] = self::row('review', 'ku', 'bintang', self::c(__('1 review to check|:n reviews to check'), $n), __('Buyers do not see them until you show them'), route('reviews', ['tab' => 'wait']), $n, Carbon::parse(Review::waiting()->max('sent_at'))->timestamp);

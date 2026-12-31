@@ -16,6 +16,8 @@
         @if ($f->exists)<a class="ln" href="{{ route('reviews') }}"><x-ico n="bintang" s="17" />{{ __('See reviews') }}</a>@endif
         <label class="suis sf-wk"><input type="checkbox" role="switch" name="baskets" value="1" @checked($c('baskets'))><span>{{ __('Cart reminders') }}<small>{{ __('Buyers who leave at checkout are listed so you can remind them on WhatsApp. They can untick it.') }}</small></span></label>
         @if ($f->exists)<a class="ln" href="{{ route('baskets') }}"><x-ico n="jam" s="17" />{{ __('See unfinished carts') }}</a>@endif
+        <label class="suis sf-wk"><input type="checkbox" role="switch" name="waits" value="1" @checked($c('waits'))><span>{{ __('Back in stock requests') }}<small>{{ __('Buyers can leave a number on a sold out product. You get a list to tell when the stock arrives.') }}</small></span></label>
+        @if ($f->exists)<a class="ln" href="{{ route('waits') }}"><x-ico n="loceng" s="17" />{{ __('See who is waiting') }}</a>@endif
     </section>
     <section class="kd"><h2>{{ __('Delivery') }}</h2>
         <label class="suis"><input type="checkbox" role="switch" name="deliver" value="1" @checked($c('deliver'))><span>{{ __('Send by courier') }}<small>{{ $hantar ? __('The courier and charge follow your courier rules.') : __('No courier is switched on in Settings yet.') }}</small></span></label>

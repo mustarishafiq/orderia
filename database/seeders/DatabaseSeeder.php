@@ -31,6 +31,7 @@ use App\Models\Supplier;
 use App\Models\Team;
 use App\Models\TillShift;
 use App\Models\User;
+use App\Models\Wait;
 use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
 use App\Support\AutoDesk;
@@ -440,6 +441,8 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         $this->tertinggal($p, $u['nadia'], $end);
         Carbon::setTestNow($end);
+        $this->tunggu($p, $u['nadia'], $end);
+        Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
         $this->jejak($team, $u, $p, $end);
@@ -459,6 +462,25 @@ class DatabaseSeeder extends Seeder
         foreach (Order::with('items')->where('from_shop', true)->whereNotIn('status', Order::VOID)->where('created_at', '>=', $end->copy()->subDays(12))->latest('id')->skip(8)->limit(3)->get() as $o) {
             Carbon::setTestNow($o->created_at);
             Basket::create(['key' => Str::random(24), 'lang' => 'ms', 'items' => $o->items->pluck('qty', 'product_id')->all(), 'total' => $o->subtotal, 'seen_at' => $o->created_at->copy()->subHours(9), 'reminded_at' => $o->created_at->copy()->subHours(3), 'user_id' => $by->id, 'order_id' => $o->id]);
+        }
+    }
+
+    /** Pembeli yang menunggu stok: ada yang stoknya dah masuk, belum masuk, dah diberitahu, dan dah beli. */
+    private function tunggu(array $p, User $by, Carbon $end): void
+    {
+        $habis = Product::create(['name' => 'Kerepek Pisang', 'variant' => 'Pedas, 300 g', 'sku' => 'KP-300P', 'price' => 1290, 'cost' => 600, 'low_at' => 10, 'photo' => $p[2]->photo, 'category' => $p[2]->category, 'about' => 'Kerepek pisang nipis dengan salutan cili.']);
+        $minta = fn (Product $x, int $i, ?string $nama, int $hari, ?int $beritahu = null, ?Order $o = null) => Wait::create(['product_id' => $x->id, 'key' => Str::random(24), 'phone' => $o ? null : '6011000700'.$i, 'name' => $o ? null : $nama, 'lang' => 'ms',
+            'asked_at' => $end->copy()->subDays($hari)->subMinutes($i * 47), 'told_at' => $beritahu === null ? null : $end->copy()->subHours($beritahu), 'user_id' => $beritahu === null ? null : $by->id, 'order_id' => $o?->id]);
+        foreach ([[3, 'Hana Contoh', 6], [3, 'Vijay Contoh', 5], [3, null, 3], [5, 'Suraya Contoh', 4], [5, 'Alicia Contoh', 2]] as $i => [$k, $nama, $hari]) {
+            $minta($p[$k], $i, $nama, $hari);
+        }
+        foreach (['Hafiz Contoh', 'Mei Contoh', null, 'Rina Contoh'] as $i => $nama) {
+            $minta($habis, $i, $nama, 7 - $i);
+        }
+        $minta($p[1], 5, 'Ravi Contoh', 8, 20);
+        $minta($p[1], 6, 'Syafiq Contoh', 7, 21);
+        if ($o = Order::where('from_shop', true)->whereNotIn('status', Order::VOID)->whereHas('items', fn ($q) => $q->where('product_id', $p[1]->id))->latest('id')->first()) {
+            $minta($p[1], 7, null, 9, 30, $o);
         }
     }
 

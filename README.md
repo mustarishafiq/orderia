@@ -240,6 +240,22 @@ Turn off Cart reminders in Online shop to stop keeping carts.
 
 ![Unfinished carts](docs/carts.png)
 
+### Back in stock requests
+
+Buyers can leave a WhatsApp number on a sold out product. When the stock arrives, you get a list of who to tell.
+
+- **Asking.** The product page shows a short form in place of the cart button. The buyer can cancel from the same page.
+- **The list.** Waiting for stock appears in the menu (admin and sales) once someone has asked. In stock lists the buyers to tell, grouped by product, with those who waited longest first. Sold out shows how many buyers wait for each product, so you know what to restock first. The bell tells you when stock arrives for something buyers asked about.
+- **Telling.** Tell opens WhatsApp with the message and the product link ready, and you press send. Orderia does not send it by itself, and it does not hold stock for these buyers.
+- **Results.** An order for that product within 7 days of the message is listed under Bought.
+- **Privacy.** Numbers are deleted when the buyer orders the product, 14 days after the message, or after 90 days at most.
+
+Turn off Back in stock requests in Online shop to hide the form.
+
+| Waiting for stock | On a sold out product |
+| --- | --- |
+| ![Waiting for stock](docs/waiting.png) | ![Asking to be told](docs/phone-shop-waiting.png) |
+
 Buyers can also pay online. See [Online payment with Billplz or CHIP](#online-payment-with-billplz-or-chip).
 
 ![Online shop](docs/shop.png)

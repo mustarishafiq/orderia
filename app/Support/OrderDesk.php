@@ -93,6 +93,7 @@ class OrderDesk
             self::check($o);
             BuyerDesk::tell([$o->id], 'received');
             BasketDesk::bought($o);
+            WaitDesk::bought($o);
 
             return $o;
         }, 3);
