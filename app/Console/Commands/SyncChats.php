@@ -3,7 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Models\ChatMessage;
+use App\Models\Team;
 use App\Models\WhatsAppLink;
+use App\Support\Away;
 use App\Support\ChatDesk;
 use App\Support\Market\MarketError;
 use App\Support\Sub;
@@ -15,7 +17,7 @@ class SyncChats extends Command
 {
     protected $signature = 'chats:sync';
 
-    protected $description = 'Get new buyer chats from every connected marketplace shop, and files sent by WhatsApp';
+    protected $description = 'Get new buyer chats from every connected marketplace shop, files sent by WhatsApp, and answer when the shop is closed';
 
     public function handle(Tenant $tenant): int
     {
@@ -32,6 +34,13 @@ class SyncChats extends Command
             } catch (\Throwable $e) {
                 // Satu kedai bermasalah tak patut halang kedai lain.
                 report($e);
+            }
+        }
+        // Pembeli yang menulis waktu kedai tutup.
+        foreach (Team::where('settings->hours->on', true)->get() as $t) {
+            if (! Sub::shut($t->id)) {
+                $tenant->id = $t->id;
+                rescue(fn () => Away::run($t));
             }
         }
         // Gambar dan fail WhatsApp yang belum sempat diambil.

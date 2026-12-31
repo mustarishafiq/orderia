@@ -230,10 +230,10 @@ class WaDesk
     public static function status(array $s): void
     {
         $id = (string) ($s['id'] ?? '');
-        $m = $id === '' ? null : ChatMessage::where('ext', $id)->where('from', 'shop')->first();
+        $m = $id === '' ? null : ChatMessage::where('ext', $id)->whereIn('from', ['shop', 'auto'])->first();
         // Meta mungkin terima mesej walaupun jawapannya tak sempat sampai ke sini.
         if (! $m && preg_match('/^ch-(\d+)$/', (string) ($s['biz_opaque_callback_data'] ?? ''), $x)) {
-            $m = ChatMessage::where('from', 'shop')->whereNull('ext')->find((int) $x[1]);
+            $m = ChatMessage::whereIn('from', ['shop', 'auto'])->whereNull('ext')->find((int) $x[1]);
         }
         if (! $m || ! $m->chat->byWa()) {
             return;

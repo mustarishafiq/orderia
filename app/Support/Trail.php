@@ -41,7 +41,7 @@ class Trail
         Models\TillMove::class => ['money', 'cash', []],
         User::class => ['access', 'user', ['name' => 'text', 'role' => 'role', 'email' => 'hide', 'password' => 'hide', 'invite_hash' => 'hide', 'warehouse_id' => 'hide', 'active' => 'bool']],
         Models\Import::class => ['access', 'import', []],
-        Models\Team::class => ['setting', 'team', ['name' => 'text', 'phone' => 'text', 'address' => 'hide', 'commission' => 'rate', 'couriers' => 'hide', 'receipt' => 'hide', 'pickup' => 'hide', 'messages' => 'hide', 'auto' => 'hide', 'chat_staff' => 'hide', 'two' => 'bool']],
+        Models\Team::class => ['setting', 'team', ['name' => 'text', 'phone' => 'text', 'address' => 'hide', 'commission' => 'rate', 'couriers' => 'hide', 'receipt' => 'hide', 'pickup' => 'hide', 'messages' => 'hide', 'auto' => 'hide', 'chat_staff' => 'hide', 'hours' => 'hide', 'two' => 'bool']],
         Models\CourierRule::class => ['setting', 'rule', ['courier' => 'courier', 'states' => 'hide', 'pays' => 'hide', 'channels' => 'hide', 'min_grams' => 'gram', 'max_grams' => 'gram', 'min_total' => 'rm', 'max_total' => 'rm', 'active' => 'bool']],
         Models\Shopfront::class => ['setting', 'shopfront', ['slug' => 'text', 'open' => 'bool', 'intro' => 'hide', 'banner' => 'hide', 'cod' => 'bool', 'bank' => 'bool', 'online' => 'bool', 'bank_name' => 'hide', 'bank_account' => 'hide', 'bank_holder' => 'hide', 'deliver' => 'bool', 'pickup' => 'bool']],
         Models\MarketShop::class => ['setting', 'market', ['push_stock' => 'bool', 'warehouse_id' => 'hide', 'place' => 'hide', 'tell' => 'bool']],
@@ -250,7 +250,7 @@ class Trail
 
     private static function field(string $type, string $f): string
     {
-        return ["$type.$f" => null, 'user.name' => __('Name'), 'team.name' => __('Shop name'), 'shopfront.bank' => __('Bank transfer'), 'shopfront.pickup' => __('Self pickup')]["$type.$f"] ?? [
+        return ["$type.$f" => null, 'user.name' => __('Name'), 'team.name' => __('Shop name'), 'team.hours' => __('Opening hours'), 'shopfront.bank' => __('Bank transfer'), 'shopfront.pickup' => __('Self pickup')]["$type.$f"] ?? [
             'name' => __('Name'), 'variant' => __('Variant'), 'sku' => __('SKU'), 'barcode' => __('Barcode'), 'price' => __('Price'), 'cost' => __('Cost'), 'low_at' => __('Low stock warning'), 'grams' => __('Weight'), 'category' => __('Category'), 'about' => __('Description'), 'photo' => __('Photo'),
             'active' => __('Active'), 'shop' => __('In the online shop'), 'com' => __('Commission'), 'commission' => __('Commission'), 'off' => __('Discount'), 'everything' => __('All products'), 'starts_on' => __('Starts'), 'ends_on' => __('Ends'),
             'code' => __('Code'), 'max_off' => __('Highest discount'), 'min_spend' => __('Minimum spend'), 'max_uses' => __('Usage limit'), 'per_buyer' => __('Limit per buyer'), 'tiers' => __('Price'),

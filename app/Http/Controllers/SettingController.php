@@ -13,6 +13,7 @@ use App\Models\Warehouse;
 use App\Models\WhatsAppLink;
 use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
+use App\Support\Hours;
 use App\Support\Photos;
 use App\Support\Sub;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class SettingController extends Controller
         $p = AutoDesk::prefs($t);
         $auto = array_values(array_filter([$p['process']['on'] ? __('Process orders') : null, AutoDesk::rules($t)->isNotEmpty() ? __('Choose couriers') : null, $p['cancel']['on'] ? __('Cancel unpaid orders') : null]));
 
-        return view('settings', ['auto' => $auto, 'api' => ['n' => ApiKey::count() + Hook::live()->count(), 'bad' => Hook::whereNotNull('broken_at')->exists()], 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'ei' => InvoiceLink::mine(), 'gerbang' => GatewayLink::mine(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
+        return view('settings', ['auto' => $auto, 'api' => ['n' => ApiKey::count() + Hook::live()->count(), 'bad' => Hook::whereNotNull('broken_at')->exists()], 'jam' => Hours::of($t), 'team' => $r->user()->team, 'staff' => User::ours()->staff()->orderByDesc('active')->orderBy('name')->get(), 'link' => CourierLink::first(), 'ei' => InvoiceLink::mine(), 'gerbang' => GatewayLink::mine(), 'gudang' => Warehouse::open()->get(), 'wa' => WhatsAppLink::first(), 'plan' => BuyerDesk::plan($r->user()->team)]);
     }
 
     public function save(Request $r)

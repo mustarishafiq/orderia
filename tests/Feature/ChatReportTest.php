@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Models\Chat;
 use App\Models\ChatMessage;
 use App\Models\Order;
+use App\Models\Team;
 use App\Models\User;
 use App\Models\WhatsAppLink;
 use App\Support\ChatDesk;
 use App\Support\ChatReport;
+use App\Support\Hours;
 use App\Support\OrderDesk;
 use App\Support\Report;
+use App\Support\Tenant;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -50,7 +53,7 @@ class ChatReportTest extends TestCase
 
     private function read(int $days = 7): ChatReport
     {
-        return ChatReport::both(Report::between(today()->subDays($days - 1), today()))[0];
+        return ChatReport::both(Report::between(today()->subDays($days - 1), today()), Hours::of(Team::find(app(Tenant::class)->id)))[0];
     }
 
     public function test_masa_dikira_dari_soalan_pertama_hingga_jawapan_pertama(): void

@@ -31,7 +31,7 @@
         </div>
         <small>{{ implode(', ', array_filter([$m->sent_at->format('H:i'), $m->from === 'auto' ? __('automatic') : $m->user?->name, $m->status === 'sending' ? __('sending') : ($milik && $m->step > 1 ? ($m->step > 2 ? __('read') : __('arrived')) : null)])) }}</small>
         @if ($m->media)<div class="ch-e"><span>{{ $m->tries < 6 && ! $m->error ? __('Getting this from WhatsApp') : ($m->error ?: __('This could not be fetched from WhatsApp.')) }}</span>@if ($m->error)<form method="post" action="{{ route('chats.fetch', [$chat, $m]) }}" data-ch-hantar>@csrf<button class="bt"><x-ico n="semula" />{{ __('Try again') }}</button></form>@endif</div>@endif
-        @if ($m->status === 'failed')<div class="ch-e"><span>{{ $m->error }}</span><form method="post" action="{{ route('chats.again', [$chat, $m]) }}" data-ch-hantar>@csrf<button class="bt"><x-ico n="semula" />{{ __('Send again') }}</button></form></div>
+        @if ($m->status === 'failed')<div class="ch-e"><span>{{ $m->error }}</span>@if ($m->from === 'shop')<form method="post" action="{{ route('chats.again', [$chat, $m]) }}" data-ch-hantar>@csrf<button class="bt"><x-ico n="semula" />{{ __('Send again') }}</button></form>@endif</div>
         @elseif ($m->status === 'blocked')<div class="ch-e"><span>{{ __(':m did not show this to the buyer: :why', ['m' => $mp, 'why' => $m->error]) }}</span></div>@endif
     </div>
     @endif

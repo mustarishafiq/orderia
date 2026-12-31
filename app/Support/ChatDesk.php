@@ -179,7 +179,7 @@ class ChatDesk
         $at = Carbon::createFromTimestamp($m['at'] ?: time(), config('app.timezone'));
         $text = is_scalar($m['text']) ? Str::limit(trim((string) $m['text']), 5000) : null;
         // Mesej kita sendiri yang tak sempat dapat nombornya, contohnya bila marketplace lambat jawab.
-        $mine = $m['from'] === 'shop' ? ChatMessage::where('chat_id', $c->id)->whereNull('ext')->where('from', 'shop')->where('kind', $m['kind'])
+        $mine = $m['from'] === 'shop' ? ChatMessage::where('chat_id', $c->id)->whereNull('ext')->whereIn('from', ['shop', 'auto'])->where('kind', $m['kind'])
             ->when($m['kind'] === 'text', fn ($q) => $q->where('text', $text))->when($m['kind'] === 'order', fn ($q) => $q->where('ref', (string) $m['ref']))
             ->whereBetween('sent_at', [$at->copy()->subMinutes(10), $at->copy()->addMinutes(10)])->oldest('id')->first() : null;
         if ($mine) {
@@ -201,7 +201,8 @@ class ChatDesk
         $from = collect([$said, $c->done_at])->filter()->map(fn ($t) => Carbon::parse($t))->max();
         $ask = $all()->where('from', 'buyer')->where('kind', '!=', 'gone')->when($from, fn ($q) => $q->where('sent_at', '>', $from));
         $seen = collect([$from, $c->read_at])->filter()->max();
-        $new = $all()->whereIn('from', ['buyer', 'shop', 'auto'])->latest('sent_at')->latest('id')->first() ?? $all()->where('from', '!=', 'note')->whereNotIn('kind', ['give', 'done'])->latest('sent_at')->latest('id')->first();
+        // Selagi pembeli menunggu, soalannya yang ditunjuk, bukan balasan automatik.
+        $new = $all()->whereIn('from', $ask->exists() ? ['buyer', 'shop'] : ['buyer', 'shop', 'auto'])->latest('sent_at')->latest('id')->first() ?? $all()->where('from', '!=', 'note')->whereNotIn('kind', ['give', 'done'])->latest('sent_at')->latest('id')->first();
         $c->fill(['waiting_at' => (clone $ask)->min('sent_at'), 'unread' => $seen ? (clone $ask)->where('sent_at', '>', $seen)->count() : $ask->count()]);
         $new && $c->fill(['last_at' => $new->sent_at, 'last_id' => $new->id]);
         $c->byWa() && $c->asked_at = $all()->where('from', 'buyer')->max('sent_at');
@@ -250,6 +251,19 @@ class ChatDesk
         return $m;
     }
 
+    /** Balasan automatik waktu kedai tutup. $token menghalang pembeli dapat dua. */
+    public static function away(Chat $c, string $text, string $token): bool
+    {
+        // Mungkin staf sempat menjawab sementara itu.
+        if (! $c->refresh()->waiting_at) {
+            return false;
+        }
+        $m = ChatMessage::firstOrCreate(['chat_id' => $c->id, 'token' => $token], ['from' => 'auto', 'kind' => 'text', 'text' => $text, 'status' => 'sending', 'sent_at' => now()]);
+        $m->wasRecentlyCreated && self::send($c, $m);
+
+        return $m->wasRecentlyCreated && $m->refresh()->status === 'sent';
+    }
+
     public static function again(Chat $c, ChatMessage $m): void
     {
         if ($m->status !== 'failed' || $m->from !== 'shop') {
@@ -278,7 +292,7 @@ class ChatDesk
                 $ext && ChatMessage::where('chat_id', $c->id)->where('ext', $ext)->whereKeyNot($m->id)->delete();
                 $m->update(['ext' => $ext, 'status' => 'sent']);
                 $r['chat'] && ! $c->ext && $c->update(['ext' => Str::limit($r['chat'], 120, '')]);
-                $c->update(['read_at' => now()]);
+                $m->from === 'shop' && $c->update(['read_at' => now()]);
             });
         } catch (MarketError $e) {
             $m->update(['status' => 'failed', 'error' => Str::limit($e->getMessage(), 290)]);

@@ -5,14 +5,15 @@
 @endphp
 <div data-ch-senarai>
 <div class="ch-tb"><nav class="tabs" aria-label="{{ __('Buyer chats') }}"><a href="{{ route('chats', ['show' => 'wait'] + $q) }}" @if ($show === 'wait') aria-current="page" @endif>{{ __('Need reply') }}<em>{{ number_format($wait) }}</em></a>@if ($ramai)<a href="{{ route('chats', ['show' => 'mine'] + ($saya ? [] : ['who' => $who]) + $q) }}" @if ($show === 'mine') aria-current="page" @endif><span>{{ $saya ? __('Mine') : ($who === 'none' ? __('No holder') : Str::before($staff[$who]->name, ' ')) }}</span>@if ($held)<em>{{ number_format($held) }}</em>@endif</a>@endif<a href="{{ route('chats', ['show' => 'all'] + $q) }}" @if ($show === 'all') aria-current="page" @endif>{{ __('All') }}</a></nav>@if ($ramai)<button type="button" class="bulat" data-buka="p-agih" aria-label="{{ __('Who answers chats') }}" title="{{ __('Who answers chats') }}"><x-ico n="orang" s="21" /></button>@endif</div>
+@if (! $jam->open())<p class="ch-wk"><x-ico n="bulan" s="16" /><span>{{ $jam->now() }}</span></p>@endif
 @forelse ($rows as $c)
 @if ($loop->first)<ul class="ch-l">@endif
     <li><a href="{{ route('chats.show', [$c] + $keep + ['show' => $show]) }}" @class(['baru' => $c->unread]) @if ($chat?->is($c)) aria-current="true" @endif>
         @include('chats.muka', ['s' => 44])
         <span class="ch-n"><strong>{{ $c->name }}</strong><span>@if ($c->last && $c->last->from !== 'buyer' && $c->last->from !== 'system'){{ __('You') }}: @endif{{ $c->last ? Str::limit(Str::squish($c->last->brief($c->info()['name'])), 120) : '' }}</span></span>
         <span class="ch-w"><time>{{ $c->last_at?->isToday() ? $c->last_at->format('H:i') : ($c->last_at ? tarikh($c->last_at) : '') }}</time>@if ($c->unread)<b aria-label="{{ trans_choice(':n new message|:n new messages', $c->unread, ['n' => $c->unread]) }}">{{ $c->unread > 9 ? '9+' : $c->unread }}</b>@endif</span>
-        @php($t = $c->waited())
-        @if ($t || ($ramai && $c->user))<span class="ch-t">@if ($t)<span @class(['lewat' => $c->late()])>{{ __('Waiting :t', ['t' => $t]) }}</span>@endif @if ($ramai && $c->user)<span class="ch-pm" title="{{ __('Handled by :n', ['n' => $c->user->name]) }}"><x-muka :u="$c->user" s="20" />{{ $c->user_id === auth()->id() ? __('You') : Str::before($c->user->name, ' ') }}</span>@endif</span>@endif
+        @php($t = $c->waited($jam))
+        @if ($t || ($ramai && $c->user))<span class="ch-t">@if ($t)<span @class(['lewat' => $c->late($jam), 'esok' => ! $jam->open() && $t === __('Asked after hours')])>{{ $t }}</span>@endif @if ($ramai && $c->user)<span class="ch-pm" title="{{ __('Handled by :n', ['n' => $c->user->name]) }}"><x-muka :u="$c->user" s="20" />{{ $c->user_id === auth()->id() ? __('You') : Str::before($c->user->name, ' ') }}</span>@endif</span>@endif
     </a></li>
 @if ($loop->last)</ul>@endif
 @empty

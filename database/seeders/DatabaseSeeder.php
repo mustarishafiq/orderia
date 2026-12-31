@@ -38,6 +38,7 @@ use App\Support\ChatDesk;
 use App\Support\ChatShare;
 use App\Support\CodDesk;
 use App\Support\Commission;
+use App\Support\Hours;
 use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
 use App\Support\Market\ShopifyDemo;
@@ -223,6 +224,8 @@ class DatabaseSeeder extends Seeder
         // Mesej contoh kepada pembeli hari ini. Ditanda siap terus, jadi tiada apa yang dihantar.
         WhatsAppLink::create(['user_id' => $u['nadia']->id, 'phone_id' => '0', 'account_id' => '0', 'token' => 'demo', 'secret' => 'demo', 'name' => $team->name, 'hook' => Str::lower(Str::random(32)), 'verify' => Str::random(32), 'demo' => true]);
         $team->update(['settings' => ['messages' => ['lang' => 'ms', 'reply' => null, 'on' => ['received' => ['wa' => true, 'mail' => true], 'paid' => ['wa' => true], 'shipped' => ['wa' => true, 'mail' => true], 'pickup' => ['wa' => true], 'taxready' => ['wa' => true, 'mail' => true], 'taxfix' => ['wa' => true, 'mail' => true]]]] + $team->settings]);
+        Hours::save($team->refresh(), ['on' => true, 'days' => array_fill(1, 5, ['09:00', '18:00']) + [6 => ['09:00', '13:00'], 7 => null], 'away' => ['wa' => true, 'market' => true, 'text' => null],
+            'off' => [['from' => today()->addDays(12)->toDateString(), 'to' => today()->addDays(12)->toDateString(), 'name' => 'Kira stok tahunan'], ['from' => today()->addDays(40)->toDateString(), 'to' => today()->addDays(43)->toDateString(), 'name' => 'Cuti keluarga']]]);
         foreach (Order::whereDate('created_at', $end)->orderByDesc('id')->limit(18)->get()->reverse()->values() as $i => $o) {
             Carbon::setTestNow($o->created_at);
             $i % 3 === 0 && $o->update(['email' => Str::slug($o->name, '.').'@example.test']);

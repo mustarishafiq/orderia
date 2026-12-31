@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  * Prestasi menjawab chat. Semua angka ikut masa jawapan dihantar.
  *
  * Satu soalan bermula pada mesej pertama pembeli yang belum dijawab, dan tamat pada jawapan pertama staf.
+ * Bila kedai ada waktu kerja, hanya waktu buka dikira sebagai menunggu.
  * Balasan automatik dan nota tak dikira. Chat yang ditanda siap tanpa jawapan pun tak dikira.
  * Order dikira daripada chat kalau dibuat dalam masa DAYS hari selepas soalan pembeli dijawab. Ia milik jawapan terakhir sebelum order tu,
  * dan satu jawapan paling banyak satu order, supaya pelanggan tetap yang order setiap hari tak dikira berkali-kali.
@@ -32,10 +33,10 @@ class ChatReport
     private function __construct(public Report $rep, public Collection $said, public Collection $orders) {}
 
     /** Tempoh ni dan tempoh sebelumnya, dibaca sekali. @return array{self,self} */
-    public static function both(Report $rep): array
+    public static function both(Report $rep, Hours $h): array
     {
         $old = $rep->before();
-        $said = self::answers($old->from->copy()->subDays(self::DAYS), $rep->to);
+        $said = self::answers($old->from->copy()->subDays(self::DAYS), $rep->to, $h);
         $orders = self::orders($said, $old->from, $rep->to);
 
         return array_map(fn (Report $r) => new self($r, $said->filter(fn ($x) => $x->at >= $r->from->toDateTimeString() && $x->at < $r->to->toDateTimeString())->values(),
@@ -118,7 +119,7 @@ class ChatReport
     }
 
     /** Padankan setiap soalan dengan jawapan pertamanya. */
-    private static function answers(Carbon $from, Carbon $to): Collection
+    private static function answers(Carbon $from, Carbon $to, Hours $h): Collection
     {
         $rows = ChatMessage::query()->join('chats as c', 'c.id', '=', 'chat_messages.chat_id')
             ->where('chat_messages.sent_at', '>=', $from->copy()->subDays(self::BACK))->where('chat_messages.sent_at', '<', $to)
@@ -139,7 +140,7 @@ class ChatReport
             } elseif ($m->by !== 'shop') {
                 $ask = null;
             } elseif ($ask !== null) {
-                $m->at >= $start && $out[] = (object) ['chat' => (int) $m->chat, 'user' => (int) $m->user, 'asked' => $ask, 'at' => $m->at, 'secs' => max(0, strtotime($m->at) - strtotime($ask)), 'place' => $m->wa !== null ? 'whatsapp' : (int) $m->shop];
+                $m->at >= $start && $out[] = (object) ['chat' => (int) $m->chat, 'user' => (int) $m->user, 'asked' => $ask, 'at' => $m->at, 'secs' => $h->secs(strtotime($ask), strtotime($m->at)), 'place' => $m->wa !== null ? 'whatsapp' : (int) $m->shop];
                 $ask = null;
             }
         }

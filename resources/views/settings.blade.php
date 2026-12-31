@@ -16,6 +16,7 @@
 @php($gd = \App\Support\Guide::of($team))
 @php($baris = [
     ['automation', 'main', __('Automation'), $auto ? 1 : 0, $auto ? Str::ucfirst(implode(', ', array_map(Str::lcfirst(...), $auto))) : __('Process orders and choose couriers')],
+    ['hours', 'jam', __('Opening hours'), $jam->on ? 1 : 0, $jam->on ? Str::limit($jam->says(), 70) : __('Fair waiting times, and an answer when you are closed')],
     ['courier', 'lori', __('Courier booking'), $link ? ($link->broken_at ? 2 : 1) : 0, ! $link ? __('EasyParcel is not connected') : 'EasyParcel, '.Str::lcfirst($link->broken_at ? __('Connection expired') : ($link->demo ? __('Trial mode') : __('Connected')))],
     ['warehouses', 'gudang', __('Warehouses'), $gudang->count() > 1 ? 1 : 0, Str::limit($gudang->pluck('name')->implode(', '), 60), trans_choice(':n warehouse|:n warehouses', $gudang->count(), ['n' => $gudang->count()])],
     ['notices', 'hantar', __('Messages to buyers'), $wa?->broken_at ? 2 : ($plan ? 1 : 0), $wa ? ($wa->broken_at ? __('WhatsApp needs to be connected again') : ($wa->demo ? __('WhatsApp in trial mode') : __('WhatsApp connected'))) : __('WhatsApp not connected')],

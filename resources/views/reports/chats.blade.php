@@ -38,7 +38,7 @@
     @endforeach
     <p class="kelabu banding">{{ __('Compared with the :n days before, :a to :b.', ['n' => $rep->days(), 'a' => tarikh($old->from), 'b' => tarikh($a->copy()->subDay())]) }}</p>
     @endif
-    @if ($wait)<a class="ol-l" href="{{ route('chats') }}"><i class="ikon-g w-ku"><x-ico n="chat" s="20" /></i><span><strong>{{ trans_choice(':n buyer is waiting now|:n buyers are waiting now', $wait, ['n' => number_format($wait)]) }}</strong><small>{{ __('The longest has waited :t', ['t' => $longest->waited()]) }}</small></span><x-ico n="kanan" s="16" /></a>@endif
+    @if ($wait)<a class="ol-l" href="{{ route('chats') }}"><i class="ikon-g w-ku"><x-ico n="chat" s="20" /></i><span><strong>{{ trans_choice(':n buyer is waiting now|:n buyers are waiting now', $wait, ['n' => number_format($wait)]) }}</strong><small>{{ __('Longest: :t', ['t' => Str::lcfirst($longest->waited($kerja))]) }}</small></span><x-ico n="kanan" s="16" /></a>@endif
 </section>
 @if (! $t->asked)
 <section class="kd"><div class="kosong besar"><x-ico n="chat" s="40" /><strong>{{ __('No chats were answered in this period.') }}</strong><p>{{ __('Choose other dates, or answer a buyer to start.') }}</p></div></section>
@@ -60,7 +60,7 @@
     </div>
     @endforeach
     @else<div class="kosong"><x-ico n="chat" s="30" /><p>{{ __('You have not answered a chat in this period.') }}</p></div>@endif
-    <p class="lagi kelabu">{{ __('Usual wait is the middle one: half the buyers were answered faster. Nights and days off count too. The first order within :n days after an answer counts, and goes to whoever answered last.', ['n' => ChatReport::DAYS]) }}</p>
+    <p class="lagi kelabu">{{ __('Usual wait is the middle one: half the buyers were answered faster.') }} {{ $kerja->on ? __('Only your opening hours count.') : __('Nights and days off count too.') }} {{ __('The first order within :n days after an answer counts, and goes to whoever answered last.', ['n' => ChatReport::DAYS]) }} @if (! $kerja->on && $admin)<a class="ln" href="{{ route('hours') }}">{{ __('Set opening hours') }}</a>@endif</p>
 </section>
 <div class="g3">
     <section class="kd"><h2>{{ __('When buyers ask') }}</h2>

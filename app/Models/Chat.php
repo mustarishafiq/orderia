@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTeam;
+use App\Support\Hours;
 use App\Support\Market\Client;
 use App\Support\Message\WaChat;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,7 +18,7 @@ class Chat extends Model
 {
     use BelongsToTeam;
 
-    /** Jam menunggu sebelum dikira lewat. */
+    /** Jam menunggu sebelum dikira lewat, semasa kedai buka. */
     public const LATE = 8;
 
     /** Jam WhatsApp boleh dibalas selepas mesej terakhir pembeli. */
@@ -108,23 +109,29 @@ class Chat extends Model
         $q->shown()->whereNotNull('waiting_at');
     }
 
-    /** Berapa lama pembeli dah menunggu jawapan. */
-    public function waited(): ?string
+    /** Berapa lama pembeli dah menunggu jawapan semasa kedai buka. */
+    public function waited(Hours $h): ?string
     {
-        $m = $this->waiting_at ? max(0, (int) $this->waiting_at->diffInMinutes(now())) : null;
+        $s = $this->waiting_at ? $h->secs($this->waiting_at->timestamp, now()->timestamp) : null;
+        // Belum menunggu walau seminit pun, sebab kedai tutup sejak dia menulis.
+        if ($s === 0 && ! $h->open()) {
+            return __('Asked after hours');
+        }
+        $m = $s === null ? null : intdiv($s, 60);
 
         return match (true) {
             $m === null => null,
-            $m < 60 => __(':n min', ['n' => max(1, $m)]),
-            $m < 1440 => __(':n h', ['n' => intdiv($m, 60)]),
-            default => trans_choice('1 day|:n days', intdiv($m, 1440), ['n' => intdiv($m, 1440)]),
+            $m < 60 => __('Waiting :t', ['t' => __(':n min', ['n' => max(1, $m)])]),
+            // Dengan waktu kerja, sehari bukan lagi 24 jam, jadi jamnya disebut terus.
+            $m < 1440 || $h->on => __('Waiting :t', ['t' => __(':n h', ['n' => intdiv($m, 60)])]),
+            default => __('Waiting :t', ['t' => trans_choice('1 day|:n days', intdiv($m, 1440), ['n' => intdiv($m, 1440)])]),
         };
     }
 
     /** Marketplace kira kedai yang jawab dalam sehari, jadi yang ni perlu dijawab dulu. */
-    public function late(): bool
+    public function late(Hours $h): bool
     {
-        return (bool) $this->waiting_at?->lt(now()->subHours(self::LATE));
+        return $this->waiting_at && $h->secs($this->waiting_at->timestamp, now()->timestamp) > self::LATE * 3600;
     }
 
     /** Order pembeli ni: ikut id pembeli, dan nombor order yang disebut dalam chat. @return Collection<int,Order> */

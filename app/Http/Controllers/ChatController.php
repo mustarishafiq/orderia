@@ -9,9 +9,11 @@ use App\Models\Listing;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\WhatsAppLink;
+use App\Support\Away;
 use App\Support\BuyerDesk;
 use App\Support\ChatDesk;
 use App\Support\ChatShare;
+use App\Support\Hours;
 use App\Support\Market\Client;
 use App\Support\Market\MarketError;
 use App\Support\Message\WaChat;
@@ -43,11 +45,12 @@ class ChatController extends Controller
         }
         $wa = WhatsAppLink::first();
         $wa?->demo && rescue(fn () => Cache::add("chat-demo-wa-$wa->id", 1, 5) && WaDemo::run($wa));
+        ($wa?->demo || $shops->contains('demo', true)) && rescue(fn () => Away::run($r->user()->team, true));
         $chat && ChatDesk::seen($chat->refresh());
         $staff = ChatShare::staff();
         $here = $chat ? ChatShare::here($chat, $r->user(), $staff) : collect();
         $chat?->given_at && $chat->user_id === $r->user()->id && $chat->update(['given_at' => null]);
-        $data = $this->list($r, $staff) + ['staff' => $staff, 'here' => $here, 'names' => $chat ? User::ours()->pluck('name', 'id') : collect()] + $this->talk($r, $chat) + ['shops' => $shops, 'wa' => $wa, 'chat' => $chat, 'replies' => ChatReply::orderBy('title')->get()];
+        $data = $this->list($r, $staff) + ['jam' => Hours::of($r->user()->team), 'staff' => $staff, 'here' => $here, 'names' => $chat ? User::ours()->pluck('name', 'id') : collect()] + $this->talk($r, $chat) + ['shops' => $shops, 'wa' => $wa, 'chat' => $chat, 'replies' => ChatReply::orderBy('title')->get()];
 
         return $r->expectsJson() ? $this->parts($data) : view('chats.index', $data);
     }

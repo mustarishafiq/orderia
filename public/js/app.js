@@ -772,4 +772,18 @@ if ($('[data-segar]')) {
   const lagi = () => document.querySelector('dialog[open]') || document.hidden ? setTimeout(lagi, 5000) : location.reload();
   setTimeout(lagi, [5, 8, 15, 30][n] * 1000 || 60000);
 }
+
+/* ---------- waktu kerja ---------- */
+const wkt = $('[data-waktu]');
+if (wkt) {
+  const jam = li => [...li.querySelectorAll('[type=time]')], tanda = () => wkt.querySelectorAll('li').forEach(li => { const [a, b] = jam(li); li.querySelector('small').textContent = !a.value || !b.value || a.value < b.value ? '' : a.value === b.value ? wkt.dataset.penuh : wkt.dataset.esok; });
+  wkt.addEventListener('input', tanda);
+  // Hari buka yang pertama jadi contoh untuk yang lain.
+  wkt.querySelector('[data-samakan]').addEventListener('click', () => { const r = [...wkt.querySelectorAll('li')].filter(li => li.querySelector('[type=checkbox]').checked); if (!r[0]) return; const v = jam(r[0]).map(x => x.value); r.forEach(li => jam(li).forEach((x, k) => x.value = v[k])); tanda(); });
+}
+const ttp = $('[data-tutup-teks]');
+if (ttp) {
+  const d = ttp.dataset, isi = { name: d.pembeli, nama: d.pembeli, shop: d.kedai, kedai: d.kedai, open: d.bila, buka: d.bila }, t = ttp.querySelector('textarea');
+  t.addEventListener('input', () => ttp.querySelector('[data-contoh]').textContent = (t.value.trim() || t.defaultValue).replace(/\{(\w+)\}/g, (m, k) => isi[k.toLowerCase()] ?? m));
+}
 })();

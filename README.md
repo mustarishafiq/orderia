@@ -34,7 +34,7 @@
 - **Bundles** sell several products at one price. A bundle has no stock of its own: Orderia works out how many can be sold from what is inside, and orders, pick lists, labels, returns and purchase suggestions all follow the products themselves.
 - **Purchases** from suppliers. Orderia suggests what to buy from recent sales, low stock and each supplier's delivery time. Print the purchase order or open it in WhatsApp, receive goods in one or several deliveries with damaged units kept apart, and record what was paid. Shipping is spread into the cost of each product, averaged with the stock already there.
 - **Marketplace sync with Shopee, TikTok Shop and Lazada.** Orders come in by themselves and follow the marketplace's status. Listings are matched to products by SKU, stock is counted once for every channel and can be sent back to each shop, up to 100 orders are arranged for pickup or drop-off at once, and the official labels print in one go. Cancellation requests are answered from the order page, and the marketplace's real fees are taken off profit.
-- **Buyer chats from Shopee, TikTok Shop, Lazada and WhatsApp in one inbox.** The buyer who has waited longest comes first, next to their orders. Answer with text, photos, an order card or a saved quick reply, or start a chat from the order page. Each chat has one person looking after it, with notes only staff can see. Chats left waiting over 8 hours raise an alert.
+- **Buyer chats from Shopee, TikTok Shop, Lazada and WhatsApp in one inbox.** The buyer who has waited longest comes first, next to their orders. Answer with text, photos, an order card or a saved quick reply, or start a chat from the order page. Each chat has one person looking after it, with notes only staff can see. Chats left waiting over 8 hours raise an alert. With [opening hours](#set-opening-hours) set, closed hours do not count, and buyers who write at night are told when you open.
 - **Messages to buyers** by WhatsApp and email when an order is received, paid, sent with its tracking number, ready to collect, delivered or cancelled, and when an e-Invoice is ready or needs a correction. Each shop chooses which ones go out, sees whether they arrived or were read, and can resend the ones that failed. Buyers can reply STOP. Marketplace orders are left out, because the marketplace tells its own buyers.
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
@@ -547,11 +547,24 @@ Each chat can have one person looking after it, so two people do not answer the 
 
 ![Chat report with answer times and orders by staff](docs/chats-report.png)
 
-- A wait runs from the buyer's first unanswered message to the first answer by a person. Automatic replies, notes and messages that failed do not count, and neither does a chat marked as done without an answer. Nights and days off are included.
+- A wait runs from the buyer's first unanswered message to the first answer by a person. Automatic replies, notes and messages that failed do not count, and neither does a chat marked as done without an answer. Nights and days off are included, unless you set [opening hours](#set-opening-hours).
 - **Usual wait** is the middle value, so one very late answer does not hide the rest. Answers later than 8 hours are counted on their own.
 - The first order a buyer places within 7 days after an answer counts as a **chat order**. It goes to whoever answered last before it. WhatsApp buyers are matched by phone number, marketplace buyers by their account.
 - Answers sent from the WhatsApp or marketplace app are listed as **Outside Orderia**, because those do not say who wrote them.
 - Admins see everyone and can export the table to CSV. Sales staff see the shop's totals and their own row.
+
+### Set opening hours
+
+**Settings**, **Opening hours** tells Orderia when someone answers buyers.
+
+![Opening hours, closed days and the automatic answer](docs/hours.png)
+
+- **Fair waiting times.** Only the time you are open counts, in the chat list, under the bell and in the chat report. A buyer who writes at 23:00 and is answered at 09:10 waited 10 minutes. Changing the hours also recalculates earlier reports.
+- **Hours per day.** Each day has its own times. A closing time earlier than the opening time means the next day, and the same time twice means open for 24 hours.
+- **Closed days.** Add public holidays and leave ahead of time.
+- **Answer when closed.** Buyers who write while you are closed are told when you open again, in the language you use for buyer messages. It is sent once each time you are closed, and not when staff answered within the last hour. The buyer stays in the waiting list. Turn it on for WhatsApp and marketplaces separately. Marketplace buyers who already got the marketplace's own automatic answer are skipped.
+- The answer goes out with the chat sync that runs every minute, so run `php artisan schedule:run` every minute.
+- WhatsApp's 24-hour limit keeps running while you are closed.
 
 ### WhatsApp replies
 
