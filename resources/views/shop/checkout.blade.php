@@ -1,5 +1,6 @@
 @php($cara = old('courier', $hantar ? 'auto' : 'self'))
 @php($bayar = in_array(old('pay'), $f->pays(), true) ? old('pay') : ($f->pays()[0] ?? null))
+@php($h = \App\Support\Hours::seen($t))
 @php($perluEmail = in_array('online', $f->pays(), true) && \App\Support\PayDesk::offered()?->kind === 'chip')
 <x-awam :title="__('Checkout')" :t="$t" :f="$f">
 @if ($lines->isEmpty())
@@ -7,6 +8,7 @@
 @else
 <div class="sf-u"><a class="ln sf-k" href="{{ route('shop', $f->slug) }}"><x-ico n="kiri" s="18" />{{ __('Add more items') }}</a><h1>{{ __('Checkout') }}</h1></div>
 @if ($ubah && ! $errors->any())<p class="nota-kos"><x-ico n="amaran" s="18" /><span>{{ __('Your cart was updated because some items are sold out or running low.') }}</span></p>@endif
+@if ($h && ! $h->open() && $n = $h->next())<p class="wb-o"><x-ico n="bulan" s="20" /><span><strong>{{ __('The shop is closed now') }}</strong>{{ __('You can still order. It will be handled when the shop opens :t.', ['t' => \App\Support\Hours::when($n)]) }}</span></p>@endif
 <form method="post" class="gm" data-manual data-awam="{{ route('shop.cart', $f->slug) }}">@csrf
     <input type="hidden" name="token" value="{{ old('token', Str::random(40)) }}"><input type="hidden" name="expected" value="0"><input type="hidden" name="shipping" value=""><input type="hidden" name="channel" value="website">
     <label class="sf-x" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
@@ -20,7 +22,7 @@
         <section class="kd"><h2>{{ __('How do you want to get it?') }}</h2>
             <div @class(['bayar', 'sf-2' => $hantar && $f->pickup])>
                 @if ($hantar)<label data-auto="{{ route('shop.shipping', $f->slug) }}"><input type="radio" name="courier" value="auto" @checked($cara === 'auto')><i class="ka"><x-ico n="lori" s="22" /></i><span><strong>{{ __('Deliver to me') }}</strong><small data-auto-n>{{ __('Choose a state to see the charge') }}</small></span><b data-auto-rm hidden></b><em><x-ico n="ok" s="14" w="3" /></em></label>@endif
-                @if ($f->pickup)<label><input type="radio" name="courier" value="self" data-caj="0" @checked($cara === 'self')><i class="kc"><x-ico n="kedai" s="22" /></i><span><strong>{{ __('Self pickup') }}</strong><small>{{ $t->address ?: __('Free') }}</small></span><em><x-ico n="ok" s="14" w="3" /></em></label>@endif</div>
+                @if ($f->pickup)<label><input type="radio" name="courier" value="self" data-caj="0" @checked($cara === 'self')><i class="kc"><x-ico n="kedai" s="22" /></i><span><strong>{{ __('Self pickup') }}</strong><small>{{ $t->address ?: __('Free') }}</small>@if ($h)@foreach ($h->lines() as $x)<small @class(['wb-a' => $loop->first])>{{ $x }}</small>@endforeach @endif</span><em><x-ico n="ok" s="14" w="3" /></em></label>@endif</div>
             <div class="medan2">
                 <label class="md">{{ __('Name') }}<input name="name" required maxlength="100" autocomplete="name" value="{{ old('name') }}"></label>
                 <label class="md">{{ __('Phone') }}<input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" value="{{ old('phone') ? nomborTelefon(old('phone')) : '' }}"></label>

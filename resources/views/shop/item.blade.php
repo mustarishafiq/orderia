@@ -11,7 +11,7 @@
         <form method="post" action="{{ route('shop.cart', $f->slug) }}" data-masuk>@csrf
             @if ($a)<div class="bil" data-had="{{ $a }}"><button type="button" class="bt" data-langkah="-1" aria-label="{{ __('Less') }}"><x-ico n="tolak" /></button><input type="number" name="add[{{ $p->id }}]" value="1" min="1" max="{{ $a }}" inputmode="numeric" aria-label="{{ __('Quantity') }}"><button type="button" class="bt" data-langkah="1" aria-label="{{ __('More') }}"><x-ico n="tambah" /></button></div>@endif
             <button class="bt h besar" @disabled(! $a)><x-ico n="beg" /><span>{{ $a ? __('Add to cart') : __('Sold out') }}</span></button></form>
-        <x-scara :f="$f" />
+        <x-scara :f="$f" /><x-waktu :t="$t" />
         @if ($p->about)<p class="sf-a">{!! nl2br(e($p->about)) !!}</p>@endif
         @if ($p->bundle)<div class="sf-s"><strong>{{ __('What is inside') }}</strong><ul>@foreach ($p->parts as $x)<li>{{ $x->pivot->qty }} x {{ trim("$x->name $x->variant") }}</li>@endforeach</ul></div>@endif
     </div>

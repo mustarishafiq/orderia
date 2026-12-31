@@ -4,7 +4,7 @@
 <x-awam :title="$t->name" :t="$t" :f="$f" :n="$n" :jumlah="$jumlah" :kongsi="[$t->name, $f->intro ?: __('See our products and order online.'), $gambar]">
 @if ($hero)
 <section class="sf-h"><div><h1>{{ $t->name }}</h1>@if ($f->intro)<p>{{ $f->intro }}</p>@endif
-    <x-scara :f="$f" /></div>
+    <x-scara :f="$f" /><x-waktu :t="$t" /></div>
     @if ($f->banner)<div class="sf-hg satu"><img src="{{ $f->photo($f->banner) }}" alt=""></div>
     @elseif ($muka->isNotEmpty())<div class="sf-hg">@foreach ($muka as $p)<img src="{{ $f->photo($p->photo) }}" alt="">@endforeach</div>@endif</section>
 @else<h1 class="sr">{{ $t->name }}</h1>@endif

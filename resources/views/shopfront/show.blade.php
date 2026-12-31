@@ -9,7 +9,10 @@
         <label class="md pj"><span>{{ __('Short introduction') }} <small>{{ __('(optional)') }}</small></span><textarea name="intro" rows="2" maxlength="200" placeholder="{{ __('Example: Homemade snacks, sent out every day.') }}">{{ $v('intro') }}</textarea></label>
         <label class="foto pj">@if ($f->banner)<img class="pic lebar" src="{{ gambar($f->banner) }}" alt="" data-lihat>@else<span class="pic w0" style="--s: 72px" data-lihat aria-hidden="true"><x-ico n="foto" s="26" /></span>@endif<span><strong>{{ $f->banner ? __('Change cover photo') : __('Add a cover photo') }}</strong><small>{{ $f->banner ? __('A wide photo works best.') : __('Without one, your product photos are shown.') }}</small></span><input type="file" name="banner" accept="image/jpeg,image/png,image/webp" data-foto class="sr"></label>
         @if ($f->banner)<label class="tik pj"><input type="checkbox" name="no_banner" value="1"><span>{{ __('Remove the cover photo') }}</span></label>@endif
-    </div></section>
+    </div>
+        <label class="suis sf-wk"><input type="checkbox" role="switch" name="hours" value="1" @checked($jam->on && $jam->shop) @disabled(! $jam->on)><span>{{ __('Show opening hours') }}<small>{{ $jam->on ? $jam->says() : __('Buyers see whether you are open, and when you open again.') }}</small></span></label>
+        <a class="ln" href="{{ route('hours') }}"><x-ico n="jam" s="17" />{{ $jam->on ? __('Change opening hours') : __('Set opening hours') }}</a>
+    </section>
     <section class="kd"><h2>{{ __('Delivery') }}</h2>
         <label class="suis"><input type="checkbox" role="switch" name="deliver" value="1" @checked($c('deliver'))><span>{{ __('Send by courier') }}<small>{{ $hantar ? __('The courier and charge follow your courier rules.') : __('No courier is switched on in Settings yet.') }}</small></span></label>
         <label class="suis"><input type="checkbox" role="switch" name="pickup" value="1" @checked($c('pickup'))><span>{{ __('Self pickup') }}<small>{{ $t->address ? __('At :a', ['a' => Str::limit($t->address, 70)]) : __('Add the shop address in Settings so buyers know where to go.') }}</small></span></label>

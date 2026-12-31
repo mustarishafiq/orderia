@@ -6,6 +6,7 @@ use App\Models\GatewayLink;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Shopfront;
+use App\Support\Hours;
 use App\Support\Photos;
 use App\Support\ShopDesk;
 use App\Support\Trail;
@@ -22,7 +23,7 @@ class ShopfrontController extends Controller
         $f = Shopfront::mine() ?? new Shopfront(['slug' => ShopDesk::suggest($t->name)]);
         $sold = Order::where('from_shop', true)->where('status', '!=', 'cancelled')->where('created_at', '>=', today()->subDays(29));
 
-        return view('shopfront.show', ['gerbang' => GatewayLink::mine(), 'f' => $f, 't' => $t, 'kurang' => ShopDesk::lacks($f, $t), 'hantar' => array_diff_key($t->couriers(), ['self' => 1]) !== [],
+        return view('shopfront.show', ['jam' => Hours::of($t), 'gerbang' => GatewayLink::mine(), 'f' => $f, 't' => $t, 'kurang' => ShopDesk::lacks($f, $t), 'hantar' => array_diff_key($t->couriers(), ['self' => 1]) !== [],
             'order' => (clone $sold)->count(), 'jual' => (int) $sold->sum('total'), 'resit' => Order::where('status', 'new')->whereNotNull('proof')->whereNull('paid_at')->count(),
             'ada' => ShopDesk::shown()->count(), 'semua' => Product::where('active', true)->count(), 'contoh' => ShopDesk::shown()->orderBy('name')->limit(5)->get()]);
     }
@@ -45,6 +46,10 @@ class ShopfrontController extends Controller
             $f->banner = $new;
         }
         $f->save();
+        // Suis yang tak boleh ditekan tak dihantar, jadi pilihan lama dikekalkan.
+        if (($h = Hours::of($t = $r->user()->team))->on && $h->shop !== $r->boolean('hours')) {
+            Hours::save($t, ['shop' => $r->boolean('hours')]);
+        }
         $f->banner !== $old && Photos::drop($old);
         // Tetapan baru mungkin menyebabkan kedai tak boleh terima order lagi.
         if ($f->open && $why = ShopDesk::lacks($f, $r->user()->team)) {

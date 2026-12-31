@@ -25,6 +25,7 @@
 <section class="kd"><div class="kh"><h2>{{ __('Closed days') }}</h2><button type="button" class="bt l" data-buka="p-cuti"><x-ico n="tambah" />{{ __('Add') }}</button></div>
     @if ($next->isEmpty() && $past->isEmpty())<div class="kosong"><x-ico n="kalendar" s="34" /><p>{{ __('Public holidays, stock take or a family day. Add them before they come.') }}</p></div>@endif
     <div class="baris">@foreach ($next as $x)<div class="pr"><i class="ikon-g w-kl"><x-ico n="kalendar" s="21" /></i><div><strong>{{ $x['name'] ?? __('Closed') }}</strong><span class="kelabu">{{ $tarikh($x) }}</span></div>@if ($x['from'] <= today()->toDateString())<span class="st o-new">{{ __('Now') }}</span>@endif<form method="post" action="{{ route('hours.off') }}">@csrf @method('delete')<input type="hidden" name="i" value="{{ $x['i'] }}"><input type="hidden" name="from" value="{{ $x['from'] }}"><button class="bt" aria-label="{{ __('Remove :n', ['n' => $x['name'] ?? $tarikh($x)]) }}"><x-ico n="silang" /></button></form></div>@endforeach</div>
+    @if ($kedai && $next->isNotEmpty())<p class="kelabu wk-k">{{ __('Buyers see the dates in your online shop, not the reason.') }}</p>@endif
     @if ($past->isNotEmpty())<details class="wk-l"><summary>{{ trans_choice(':n past closed day|:n past closed days', $past->count(), ['n' => $past->count()]) }}</summary><ul>@foreach ($past as $x)<li><span>{{ $x['name'] ?? __('Closed') }}</span><span class="kelabu">{{ $tarikh($x) }}</span></li>@endforeach</ul></details>@endif
 </section>
 </div>

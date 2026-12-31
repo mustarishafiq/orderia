@@ -24,6 +24,9 @@ final class Hours
 
     public readonly bool $on;
 
+    /** Pembeli boleh melihatnya di kedai online. */
+    public readonly bool $shop;
+
     /** @var array<int,?array{string,string}> */
     public readonly array $days;
 
@@ -35,11 +38,20 @@ final class Hours
         $this->days = array_replace(self::WEEK, $p['days'] ?? []);
         $this->on = ($p['on'] ?? false) && array_filter($this->days);
         $this->off = $p['off'] ?? [];
+        $this->shop = $p['shop'] ?? true;
     }
 
     public static function of(?Team $t): self
     {
         return new self($t?->settings['hours'] ?? []);
+    }
+
+    /** Untuk halaman awam. Kosong bila kedai tak menetapkannya atau tak mahu ia ditunjuk. */
+    public static function seen(Team $t): ?self
+    {
+        $h = self::of($t);
+
+        return $h->on && $h->shop ? $h : null;
     }
 
     public static function save(Team $t, array $new): void
@@ -129,6 +141,25 @@ final class Hours
         return null;
     }
 
+    /** Hari tutup dalam beberapa minggu akan datang. @return list<array{Carbon,Carbon}> */
+    public function closing(int $days = 45): array
+    {
+        [$a, $b] = [today()->toDateString(), today()->addDays($days)->toDateString()];
+        $near = array_filter($this->off, fn ($x) => $x['to'] >= $a && $x['from'] <= $b);
+
+        return array_map(fn ($x) => [Carbon::parse($x['from']), Carbon::parse($x['to'])], array_values($near));
+    }
+
+    /** @param ?array{string,string} $d */
+    public static function range(?array $d): string
+    {
+        return match (true) {
+            ! $d => __('Closed all day'),
+            $d[0] === $d[1] => __('24 hours'),
+            default => "$d[0] - $d[1]",
+        };
+    }
+
     /** Ada masa kedai tutup lebih sehari berturut-turut, ikut minggu biasa. */
     public function longGap(): bool
     {
@@ -152,6 +183,19 @@ final class Hours
         return ($n = $this->next()) ? __('Closed now, opens :t', ['t' => self::when($n)]) : __('Closed now');
     }
 
+    /** Ayat pendek untuk butang di kedai online. */
+    public function brief(): string
+    {
+        $open = $this->open();
+        $t = $open ? $this->until() : $this->next();
+
+        return match (true) {
+            ! $t => $this->now(),
+            $open => __('Open until :t', ['t' => $t->isToday() ? $t->format('H:i') : self::when($t)]),
+            default => __('Closed, opens :t', ['t' => self::when($t)]),
+        };
+    }
+
     /** Hari ini pukul 09:00, esok pukul 09:00, atau Isnin, 4 Januari pukul 09:00. */
     public static function when(CarbonInterface $t, ?string $lang = null): string
     {
@@ -168,6 +212,12 @@ final class Hours
     /** Isnin hingga Jumaat 09:00 - 18:00, Sabtu 09:00 - 13:00. */
     public function says(): string
     {
+        return implode(', ', $this->lines());
+    }
+
+    /** Hari yang sama waktunya dikumpul. @return list<string> */
+    public function lines(): array
+    {
         $out = [];
         foreach ($this->days as $n => $d) {
             $k = count($out) - 1;
@@ -178,7 +228,7 @@ final class Hours
             }
         }
 
-        return implode(', ', array_map(fn ($x) => ($x[0] === $x[1] ? self::name($x[0]) : __(':a to :b', ['a' => self::name($x[0]), 'b' => self::name($x[1])])).' '.($x[2][0] === $x[2][1] ? __('24 hours') : $x[2][0].' - '.$x[2][1]), $out));
+        return array_map(fn ($x) => ($x[0] === $x[1] ? self::name($x[0]) : __(':a to :b', ['a' => self::name($x[0]), 'b' => self::name($x[1])])).' '.self::range($x[2]), $out);
     }
 
     public static function name(int $day): string

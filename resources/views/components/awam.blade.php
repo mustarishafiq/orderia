@@ -14,6 +14,7 @@
     {{ $slot }}
 </main>
 <footer><span>{{ __('Powered by') }}</span><img src="{{ asset('img/logo.svg') }}" alt="{{ config('app.name') }}" height="22"></footer>
+@if ($f && $h = \App\Support\Hours::seen($t))<x-waktu-panel :h="$h" />@endif
 @if ($n !== null && $f)<a class="sf-bar" href="{{ route('shop.checkout', $f->slug) }}" data-bar @if (! $n) hidden @endif><x-ico n="beg" /><span data-bar-n>{{ trans_choice(':n item|:n items', $n, ['n' => $n]) }}</span><strong data-bar-rm>{{ rm($jumlah) }}</strong><x-ico n="kanan" s="18" /></a>@endif
 </body>
 </html>

@@ -10,12 +10,14 @@ use App\Models\Product;
 use App\Models\Shopfront;
 use App\Support\AutoDesk;
 use App\Support\BuyerDesk;
+use App\Support\Hours;
 use App\Support\OrderDesk;
 use App\Support\Photos;
 use App\Support\ShopDesk;
 use App\Support\StockDesk;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -153,6 +155,38 @@ class ShopTest extends TestCase
         // Pembeli tak dibawa ke Dashboard bila halaman tak ada.
         $this->get("$a->u/items/999999")->assertNotFound()->assertSee($a->u)->assertDontSee('Dashboard');
         $this->get('/s/tiada-kedai')->assertNotFound()->assertDontSee('Dashboard');
+    }
+
+    public function test_waktu_buka_untuk_pembeli(): void
+    {
+        Carbon::setTestNow('2027-03-10 22:00');
+        $s = $this->kedai();
+        $this->get($s->u)->assertOk()->assertDontSee('p-waktu');
+        Hours::save($s->team, ['on' => true, 'off' => [['from' => '2027-03-20', 'to' => '2027-03-21', 'name' => 'Sebab dalaman'], ['from' => '2027-12-01', 'to' => '2027-12-01', 'name' => null]]]);
+        $this->get($s->u)->assertSee('Sedang tutup, buka esok pukul 09:00')->assertSee('09:00 - 18:00')->assertSee('Sabtu, 20 Mac hingga Ahad, 21 Mac')->assertDontSee('Sebab dalaman')->assertDontSee('1 Disember');
+        $this->get("$s->u/items/{$s->p->id}")->assertSee('Tutup, buka esok pukul 09:00');
+        // Pembeli tetap boleh order waktu tutup.
+        $this->postJson("$s->u/cart", ['add' => [$s->p->id => 2]]);
+        $this->get("$s->u/checkout")->assertSee('Anda masih boleh order')->assertSee('Isnin hingga Jumaat 09:00 - 18:00');
+        $this->post("$s->u/checkout", $this->isi($s, ['courier' => 'self', 'expected' => 3780]))->assertSessionHasNoErrors();
+        $this->in($s->team);
+        $o = Order::sole();
+        $page = "$s->u/orders/$o->number/".$o->slip();
+        $this->get($page)->assertSee('dibuka semula esok pukul 09:00')->assertSee('Waktu buka')->assertSee('Lihat hari tutup')->assertDontSee('@else')->assertDontSee('Hantar kepada');
+        $o->update(['status' => 'done']);
+        $this->get($page)->assertDontSee('dibuka semula esok');
+        Carbon::setTestNow('2027-03-11 10:00');
+        $this->get($s->u)->assertSee('Sedang buka, sampai 18:00');
+        $this->postJson("$s->u/cart", ['add' => [$s->p->id => 2]]);
+        $this->get("$s->u/checkout")->assertDontSee('Anda masih boleh order');
+        // Kedai boleh pilih untuk tak menunjukkannya.
+        $d = ['slug' => 'kedai-a', 'cod' => 1, 'deliver' => 1, 'pickup' => 1];
+        $this->actingAs($s->admin->fresh())->put('/shopfront', $d + ['hours' => 1])->assertSessionHasNoErrors();
+        $this->get($s->u)->assertSee('p-waktu');
+        $this->put('/shopfront', $d)->assertSessionHasNoErrors();
+        $this->get($s->u)->assertOk()->assertDontSee('p-waktu');
+        $h = Hours::of($s->team->fresh());
+        $this->assertSame([true, false, 2], [$h->on, $h->shop, count($h->off)]);
     }
 
     public function test_kedai_tutup(): void

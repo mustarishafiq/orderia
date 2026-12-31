@@ -204,6 +204,12 @@ What happens to an order:
 - Each order has its own private page with the status and tracking number. It shows the name and city only, not the phone number or full address.
 - Closing the shop stops new orders. Buyers can still open the orders they have already made.
 
+If you have [set opening hours](#set-opening-hours), buyers see whether you are open and when you open again. They can press it for the week and the closed days ahead, without the reasons you wrote down. They can still order at any time: checkout only tells them that the order is handled when you open. Self pickup shows the hours too. Turn off Show opening hours in Online shop to hide all of this.
+
+| Open | The week | Ordering after hours |
+| --- | --- | --- |
+| ![Shop page showing it is open](docs/phone-shop-open.png) | ![Opening hours for buyers](docs/phone-shop-hours.png) | ![Checkout while the shop is closed](docs/phone-shop-closed.png) |
+
 Buyers can also pay online. See [Online payment with Billplz or CHIP](#online-payment-with-billplz-or-chip).
 
 ![Online shop](docs/shop.png)

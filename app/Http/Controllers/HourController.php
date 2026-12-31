@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketShop;
+use App\Models\Shopfront;
 use App\Models\WhatsAppLink;
 use App\Support\Away;
 use App\Support\BuyerDesk;
@@ -23,7 +24,7 @@ class HourController extends Controller
         $h = Hours::of($t);
         [$next, $past] = collect($h->off)->map(fn ($x, $i) => $x + ['i' => $i])->partition(fn ($x) => $x['to'] >= today()->toDateString());
 
-        return view('settings.hours', ['team' => $t, 'h' => $h, 'next' => $next, 'past' => $past->reverse(), 'away' => Away::prefs($t), 'lang' => BuyerDesk::prefs($t)['lang'], 'wa' => WhatsAppLink::exists(), 'market' => MarketShop::open()->exists()]);
+        return view('settings.hours', ['team' => $t, 'h' => $h, 'next' => $next, 'past' => $past->reverse(), 'away' => Away::prefs($t), 'lang' => BuyerDesk::prefs($t)['lang'], 'kedai' => Shopfront::mine()?->open && $h->on && $h->shop, 'wa' => WhatsAppLink::exists(), 'market' => MarketShop::open()->exists()]);
     }
 
     public function save(Request $r)
