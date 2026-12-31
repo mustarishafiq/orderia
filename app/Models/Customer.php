@@ -25,6 +25,12 @@ class Customer extends Model
         return $this->hasMany(Order::class);
     }
 
+    /** Mata ganjaran yang masuk dan keluar. */
+    public function pointMoves(): HasMany
+    {
+        return $this->hasMany(PointMove::class);
+    }
+
     /** Order daripada sistem lama. */
     public function past(): HasMany
     {

@@ -256,6 +256,23 @@ Turn off Back in stock requests in Online shop to hide the form.
 | --- | --- |
 | ![Waiting for stock](docs/waiting.png) | ![Asking to be told](docs/phone-shop-waiting.png) |
 
+### Reward points
+
+Buyers collect points when an order is completed, then exchange them for a discount. It starts switched off, because it gives away money. An admin turns it on in Reward points and sets the rate.
+
+- **Earning.** Points count on the price of the products after discounts, not on shipping. Marketplace orders do not earn points, because those buyers cannot use your codes. Every other order does.
+- **Exchanging.** Points become a discount code worth a whole number of ringgit. The code works once, only with that customer's phone number, for 60 days, in the online shop, manual orders and at the counter. An unused code can be turned back into points, and an expired one turns back by itself.
+- **For the buyer.** The order page shows how many points the order will give. Once the order is completed, the same page shows the balance and exchanges points for a code. The balance stays hidden until then, so typing someone else's phone number at checkout does not show their points.
+- **For your staff.** Type the phone number in a manual order or at the counter, and the customer's points appear with a button to use them. The customer page shows every change, and an admin can add or take away points there. The counter receipt prints the new balance.
+- **Returns.** Refunds and returned products take back the points they gave, at the rate used at the time. The balance can go below zero if the points were already spent.
+- **Expiry.** Points can expire when a customer has not bought for 6, 12 or 24 months, or never.
+
+`points:tidy` runs every night through the scheduler to expire points and give back unused codes.
+
+| Reward points | On the order page |
+| --- | --- |
+| ![Reward points](docs/points.png) | ![Points on the order page](docs/phone-shop-points.png) |
+
 Buyers can also pay online. See [Online payment with Billplz or CHIP](#online-payment-with-billplz-or-chip).
 
 ![Online shop](docs/shop.png)

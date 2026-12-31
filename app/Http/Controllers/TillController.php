@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\InvoiceLink;
 use App\Models\Order;
+use App\Models\PointMove;
 use App\Models\Seller;
 use App\Models\TillShift;
 use App\Models\Warehouse;
@@ -95,6 +96,6 @@ class TillController extends Controller
     {
         abort_unless($order->atCounter(), 404);
 
-        return view('counter.receipt', ['o' => $order->load(['items', 'user', 'warehouse']), 'team' => $r->user()->team, 'url' => InvoiceAsk::url(InvoiceLink::live(), $order)]);
+        return view('counter.receipt', ['o' => $order->load(['items', 'user', 'warehouse', 'customer']), 'mata' => (int) PointMove::where('order_id', $order->id)->sum('points'), 'team' => $r->user()->team, 'url' => InvoiceAsk::url(InvoiceLink::live(), $order)]);
     }
 }

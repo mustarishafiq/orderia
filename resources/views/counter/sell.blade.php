@@ -50,7 +50,7 @@
         </div>
         <label class="md" data-rujuk hidden><span>{{ __('Reference') }} <small>{{ __('(optional)') }}</small></span><input name="pay_ref" maxlength="60" autocomplete="off" value="{{ old('pay_ref') }}"></label>
         <details class="kn-d" @if (old('phone') || old('name')) open @endif><summary><x-ico n="orang" />{{ __('Customer') }} <small class="kelabu">{{ __('(optional)') }}</small><x-ico n="bawah" s="17" /></summary>
-            <div class="medan2" data-cari-pelanggan="{{ route('customers.find') }}"><label class="md">{{ __('Phone') }}<input name="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="off" value="{{ nomborTelefon(old('phone')) }}"></label><label class="md">{{ __('Name') }}<input name="name" maxlength="100" autocomplete="off" value="{{ old('name') }}"></label></div></details>
+            <div class="medan2" data-cari-pelanggan="{{ route('customers.find') }}"><label class="md">{{ __('Phone') }}<input name="phone" type="tel" maxlength="20" inputmode="tel" autocomplete="off" value="{{ nomborTelefon(old('phone')) }}"></label><label class="md">{{ __('Name') }}<input name="name" maxlength="100" autocomplete="off" value="{{ old('name') }}"></label></div><x-mata-guna /></details>
         <div class="panel-bawah"><button type="button" class="bt" data-tutup><x-ico n="kiri" />{{ __('Back') }}</button><button class="bt h" data-siap><x-ico n="ok" />{{ __('Complete sale') }}</button></div>
     </x-panel>
 </form>

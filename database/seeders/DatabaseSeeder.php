@@ -10,6 +10,7 @@ use App\Models\ChatReply;
 use App\Models\Coupon;
 use App\Models\CourierLink;
 use App\Models\CourierRule;
+use App\Models\Customer;
 use App\Models\GatewayLink;
 use App\Models\InvoiceLink;
 use App\Models\MarketShop;
@@ -53,6 +54,7 @@ use App\Support\Pay\Fact;
 use App\Support\PayDesk;
 use App\Support\Photos;
 use App\Support\PickDesk;
+use App\Support\PointDesk;
 use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
 use App\Support\ReviewDesk;
@@ -443,6 +445,8 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         $this->tunggu($p, $u['nadia'], $end);
         Carbon::setTestNow($end);
+        $this->mata($team, $u['nadia'], $end);
+        Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
         $this->jejak($team, $u, $p, $end);
@@ -481,6 +485,22 @@ class DatabaseSeeder extends Seeder
         $minta($p[1], 6, 'Syafiq Contoh', 7, 21);
         if ($o = Order::where('from_shop', true)->whereNotIn('status', Order::VOID)->whereHas('items', fn ($q) => $q->where('product_id', $p[1]->id))->latest('id')->first()) {
             $minta($p[1], 7, null, 9, 30, $o);
+        }
+    }
+
+    /** Mata ganjaran untuk order yang selesai, beberapa kod yang ditukar, dan satu hadiah. */
+    private function mata(Team $team, User $by, Carbon $end): void
+    {
+        PointDesk::save($team, ['on' => true, 'rate' => 1, 'value' => 100, 'min' => 100, 'months' => 12]);
+        foreach (Order::where('status', 'done')->whereNull('ext')->whereNotNull('customer_id')->where('done_at', '>=', $end->copy()->subDays(45))->orderBy('done_at')->get(['id', 'done_at']) as $o) {
+            Carbon::setTestNow($o->done_at);
+            PointDesk::earn([$o->id]);
+        }
+        Carbon::setTestNow($end);
+        $c = Customer::orderByDesc('points')->orderBy('id')->limit(4)->get();
+        foreach ($c as $i => $x) {
+            Carbon::setTestNow($end->copy()->subHours(9 - $i * 2));
+            $i === 3 ? PointDesk::adjust($x, 50, 'Hadiah hari jadi', $by) : PointDesk::swap($x, max(5, intdiv($x->points, 200)), $i === 1 ? $by : null);
         }
     }
 

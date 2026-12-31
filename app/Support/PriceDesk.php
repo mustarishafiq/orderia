@@ -6,6 +6,7 @@ use App\Models\Coupon;
 use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Promo;
+use App\Models\Team;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -71,7 +72,7 @@ class PriceDesk
     /** Ada kod yang boleh dipakai hari ini. Kedai yang tak guna kod tak perlu nampak medannya. */
     public static function hasCodes(): bool
     {
-        return Coupon::running()->exists();
+        return Coupon::running()->exists() || PointDesk::prefs(Team::find(app(Tenant::class)->id))->on;
     }
 
     /**
@@ -92,6 +93,11 @@ class PriceDesk
             default => null,
         };
         $c->max_uses && $c->used() >= $c->max_uses && self::no(__('Code :c is used up.', ['c' => $code]));
+        // Kod daripada mata ganjaran hanya untuk pelanggan yang menukarnya.
+        if ($c->customer_id) {
+            $strict && ! $phone && self::no(__('Code :c needs the buyer\'s phone number.', ['c' => $code]));
+            $phone && $phone !== $c->customer?->phone && self::no(__('Code :c belongs to another phone number.', ['c' => $code]));
+        }
         if ($c->per_buyer) {
             $strict && ! $phone && self::no(__('Code :c needs the buyer\'s phone number.', ['c' => $code]));
             $phone && $c->used($phone) >= $c->per_buyer && self::no(__('This phone number has already used code :c.', ['c' => $code]));

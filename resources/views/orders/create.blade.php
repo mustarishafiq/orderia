@@ -13,7 +13,7 @@
             <div class="sumber">@foreach ($channels as $k => $ch)<label><input type="radio" name="channel" value="{{ $k }}" @checked($pilih === $k)><x-tanda :c="$ch" /><span>{{ $ch['name'] }}</span></label>@endforeach</div>
             <x-penjual :all="$sellers" :now="$me" class="jarak-a" />
         </section>
-        <section class="kd"><div class="kh"><h2>{{ __('Customer') }}</h2><span class="kelabu" data-kenal hidden><x-ico n="ok" s="16" />{{ __('Returning customer, address filled in') }}</span></div><div class="medan2"><x-alamat :c="$c" /></div></section>
+        <section class="kd"><div class="kh"><h2>{{ __('Customer') }}</h2><span class="kelabu" data-kenal hidden><x-ico n="ok" s="16" />{{ __('Returning customer, address filled in') }}</span></div><div class="medan2"><x-alamat :c="$c" /></div><x-mata-guna /></section>
         <section class="kd">
             <div class="kh"><h2>{{ __('Products') }}</h2></div>
             @if ($products->count() > 8)<label class="cari"><x-ico n="cari" /><span class="sr">{{ __('Search products') }}</span><input type="search" data-cari-produk placeholder="{{ __('Product name or SKU') }}"></label>@endif

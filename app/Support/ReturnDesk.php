@@ -115,6 +115,7 @@ class ReturnDesk
             OrderDesk::log($o->id, $by, 'received');
             self::settle($o);
             Commission::settle($o);
+            PointDesk::settle($o, $by);
 
             return array_keys($good);
         }, 3);
@@ -162,6 +163,7 @@ class ReturnDesk
             $r->update(['refund' => $sen, 'refund_ref' => $ref, 'refunded_at' => $sen ? now() : null, 'status' => 'done']);
             $till && $sen && TillDesk::refund($till, $r, $sen, $by);
             Commission::settle($o);
+            PointDesk::settle($o, $by);
             OrderDesk::log($o->id, $by, $sen ? 'refunded' : 'norefund', $sen ? rm($sen).($ref ? ", $ref" : '') : $ref);
         }, 3);
     }

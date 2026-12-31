@@ -11,8 +11,11 @@ const ms = document.documentElement.lang === 'ms', MS = {
   'Too many. :p is already in the parcel.': 'Terlebih. :p dah ada dalam parcel.', 'Not saved. Check the internet connection and try again.': 'Belum disimpan. Semak sambungan internet dan cuba lagi.', 'units': 'unit', ':n short': 'kurang :n', 'put back :n': 'pulangkan :n',
   'Choose a state': 'Pilih negeri', 'Checking': 'Sedang kira', 'Only :n of :p left.': 'Tinggal :n :p sahaja.', '1 item': '1 barang', ':n items': ':n barang', 'Added': 'Dah masuk', 'No more': 'Dah habis',
   'sending': 'sedang hantar', 'Try again': 'Cuba lagi', 'Not sent. Check the internet connection and try again.': 'Belum dihantar. Semak sambungan internet dan cuba lagi.',
+  ':n points, worth :rm': ':n mata, bernilai :rm', 'Use :rm': 'Guna :rm', 'Used in this order': 'Digunakan dalam order ni', 'Can be used from :n points': 'Boleh digunakan bila cukup :n mata', 'Add at least :rm of products to use them': 'Tambah barang sekurang-kurangnya :rm untuk guna', 'The points could not be used. Try again.': 'Mata tak dapat digunakan. Cuba lagi.',
+  'Uses :n points, :b left': 'Guna :n mata, baki :b', 'Enter RM:a to RM:b': 'Isi RM:a hingga RM:b', 'A buyer who spends RM100 gets :n points, worth :rm.': 'Pembeli yang belanja RM100 dapat :n mata, bernilai :rm.',
   'Add :rm more to use this code.': 'Tambah :rm lagi untuk guna kod ni.', 'The code could not be checked. Try again.': 'Kod tak dapat disemak. Cuba lagi.', ':rm each': ':rm seunit', 'and :n more': 'dan :n lagi',
 };
+const num = n => n.toLocaleString('en');
 const T = (s, v = {}) => (ms && MS[s] || s).replace(/:(\w+)/g, (m, k) => v[k] ?? m);
 const rm = sen => (sen < 0 ? '-RM' : 'RM') + (Math.abs(sen) / 100).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sen = v => Math.round((parseFloat(v) || 0) * 100);
@@ -214,14 +217,40 @@ if (bulk && $('.pukal', bulk)) {
 
 /* ---------- harga dan kod diskaun, sama macam PriceDesk dan Coupon::off ---------- */
 const anak = (t, n) => t.reduce((a, s) => s[0] <= n ? s : a, t[0])[1];
+// Mata ganjaran pembeli yang telefonnya dah dikenali. Tukar menghasilkan kod diskaun dan terus memasukkannya ke medan kod.
+const mataGuna = (form, kp, url) => {
+  const box = $('[data-mata]', form); if (!box || !url) return;
+  const but = $('button', box), kata = $('[data-mt-s]', box), tel = form.elements.phone; let m = null, sub = 0, kod = '', dulu = null, silap = '';
+  const papar = () => {
+    box.hidden = !m || m.n < 1; if (box.hidden) return; const n = Math.min(m.most, Math.floor(sub / 100)), guna = kod.startsWith('MATA'), boleh = m.most >= m.least && n >= m.least && !guna;
+    $('[data-mt-n]', box).textContent = T(':n points, worth :rm', { n: num(m.n), rm: rm(m.worth) }); but.hidden = !boleh; $('span', but).textContent = T('Use :rm', { rm: 'RM' + num(n) }); but.dataset.rm = n;
+    kata.textContent = silap || (guna ? T('Used in this order') : m.most < m.least ? T('Can be used from :n points', { n: num(m.min) }) : boleh ? '' : T('Add at least :rm of products to use them', { rm: 'RM' + num(m.least) })); kata.classList.toggle('silap', !!silap);
+  };
+  const cari = async () => { const v = tel.value; if (v === dulu) return; dulu = v; m = null; silap = ''; papar(); if (v.replace(/\D/g, '').length < 9) return; try { const c = await (await fetch(`${url}?phone=${encodeURIComponent(v)}`, { headers: { Accept: 'application/json' } })).json(); if (v === tel.value) { m = c.points || null; papar(); box.hidden || !box.closest('dialog') || box.scrollIntoView({ block: 'center', behavior: 'smooth' }); } } catch { /* mata boleh ditukar di halaman pelanggan */ } };
+  kp.ikut((s, k) => { sub = s; kod = k; papar(); }); tel.addEventListener('change', cari); cari();
+  but.addEventListener('click', async () => {
+    const f = new FormData(); f.append('_token', form.elements._token.value); f.append('rm', but.dataset.rm); but.disabled = true; silap = '';
+    try { const x = await fetch(m.url, { method: 'POST', body: f, headers: { Accept: 'application/json' } }), j = await x.json(); if (x.ok) kp.set(j.code); else silap = Object.values(j.errors || {})[0]?.[0] || T('The points could not be used. Try again.'); } catch { silap = T('The points could not be used. Try again.'); }
+    but.disabled = false; papar();
+  });
+};
+$$('[data-tukar-mata]').forEach(f => {
+  const i = f.elements.rm, v = +f.dataset.tukarMata, baki = +f.dataset.baki, kata = $('[data-tm]', f);
+  const kira = () => { const n = parseInt(i.value) || 0; kata.textContent = n >= +i.min && n <= +i.max ? T('Uses :n points, :b left', { n: num(n * v), b: num(baki - n * v) }) : T('Enter RM:a to RM:b', { a: num(+i.min), b: num(+i.max) }); $('[data-kurang]', f).disabled = n <= +i.min; $('[data-lebih]', f).disabled = n >= +i.max; };
+  f.addEventListener('click', e => { const b = e.target.closest('[data-kurang],[data-lebih]'); if (!b) return; i.value = Math.min(+i.max, Math.max(+i.min, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); kira(); }); i.addEventListener('input', kira); kira();
+});
+$$('[data-kadar-mata]').forEach(f => {
+  const kira = () => { const n = k => Math.max(0, parseInt(f.elements[k].value) || 0), v = n('value'), d = n('rate') * 100; $('[data-km]', f).textContent = v && d ? T('A buyer who spends RM100 gets :n points, worth :rm.', { n: num(d), rm: rm(Math.floor(d * 100 / v)) }) : ''; };
+  f.addEventListener('input', kira); kira();
+});
 const kupon = (form, kira) => {
-  const box = $('[data-kupon]', form); if (!box) return { off: () => 0, sedia: async () => true, set() {}, kod: () => '', telefon: () => false };
-  const inp = $('input', box), isi = $('.kp-i', box), ada = $('.kp-a', box), kata = $('.kp-s', box); let r = null, salah = '', sub = 0, kini = null, turn = 0;
+  const box = $('[data-kupon]', form); if (!box) return { off: () => 0, sedia: async () => true, set() {}, ikut() {}, kod: () => '', telefon: () => false };
+  const inp = $('input', box), isi = $('.kp-i', box), ada = $('.kp-a', box), kata = $('.kp-s', box); let r = null, salah = '', sub = 0, kini = null, turn = 0, dengar = null;
   const kod = () => inp.value.replace(/\s+/g, '').toUpperCase(), kurang = () => r && sub > 0 && sub < r.min;
   const off = s => {
     sub = s; const n = !r || !s || s < r.min ? 0 : Math.min(r.kind === 'percent' ? Math.round(s * r.value / 10000) : r.value, r.max ?? Infinity, s), t = salah || (kurang() ? T('Add :rm more to use this code.', { rm: rm(r.min - s) }) : '');
     isi.hidden = !!r; ada.hidden = !r; if (r) { $('[data-kp-kod]', box).textContent = r.code; $('[data-kp-teks]', box).textContent = r.text; $('[data-kp-rm]', box).textContent = rm(-n); }
-    kata.hidden = !t; kata.textContent = t; kata.classList.toggle('tunggu', !salah); return n;
+    kata.hidden = !t; kata.textContent = t; kata.classList.toggle('tunggu', !salah); dengar?.(s, r?.code || ''); return n;
   };
   const semak = () => {
     const c = kod(); if (!c) { turn++; r = null; salah = ''; kira(); return Promise.resolve(); } if (kini?.c === c) return kini.p;
@@ -232,7 +261,7 @@ const kupon = (form, kira) => {
   box.addEventListener('click', e => { if (e.target.closest('[data-guna-kod]')) { inp.value.trim() ? semak() : inp.focus(); } if (e.target.closest('[data-buang-kod]')) { inp.value = ''; semak(); inp.focus(); } });
   inp.addEventListener('input', () => { if (salah) { salah = ''; kira(); } }); inp.addEventListener('change', semak); inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); semak(); } });
   form.elements.phone.addEventListener('change', () => (r?.phone || salah) && semak());
-  return { off, kod, telefon: () => !!r?.phone, set: c => { inp.value = c || ''; r = null; semak(); }, sedia: async () => { if (!kod()) return true; if (!r) await semak(); if (r && !kurang()) return true; (r ? $('[data-buang-kod]', box) : inp).focus(); return false; } };
+  return { off, kod, ikut: f => { dengar = f; }, telefon: () => !!r?.phone, set: c => { inp.value = c || ''; r = null; semak(); }, sedia: async () => { if (!kod()) return true; if (!r) await semak(); if (r && !kurang()) return true; (r ? $('[data-buang-kod]', box) : inp).focus(); return false; } };
 };
 
 /* ---------- order manual ---------- */
@@ -250,7 +279,7 @@ if (man) {
     $('[data-sub]', man).textContent = rm(sub); $('[data-total]', man).textContent = rm(sub + sen(man.shipping.value) - tolak);
     const pos = $('[data-pos]', man), k = $('[data-kom]', man); if (pos) pos.textContent = awam && man.courier.value === 'auto' && man.shipping.value === '' ? T(man.state.value ? 'Checking' : 'Choose a state') : rm(sen(man.shipping.value)); if (awam) man.expected.value = sub + sen(man.shipping.value) - tolak; if (k) k.textContent = rm(kom);
   };
-  const kp = kupon(man, () => sum()); if (kp.kod()) kp.set(kp.kod());
+  const kp = kupon(man, () => sum()); mataGuna(man, kp, man.dataset.cariPelanggan); if (kp.kod()) kp.set(kp.kod());
   man.addEventListener('click', e => { const b = e.target.closest('[data-lebih],[data-kurang]'); if (!b) return; const i = $('input', b.parentNode); i.value = Math.min(+i.max || 9999, Math.max(0, (parseInt(i.value) || 0) + ('lebih' in b.dataset ? 1 : -1))); sum(); });
   man.addEventListener('input', e => { if (e.target === man.shipping) touched = true; sum(); });
   man.addEventListener('change', e => { if (e.target.name === 'courier' && !touched && e.target.dataset.caj) { man.shipping.value = (e.target.dataset.caj / 100).toFixed(2); sum(); } });
@@ -674,7 +703,7 @@ if (imb) {
     form.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches('input')) return; if (e.target === inp) { e.preventDefault(); terima(inp.value); } else if (!e.target.closest('#p-bayar')) e.preventDefault(); });
     F.phone.addEventListener('invalid', () => { tel.open = true; });
     addEventListener('keydown', e => { if (e.key === 'F2' && isi.size && !$('dialog[open]')) { e.preventDefault(); buka2(); } });
-    const cp = $('[data-cari-pelanggan]', form); F.phone.addEventListener('change', async () => { try { const c = await (await fetch(`${cp.dataset.cariPelanggan}?phone=${encodeURIComponent(F.phone.value)}`, { headers: { Accept: 'application/json' } })).json(); if (c.name && !F.name.value) F.name.value = c.name; } catch {} });
+    const cp = $('[data-cari-pelanggan]', form); mataGuna(form, kp, cp.dataset.cariPelanggan); F.phone.addEventListener('change', async () => { try { const c = await (await fetch(`${cp.dataset.cariPelanggan}?phone=${encodeURIComponent(F.phone.value)}`, { headers: { Accept: 'application/json' } })).json(); if (c.name && !F.name.value) F.name.value = c.name; } catch {} });
     // Kalau jualan ditolak, troli dipulihkan daripada borang. Kalau halaman hanya dibuka semula, daripada peranti.
     const lama = JSON.parse(form.dataset.lama), dulu = 'baru' in form.dataset ? null : baca2(KUNCI);
     Object.keys(lama.qty).length ? set(0, lama.qty, lama.discount, lama.coupon) : dulu && set(0, dulu.q, dulu.d, dulu.c); kira(); tahan();

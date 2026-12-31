@@ -23,6 +23,7 @@ Schedule::command('billing:sync')->everyFiveMinutes()->withoutOverlapping(15);
 Schedule::command('billing:sync --remind')->dailyAt('09:10')->withoutOverlapping(60);
 Schedule::command('einvoice:sync')->everyMinute()->withoutOverlapping(10);
 Schedule::command('einvoice:sync --books')->hourlyAt(50)->withoutOverlapping(30);
+Schedule::command('points:tidy')->dailyAt('02:40')->withoutOverlapping(60);
 Schedule::command('orderia:backup')->dailyAt('03:00')->withoutOverlapping(180);
 Schedule::call(fn () => Trail::prune())->dailyAt('03:50')->name('activity:prune');
 Schedule::call(fn () => BasketDesk::prune())->dailyAt('03:35')->name('baskets:prune');

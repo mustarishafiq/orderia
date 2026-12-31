@@ -16,6 +16,7 @@ use App\Support\InvoiceAsk;
 use App\Support\OrderDesk;
 use App\Support\PayDesk;
 use App\Support\Photos;
+use App\Support\PointDesk;
 use App\Support\PriceDesk;
 use App\Support\ReviewDesk;
 use App\Support\ShopDesk;
@@ -107,7 +108,7 @@ class ShopController extends Controller
         $qty = ShopDesk::keep($r, $was);
         $lines = ShopDesk::lines($qty);
 
-        return $this->page('shop.checkout', compact('f', 't', 'qty', 'lines') + ['isi' => $r->session()->get(self::typed($f), []), 'ingat' => $f->baskets && $f->open && ! $this->staff($r, $f), 'harga' => PriceDesk::steps($lines), 'kod' => PriceDesk::hasCodes(), 'hantar' => ShopDesk::delivers($f, $t), 'ubah' => $was != $qty, 'n' => array_sum($qty), 'jumlah' => ShopDesk::sub($qty)]);
+        return $this->page('shop.checkout', compact('f', 't', 'qty', 'lines') + ['isi' => $r->session()->get(self::typed($f), []), 'ingat' => $f->baskets && $f->open && ! $this->staff($r, $f), 'harga' => PriceDesk::steps($lines), 'kod' => PriceDesk::hasCodes(), 'mata' => PointDesk::prefs($t), 'hantar' => ShopDesk::delivers($f, $t), 'ubah' => $was != $qty, 'n' => array_sum($qty), 'jumlah' => ShopDesk::sub($qty)]);
     }
 
     public function buy(Request $r, string $slug)
@@ -251,7 +252,7 @@ class ShopController extends Controller
         $l = InvoiceLink::live();
         $had = AutoDesk::prefs($t)['cancel'];
 
-        return PayController::page($this->page('shop.order', compact('f', 't', 'o') + ['ulas' => ReviewDesk::open($o, $f), 'k' => ShopDesk::says($o), 'invois' => $l?->ask && ! in_array($o->status, Order::VOID, true) ? InvoiceAsk::url($l, $o) : null,
+        return PayController::page($this->page('shop.order', compact('f', 't', 'o') + ['ulas' => ReviewDesk::open($o, $f), 'mata' => PointDesk::card($o, $t), 'k' => ShopDesk::says($o), 'invois' => $l?->ask && ! in_array($o->status, Order::VOID, true) ? InvoiceAsk::url($l, $o) : null,
             'sebelum' => $had['on'] && $o->status === 'new' && $o->pay === 'bank' && ! $o->paid_at && ! $o->proof ? $o->created_at->copy()->addDays($had['days']) : null]), $r, $o);
     }
 
@@ -276,6 +277,28 @@ class ShopController extends Controller
         Photos::drop($old);
 
         return redirect(ShopDesk::link($o, $f))->with('ok', __('Receipt sent. The shop will check it.'));
+    }
+
+    /** Pembeli menukar mata kepada kod, atau memulangkan kod yang belum digunakan. */
+    public function points(Request $r, string $slug, string $number, string $key)
+    {
+        [$f, $t] = $this->enter($r, $slug);
+        $o = $this->find($number, $key);
+        $m = PointDesk::card($o, $t);
+        abort_unless($m && $m->done, 404);
+        $back = redirect(ShopDesk::link($o, $f).'#points');
+        try {
+            if ($r->filled('undo')) {
+                PointDesk::undo($m->codes->firstWhere('id', $r->integer('undo')) ?? abort(404));
+
+                return $back->with('ok', __('The points are back.'));
+            }
+            $k = PointDesk::swap($m->c, $r->integer('rm'));
+        } catch (ValidationException $e) {
+            return $back->withErrors($e->errors());
+        }
+
+        return $back->with('ok', __('Code :c is ready.', ['c' => $k->code]));
     }
 
     public function review(Request $r, string $slug, string $number, string $key)

@@ -101,6 +101,7 @@ class CodDesk
                 $arrived = Order::whereIn('id', $part->where('status', 'shipped')->pluck('id'))->whereDoesntHave('returns', fn ($r) => $r->where('status', 'waiting'))->pluck('id');
                 Order::whereIn('id', $arrived)->update(['status' => 'done', 'done_at' => now()]);
                 self::log($arrived, 'done', $by);
+                PointDesk::earn($arrived, $by);
                 self::log($part->pluck('id'), 'codpaid', $by);
             }
 

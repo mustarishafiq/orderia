@@ -19,6 +19,7 @@
         @if ($ke !== null)<ol class="langkah l4">@foreach ($langkah as [$s, $i, $n, $w])<li @class(['dah' => $loop->index <= $ke, 'kini' => $loop->index === $ke]) @if ($loop->index === $ke) aria-current="step" @endif><i><x-ico :n="$i" /></i><strong>{{ $n }}</strong><small>{{ $loop->index <= $ke && $w ? tarikh($w) : '' }}</small></li>@endforeach</ol>@endif
         @if ($o->tracking && ! $self)<div class="sf-tr"><span><small>{{ __($o->courierInfo()['name']) }}</small><strong>{{ $o->tracking }}</strong></span>@if ($url)<a class="bt l" href="{{ $url }}" target="_blank" rel="noopener"><x-ico n="lori" />{{ __('Track') }}</a>@else<button type="button" class="bt l" data-salin="{{ $o->tracking }}"><x-ico n="salin" /><span>{{ __('Copy') }}</span></button>@endif</div>@endif
     </section>
+    @if ($mata)@include('shop.mata')@endif
     @if ($ulas)@include('shop.ulas')@endif
     @if ($online)<x-bayar-kini :o="$o" />@endif
     @if ($bayar)

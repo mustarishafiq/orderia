@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToTeam;
 use App\Models\Concerns\RunsByDate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -28,9 +29,21 @@ class Coupon extends Model
         return is_string($code) ? Str::upper(preg_replace('/\s+/', '', $code)) : '';
     }
 
+    /** Pelanggan yang menukar mata untuk kod ni, kalau ia bukan kod promosi biasa. */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /** Kod promosi biasa, tanpa kod daripada mata ganjaran. */
+    public function scopeShared(Builder $q): void
+    {
+        $q->whereNull('customer_id');
     }
 
     /** Order yang dibatalkan memulangkan kodnya, jadi tak dikira. */

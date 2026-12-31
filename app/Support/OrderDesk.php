@@ -150,6 +150,7 @@ class OrderDesk
             self::takeOut(collect([$o->id]), $by, 'sale');
             $o->update(['status' => 'done', 'done_at' => now()]);
             self::log($o->id, $by, 'sold');
+            PointDesk::earn([$o->id], $by);
 
             return $o;
         }, 3);
@@ -330,6 +331,7 @@ class OrderDesk
                 OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'note' => $note, 'created_at' => now()])->all());
                 HookDesk::order($ok, $to);
                 StoreDesk::mark($ok, $to);
+                $to === 'done' && PointDesk::earn($ok, $by);
                 isset(self::NEWS[$to]) && BuyerDesk::tell($ok, self::NEWS[$to]);
 
                 return $ok->count();

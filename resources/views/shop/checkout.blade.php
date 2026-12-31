@@ -52,6 +52,7 @@
             @if ($kod)<x-kod :url="route('shop.code', $f->slug)" />@endif
             <div class="du besar"><strong>{{ __('Total') }}</strong><strong data-total>{{ rm($jumlah) }}</strong></div>
         </div>
+        @if ($mata->on)<p class="mg-e"><x-ico n="ganjar" s="19" /><span>{{ trans_choice('Collect :n point for every RM1 of products.|Collect :n points for every RM1 of products.', $mata->rate, ['n' => number_format($mata->rate)]) }}</span></p>@endif
         <button class="bt h besar" data-hantar-o @disabled(! $f->open)><x-ico n="ok" />{{ __('Place order') }}</button>
         <p class="kelabu sf-n">{{ $f->open ? __('Your details are used only by :shop for this order.', ['shop' => $t->name]) : __('Open the shop to receive orders.') }}</p>
     </section>

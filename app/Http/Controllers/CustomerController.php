@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\PastOrder;
+use App\Support\PointDesk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,8 @@ class CustomerController extends Controller
     {
         return view('customers.show', ['c' => $customer, 'orders' => $customer->orders()->with('items.product')->orderByDesc('id')->paginate(20),
             'sum' => $customer->orders()->whereNotIn('status', Order::VOID)->toBase()->selectRaw('count(*) as n, coalesce(sum(total), 0) as rm')->first(),
-            'lama' => $customer->past()->orderByDesc('placed_at')->limit(10)->get(), 'banyak' => $customer->past()->count()]);
+            'lama' => $customer->past()->orderByDesc('placed_at')->limit(10)->get(), 'banyak' => $customer->past()->count(),
+            'p' => $p = PointDesk::prefs(auth()->user()->team), 'moves' => $moves = $customer->pointMoves()->with(['order:id,number', 'coupon:id,code', 'user:id,name'])->orderByDesc('created_at')->orderByDesc('id')->limit(50)->get(), 'codes' => PointDesk::codes($customer)->get(), 'mata' => $p->on || $moves->isNotEmpty()]);
     }
 
     /** Order daripada sistem lama. */
@@ -58,6 +60,6 @@ class CustomerController extends Controller
         $n = telefon(is_string($r->input('phone')) ? $r->input('phone') : '');
         $c = strlen($n) >= 8 ? Customer::where('phone', $n)->first() : null;
 
-        return response()->json($c?->only(['name', 'email', 'address', 'postcode', 'city', 'state', 'note']) ?? (object) []);
+        return response()->json($c ? $c->only(['name', 'email', 'address', 'postcode', 'city', 'state', 'note']) + ['points' => PointDesk::brief($c, $r->user()->team)] : (object) []);
     }
 }

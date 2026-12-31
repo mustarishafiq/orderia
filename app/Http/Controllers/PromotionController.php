@@ -28,9 +28,9 @@ class PromotionController extends Controller
 
         return view('promotions.index', [
             'tab' => $tab,
-            'tabs' => ['codes' => [__('Codes'), Coupon::count()], 'sales' => [__('By date'), Promo::count()], 'wholesale' => [__('Wholesale'), PriceTier::distinct()->count('product_id')]],
+            'tabs' => ['codes' => [__('Codes'), Coupon::shared()->count()], 'sales' => [__('By date'), Promo::count()], 'wholesale' => [__('Wholesale'), PriceTier::distinct()->count('product_id')]],
             'list' => match ($tab) {
-                'codes' => $sort(Coupon::query())->withCount(['orders as used' => fn ($q) => $q->where('status', '!=', 'cancelled')])
+                'codes' => $sort(Coupon::shared())->withCount(['orders as used' => fn ($q) => $q->where('status', '!=', 'cancelled')])
                     ->withSum(['orders as sales' => fn ($q) => $q->whereNotIn('status', Order::VOID)], 'total')->withSum(['orders as given' => fn ($q) => $q->whereNotIn('status', Order::VOID)], 'coupon_off')->paginate(25)->withQueryString(),
                 'sales' => $sort(Promo::query())->with('products')->paginate(25)->withQueryString(),
                 default => Product::whereIn('id', PriceTier::select('product_id'))->orderBy('name')->orderBy('variant')->paginate(25)->withQueryString(),
@@ -55,7 +55,7 @@ class PromotionController extends Controller
         $phone = telefon(is_string($r->input('phone')) ? $r->input('phone') : '');
         $c = PriceDesk::coupon($r->input('code'), null, preg_match('/^\d{8,15}$/', $phone) ? $phone : null, false) ?? throw ValidationException::withMessages(['coupon' => __('Type the code first.')]);
 
-        return response()->json(['code' => $c->code, 'kind' => $c->off_kind, 'value' => $c->off_value, 'min' => $c->min_spend, 'max' => $c->max_off, 'phone' => (bool) $c->per_buyer, 'text' => __(':x off', ['x' => $c->offText()])]);
+        return response()->json(['code' => $c->code, 'kind' => $c->off_kind, 'value' => $c->off_value, 'min' => $c->min_spend, 'max' => $c->max_off, 'phone' => $c->per_buyer || $c->customer_id, 'text' => __(':x off', ['x' => $c->offText()])]);
     }
 
     public function storeCode(Request $r)
@@ -67,6 +67,7 @@ class PromotionController extends Controller
 
     public function updateCode(Request $r, Coupon $coupon)
     {
+        abort_if($coupon->customer_id !== null, 404);
         $coupon->update($r->has('flip') ? ['active' => $r->boolean('active')] : $this->code($r, $coupon));
 
         return back()->with('ok', __('Saved.'));
@@ -74,6 +75,7 @@ class PromotionController extends Controller
 
     public function destroyCode(Coupon $coupon)
     {
+        abort_if($coupon->customer_id !== null, 404);
         $coupon->delete();
 
         return redirect()->route('promotions')->with('ok', __('Code :c deleted. Orders that used it keep their discount.', ['c' => $coupon->code]));

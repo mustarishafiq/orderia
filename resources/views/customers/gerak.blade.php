@@ -1,0 +1,1 @@
+<li><span>@if ($m->order)<a class="ln" href="{{ route('orders.show', $m->order_id) }}">{{ $m->says() }}</a>@else<strong>{{ $m->says() }}</strong>@endif<small>{{ bila($m->created_at) }}@if ($m->user), {{ $m->user->name }}@endif</small></span><b @class(['naik' => $m->points > 0])>{{ $m->points > 0 ? '+' : '' }}{{ number_format($m->points) }}</b></li>

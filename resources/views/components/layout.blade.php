@@ -35,7 +35,8 @@
     </div>
     @if ($chat !== null)<a href="{{ route('chats') }}" @if ($at === 'chats') aria-current="page" @endif><x-ico n="chat" /><span>{{ __('Buyer chats') }}</span>@if ($chat)<em class="kb" data-bil-chat title="{{ __('Waiting for an answer') }}">{{ number_format($chat) }}</em>@endif</a>@endif
     @can('sales')<a href="{{ route('counter') }}" @if ($at === 'counter') aria-current="page" @endif><x-ico n="kaunter" /><span>{{ __('Counter') }}</span></a>@endcan
-    @can('sales')<a href="{{ route('promotions') }}" @if ($at === 'promotions') aria-current="page" @endif><x-ico n="tag" /><span>{{ __('Promotions') }}</span></a>@endcan
+    @can('sales')<a href="{{ route('promotions') }}" @if ($at === 'promotions') aria-current="page" @endif><x-ico n="tag" /><span>{{ __('Promotions') }}</span></a>
+    <a href="{{ route('points') }}" @if ($at === 'points') aria-current="page" @endif><x-ico n="ganjar" /><span>{{ __('Reward points') }}</span></a>@endcan
     @can('admin')<a href="{{ route('shopfront') }}" @if ($at === 'shopfront') aria-current="page" @endif><x-ico n="beg" /><span>{{ __('Online shop') }}</span></a>@endcan
     @if (($kira['baskets'] ?? null) !== null)<a href="{{ route('baskets') }}" @if ($at === 'baskets') aria-current="page" @endif><x-ico n="jam" /><span>{{ __('Unfinished carts') }}</span>@if ($kira['baskets'])<em class="kb" title="{{ __('To remind') }}">{{ number_format($kira['baskets']) }}</em>@endif</a>@endif
     @if (($kira['waits'] ?? null) !== null)<a href="{{ route('waits') }}" @if ($at === 'waits') aria-current="page" @endif><x-ico n="loceng" /><span>{{ __('Waiting for stock') }}</span>@if ($kira['waits'])<em class="kb" title="{{ __('To tell') }}">{{ number_format($kira['waits']) }}</em>@endif</a>@endif

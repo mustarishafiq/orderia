@@ -31,6 +31,7 @@ use App\Http\Controllers\PackController;
 use App\Http\Controllers\PayController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PickController;
+use App\Http\Controllers\PointController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PurchaseController;
@@ -96,6 +97,7 @@ Route::prefix('s/{slug}')->where(['slug' => Shopfront::SLUG, 'item' => '[0-9]{1,
         Route::post('code', [ShopController::class, 'code'])->middleware('throttle:kedai-kod')->name('shop.code');
         Route::get('orders/{number}/{key}', [ShopController::class, 'order'])->name('shop.order');
         Route::post('orders/{number}/{key}', [ShopController::class, 'proof'])->middleware('throttle:10,1');
+        Route::post('orders/{number}/{key}/points', [ShopController::class, 'points'])->middleware('throttle:10,1')->name('shop.points');
         Route::post('orders/{number}/{key}/reviews', [ShopController::class, 'review'])->middleware('throttle:10,1')->name('shop.review');
     });
 });
@@ -217,6 +219,11 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('reviews', [ReviewController::class, 'index'])->name('reviews');
             Route::post('reviews', [ReviewController::class, 'many'])->name('reviews.many');
             Route::put('reviews/{review}', [ReviewController::class, 'update'])->whereNumber('review')->name('reviews.update');
+            Route::get('points', [PointController::class, 'index'])->name('points');
+            Route::put('points', [PointController::class, 'update'])->middleware('can:admin')->name('points.update');
+            Route::post('points/customers/{customer}', [PointController::class, 'swap'])->whereNumber('customer')->middleware('throttle:60,1')->name('points.swap');
+            Route::post('points/customers/{customer}/adjust', [PointController::class, 'adjust'])->whereNumber('customer')->middleware('can:admin')->name('points.adjust');
+            Route::delete('points/codes/{coupon}', [PointController::class, 'undo'])->whereNumber('coupon')->name('points.undo');
             Route::get('promotions', [PromotionController::class, 'index'])->name('promotions');
             Route::middleware('can:admin')->group(function () {
                 Route::post('promotions/codes', [PromotionController::class, 'storeCode'])->name('coupons.store');

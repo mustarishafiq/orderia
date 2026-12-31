@@ -297,7 +297,7 @@ class ExportDesk
             __('Promotions') => self::sheet([__('Name') => 28, __('Discount') => 12, __('Starts') => 13, __('Ends') => 13, __('Status') => 14, __('Products') => 60],
                 Promo::with('products')->orderBy('id')->get()->map(fn ($p) => [$p->name, ...$diskaun($p), $p->everything ? __('All products') : $p->products->pluck('sku')->implode(', ')])),
             __('Discount codes') => self::sheet([__('Code') => 18, __('Discount') => 12, __('Starts') => 13, __('Ends') => 13, __('Status') => 14, __('Conditions') => 50, __('Used') => 10],
-                Coupon::withCount(['orders as used' => fn ($q) => $q->where('status', '!=', 'cancelled')])->orderBy('id')->get()->map(fn ($c) => [$c->code, ...$diskaun($c), implode(', ', $c->says()), $c->getAttribute('used')])),
+                Coupon::shared()->withCount(['orders as used' => fn ($q) => $q->where('status', '!=', 'cancelled')])->orderBy('id')->get()->map(fn ($c) => [$c->code, ...$diskaun($c), implode(', ', $c->says()), $c->getAttribute('used')])),
             __('Reviews') => self::sheet([__('Date') => 18, __('Product') => 32, 'SKU' => 16, __('Order') => 11, __('Name') => 20, __('Stars') => 9, __('Review') => 60, __('Reply') => 40, __('Status') => 14, __('Photo') => 14],
                 self::each(Review::with(['product', 'order:id,number']), true)->map(fn ($v) => [$v->sent_at, self::name($v->product), $v->product->sku, $v->order->number, $v->who(), $v->stars, $v->text, $v->reply, $v->stage()[0], $v->photo ? "$v->id.webp" : ''])),
             __('Stock per warehouse') => self::sheet([__('Warehouse') => 20, __('Product') => 32, 'SKU' => 16, __('Stock') => 11, __('Reserved') => 12, __('Shelf') => 12],
@@ -312,11 +312,11 @@ class ExportDesk
         $f = ImportDesk::fields('customers');
         $real = fn ($q) => $q->whereNotIn('status', Order::VOID);
 
-        return [__('Customers') => self::sheet(array_combine(array_column($f, 0), array_column($f, 2)) + ['TIN' => 16, __('Orders') => 10, __('Total spent (RM)') => 15, __('Last order') => 17, __('WhatsApp stopped') => 17, __('Added') => 17],
+        return [__('Customers') => self::sheet(array_combine(array_column($f, 0), array_column($f, 2)) + ['TIN' => 16, __('Orders') => 10, __('Total spent (RM)') => 15, __('Last order') => 17, __('WhatsApp stopped') => 17, __('Added') => 17, __('Reward points') => 14],
             self::each(Customer::withCount(['orders as n' => $real])->withSum(['orders as spent' => $real], 'total')->withMax(['orders as last' => $real], 'created_at'))->map(function ($c) {
                 $last = max((string) $c->last, (string) $c->getRawOriginal('past_at'));
 
-                return [$c->name, $c->phone, $c->email, $c->address, $c->postcode, $c->city, $c->state, $c->note, $c->tax['tin'] ?? '', $c->n + $c->past_n, self::rm((int) $c->spent + $c->past_rm), $last === '' ? '' : Carbon::parse($last), $c->wa_stopped_at ? Carbon::parse($c->wa_stopped_at) : '', $c->created_at];
+                return [$c->name, $c->phone, $c->email, $c->address, $c->postcode, $c->city, $c->state, $c->note, $c->tax['tin'] ?? '', $c->n + $c->past_n, self::rm((int) $c->spent + $c->past_rm), $last === '' ? '' : Carbon::parse($last), $c->wa_stopped_at ? Carbon::parse($c->wa_stopped_at) : '', $c->created_at, $c->points];
             }))];
     }
 
