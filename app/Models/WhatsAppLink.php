@@ -29,6 +29,12 @@ class WhatsAppLink extends Model
         return ! $this->broken_at;
     }
 
+    /** Pembeli boleh balas ke inbox: mod cuba, atau alamat webhook dah didaftarkan di Meta. */
+    public function hears(): bool
+    {
+        return $this->works() && ($this->demo || $this->hook_at !== null);
+    }
+
     /** Status templat di Meta: APPROVED, PENDING, REJECTED dan lain-lain. Kosong bermaksud belum dihantar. */
     public function template(string $kind, string $lang): ?string
     {
@@ -43,6 +49,6 @@ class WhatsAppLink extends Model
     /** Ada templat yang belum dihantar kepada Meta. */
     public function unsent(string $lang): bool
     {
-        return (bool) array_filter(BuyerText::KINDS, fn ($k) => ! $this->template($k, $lang));
+        return (bool) array_filter(BuyerText::ALL, fn ($k) => ! $this->template($k, $lang));
     }
 }

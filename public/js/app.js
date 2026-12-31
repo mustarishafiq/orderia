@@ -119,6 +119,8 @@ if (cht) {
   const bawah = b => b && (b.scrollTop = b.scrollHeight);
   const put = (sel, html) => { if (html) $$(sel).forEach(old => { const t = el('template'); t.innerHTML = html.trim(); const n = t.content.firstElementChild; const clean = x => x.outerHTML.replace(/name="_?token" value="[^"]*"/g, ''); if (clean(n) !== clean(old)) { const s = $('.ch-l', old)?.scrollTop; old.replaceWith(n); if (s) $('.ch-l', n).scrollTop = s; } }); };
   const lukis = (j, turun) => {
+    // Ruang menulis dibuka atau ditutup oleh WhatsApp. Ayat yang belum dihantar tersimpan.
+    if (j.boleh != null && j.boleh !== cht.dataset.boleh && !$('dialog[open]')) return location.reload();
     put('[data-ch-senarai]', j.list); put('[data-ch-order]', j.side);
     const b = isi(), at = b && (turun || b.scrollHeight - b.scrollTop - b.clientHeight < 90), top = b?.scrollTop; put('[data-ch-isi]', j.talk); if (b) at ? bawah(isi()) : isi().scrollTop = top;
     const d = $('[data-ch-selesai]'); if (d) d.hidden = !j.tunggu;
@@ -140,7 +142,7 @@ if (cht) {
   const gelembung = (teks, img) => { const g = el('div', 'ch-g kita'), k = el('div', 'ch-k' + (img ? ' k-image' : '')); if (img) { const i = el('img'); i.src = img; i.alt = ''; i.onload = () => bawah(isi()); k.append(i); } else k.append(el('p', '', teks)); g.append(k, el('small', '', T('sending'))); $('.kosong', isi())?.remove(); isi().append(g); bawah(isi()); return g; };
   if (f) {
     const x = f.text, foto = f.photo, box = $('[data-ch-foto]', f), KD = 'chat:' + f.action; let pic = null;
-    const tinggi = () => { x.style.height = 'auto'; x.style.height = Math.min(x.scrollHeight + 2, 150) + 'px'; };
+    const tinggi = () => { const b = isi(), at = b && b.scrollHeight - b.scrollTop - b.clientHeight < 40; x.style.height = 'auto'; x.style.height = Math.min(x.scrollHeight + 2, 150) + 'px'; if (at) bawah(b); };
     if (!x.value) x.value = sessionStorage.getItem(KD) || ''; tinggi();
     x.addEventListener('input', () => { tinggi(); x.value ? sessionStorage.setItem(KD, x.value) : sessionStorage.removeItem(KD); });
     // Enter hantar pada keyboard biasa. Di telefon, Enter buat baris baru.
@@ -165,7 +167,7 @@ if (cht) {
         const g = gelembung(s, p && URL.createObjectURL(p)), go = () => hantar(f, d, why => { if (!g.isConnected) isi().append(g); salah(g, why, go); }); queue = queue.then(go);
       });
     });
-    document.addEventListener('click', e => { const b = e.target.closest('[data-ch-isi-teks]'); if (!b) return; b.closest('dialog').close(); x.value = (x.value.trim() ? x.value.trimEnd() + '\n' : '') + b.dataset.chIsiTeks; x.dispatchEvent(new Event('input')); x.focus(); });
+    document.addEventListener('click', e => { const b = e.target.closest('[data-ch-isi-teks]'); if (!b) return; b.closest('dialog')?.close(); x.value = (x.value.trim() ? x.value.trimEnd() + '\n' : '') + b.dataset.chIsiTeks; x.dispatchEvent(new Event('input')); x.focus(); });
     document.addEventListener('click', e => { const b = e.target.closest('[data-ch-ubah]'); if (!b) return; const p = $('#b-cepat'), baru = !b.dataset.tajuk; b.closest('dialog').close(); p.action = $('#b-cepat-buang').action = b.dataset.chUbah; p.elements._method.value = baru ? 'post' : 'put'; p.elements.title.value = b.dataset.tajuk; p.elements.text.value = b.dataset.teks; $('[data-ch-buang]').hidden = baru; open('p-cepat-ubah'); });
   }
   cht.parentNode.addEventListener('submit', e => {

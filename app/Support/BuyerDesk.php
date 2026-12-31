@@ -299,7 +299,7 @@ class BuyerDesk
     }
 
     /** Berita status daripada Meta. */
-    public static function moved(array $s): void
+    public static function moved(array $s): bool
     {
         $m = Message::where('channel', 'wa')->where('external_id', (string) ($s['id'] ?? '-'))->first();
         // Status kadang tiba sebelum rujukan Meta sempat disimpan.
@@ -308,7 +308,7 @@ class BuyerDesk
         }
         $new = (string) ($s['status'] ?? '');
         if (! $m) {
-            return;
+            return false;
         }
         if ($new === 'failed') {
             $e = $s['errors'][0] ?? [];
@@ -316,16 +316,21 @@ class BuyerDesk
         } elseif (isset(Message::RANK[$new]) && Message::RANK[$new] > (Message::RANK[$m->status] ?? 0)) {
             $m->update(['status' => $new, 'error' => null]);
         }
+
+        return true;
     }
 
-    /** Pembeli balas BERHENTI atau MULA. */
-    public static function replied(array $m): void
+    /** Pembeli balas BERHENTI atau MULA. @return bool ya, itu salah satu daripadanya */
+    public static function replied(array $m): bool
     {
         $word = mb_strtolower(trim((string) ($m['text']['body'] ?? $m['button']['text'] ?? ''), " .!\n\t"));
         $stop = in_array($word, ['berhenti', 'henti', 'stop', 'unsubscribe'], true);
-        if ($stop || in_array($word, ['mula', 'start'], true)) {
-            Customer::where('phone', (string) ($m['from'] ?? '-'))->update(['wa_stopped_at' => $stop ? now() : null]);
+        if (! $stop && ! in_array($word, ['mula', 'start'], true)) {
+            return false;
         }
+        Customer::where('phone', (string) ($m['from'] ?? '-'))->update(['wa_stopped_at' => $stop ? now() : null]);
+
+        return true;
     }
 
     /** Kedai putuskan WhatsApp, atau tukar daripada mod cuba kepada nombor sebenar. */

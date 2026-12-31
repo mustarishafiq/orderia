@@ -11,6 +11,8 @@
     $aturS = $mp && Gate::check('stock') && ! $o->hold && $o->isOpen() && in_array($o->ext_status, ['READY_TO_SHIP', 'RETRY_SHIP']);
     // Order marketplace hanya boleh diserah selepas penghantarannya diatur, dan statusnya kemudian ikut courier.
     $gerak = $mp && ($minta || ($o->status === 'ready' && ! $o->arranged_at) || $o->status === 'shipped') ? null : $gerak;
+    // Order biasa dibalas melalui WhatsApp kedai, kalau ia dah disambung.
+    $sembang = Gate::check('sales') && ($mp ? $o->shop?->works() && $o->shop->api()::CHAT : $o->canCall() && ! $o->market_shop_id && \App\Models\WhatsAppLink::first()?->works());
     $kd = $o->store;
     $lain = $kd?->problem ? \App\Support\StoreDesk::problems($o->channelInfo()['name'])[$kd->problem] : null;
     $gagal = $s ? null : $o->shipments->firstWhere('status', 'failed');
@@ -51,12 +53,12 @@
         @if ($gerak && ! $o->hold)<form method="post" action="{{ route('orders.move') }}">@csrf<input type="hidden" name="from" value="{{ $o->status }}"><button class="bt h" name="one" value="{{ $o->id }}"><x-ico :n="$gerak[0]" />{{ $gerak[1] }}</button></form>@endif
         @if ($o->status === 'processing' && ! $minta && Gate::check('stock'))<a class="bt l" href="{{ route('pack.show', $o) }}"><x-ico n="imbas" />{{ __('Scan and pack') }}</a>@endif
         @if ($aturS)<form method="post" action="{{ route('market.pick') }}">@csrf<button @class(['bt', 'h' => ! $gerak, 'l' => $gerak]) name="one" value="{{ $o->id }}"><x-ico n="lori" />{{ __('Arrange shipment') }}</button></form>@endif
-        @if ($mp && $o->shop?->works() && $o->shop->api()::CHAT && Gate::check('sales'))<form method="post" action="{{ route('chats.open', $o) }}">@csrf<button class="bt"><x-ico n="chat" />{{ __('Chat with buyer') }}</button></form>@endif
+        @if ($sembang)<form method="post" action="{{ route('chats.open', $o) }}">@csrf<button class="bt"><x-ico n="chat" />{{ __('Chat with buyer') }}</button></form>@endif
         @if ($o->canReturn())<a class="bt" href="{{ route('returns.create', $o) }}"><x-ico n="pulang" />{{ __('Return') }}</a>@endif
         @if ($o->atCounter() && Gate::check('sales'))<a class="bt h" href="{{ route('counter.receipt', $o) }}" target="_blank" data-resit><x-ico n="cetak" />{{ __('Print receipt') }}</a>@endif
         @if (! in_array($o->status, Order::VOID) && ! $o->atCounter())<a class="bt" href="{{ route('orders.labels', ['one' => $o->id]) }}" target="_blank"><x-ico n="cetak" />{{ __('Print label') }}</a>@endif
         @if ($kedai)<button type="button" class="bt" data-salin="{{ $kedai }}" title="{{ __('The page this buyer uses to follow the order') }}"><x-ico n="salin" /><span>{{ __('Copy link') }}</span></button>@endif
-        @if ($o->canCall())<a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode($mesej) }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@endif
+        @if ($o->canCall() && ! ($sembang && ! $mp))<a class="bt" href="https://wa.me/{{ $o->phone }}?text={{ rawurlencode($mesej) }}" target="_blank" rel="noopener"><x-ico n="wa" />WhatsApp</a>@endif
         @can('sales')@if ($o->isOpen())<button class="bt" data-buka="p-ubah"><x-ico n="ubah" />{{ __('Edit') }}</button><button class="bt x" data-buka="p-batal"><x-ico n="silang" />{{ __('Cancel order') }}</button>@endif @endcan
     </div>
 </section>

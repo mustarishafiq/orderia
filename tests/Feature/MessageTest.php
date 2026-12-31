@@ -242,7 +242,7 @@ class MessageTest extends TestCase
         $lain = $this->ready('B', ['wa'], ['phone_id' => '99999']);
         $this->order($lain);
         $this->in($s->team);
-        $this->hook($s, ['messages' => [['from' => '60123456789', 'text' => ['body' => ' Berhenti. ']]]])->assertOk();
+        $this->hook($s, ['messages' => [['from' => '60123456789', 'id' => uniqid('wamid.'), 'type' => 'text', 'text' => ['body' => ' Berhenti. ']]]])->assertOk();
         $this->in($s->team);
         $this->assertNotNull(Customer::first()->wa_stopped_at);
         // Mesej yang sedang menunggu pun tak jadi dihantar.
@@ -253,7 +253,7 @@ class MessageTest extends TestCase
         $this->assertSame(1, Message::count());
         $this->in($lain->team);
         $this->assertNull(Customer::first()->wa_stopped_at);
-        $this->hook($s, ['messages' => [['from' => '60123456789', 'text' => ['body' => 'MULA']]]])->assertOk();
+        $this->hook($s, ['messages' => [['from' => '60123456789', 'id' => uniqid('wamid.'), 'type' => 'text', 'text' => ['body' => 'MULA']]]])->assertOk();
         $this->in($s->team);
         $this->assertNull(Customer::first()->wa_stopped_at);
     }
@@ -294,7 +294,7 @@ class MessageTest extends TestCase
         $this->actingAs($s->admin)->post('/settings/messages/whatsapp', $d)->assertSessionHasNoErrors();
         $this->in($s->team);
         $l = WhatsAppLink::first();
-        $this->assertCount(count(BuyerText::KINDS) - 1, $made);
+        $this->assertCount(count(BuyerText::ALL) - 1, $made);
         foreach ($made as $t) {
             // Bilangan contoh mesti sama dengan bilangan medan, dan teks tak boleh bermula atau tamat dengan medan.
             $body = $t['components'][0];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Chat;
 use App\Models\CourierLink;
 use App\Models\Customer;
 use App\Models\InvoiceLink;
@@ -62,10 +63,13 @@ class OrderController extends Controller
     public function create(Request $r)
     {
         $c = $r->integer('customer') ? Customer::find($r->integer('customer')) : null;
+        // Dari inbox WhatsApp: nama dan nombor pembeli dah diketahui.
+        $chat = $r->integer('chat') ? Chat::whereNotNull('wa')->find($r->integer('chat')) : null;
+        $chat && $c = ($chat->phone ? Customer::firstWhere('phone', $chat->phone) : null) ?? new Customer(['name' => ltrim($chat->name, '@'), 'phone' => $chat->phone]);
         $products = Product::where('active', true)->with('parts.stocks')->orderBy('name')->orderBy('variant')->limit(1000)->get();
 
         return view('orders.create', [
-            'c' => $c, 'gerbang' => PayDesk::offered(), 'plan' => BuyerDesk::plan($r->user()->team), 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(),
+            'c' => $c, 'chat' => $chat?->id, 'gerbang' => PayDesk::offered(), 'plan' => BuyerDesk::plan($r->user()->team), 'products' => $products, 'harga' => PriceDesk::steps($products), 'kod' => PriceDesk::hasCodes(),
             'channels' => array_filter(config('orderia.channels'), fn ($x) => $x['manual']), 'couriers' => $r->user()->team->couriers(), 'auto' => AutoDesk::rules($r->user()->team)->isNotEmpty(), 'gudang' => Warehouse::choices(), 'sellers' => Seller::choices(), 'me' => Seller::mine($r->user())?->id,
         ]);
     }
@@ -87,6 +91,8 @@ class OrderController extends Controller
         $d['shipping'] = isset($d['shipping']) ? sen($d['shipping']) : ($couriers[$d['courier']]['fee'] ?? null);
         $d['discount'] = sen($d['discount'] ?? 0);
         $o = OrderDesk::create($d, array_map('intval', $d['qty']), $r->user());
+        // Pembeli tanpa nombor telefon dalam WhatsApp tak boleh dipadankan sendiri.
+        $r->integer('chat') && Chat::whereNotNull('wa')->whereKey($r->integer('chat'))->update(['order_id' => $o->id]);
 
         return redirect()->route('orders.show', $o)->with('ok', $o->hold
             ? __('Order #:n saved. It needs attention: :why.', ['n' => $o->number, 'why' => Str::lcfirst(Order::holdNames()[$o->hold])])

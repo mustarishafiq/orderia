@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\WhatsAppLink;
 use App\Support\BuyerDesk;
 use App\Support\Tenant;
+use App\Support\WaDesk;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/** Berita daripada Meta: mesej sampai, dibaca atau gagal, dan pembeli yang minta berhenti. */
+/** Berita daripada Meta: mesej sampai, dibaca atau gagal, dan balasan pembeli untuk inbox. */
 class WhatsAppWebhook extends Controller
 {
     /** Meta semak alamat ni sekali semasa admin mendaftarkannya. */
@@ -26,16 +27,25 @@ class WhatsAppWebhook extends Controller
         $l = $this->link($hook);
         abort_unless(hash_equals('sha256='.hash_hmac('sha256', $r->getContent(), $l->secret), (string) $r->header('X-Hub-Signature-256')), 401);
         app(Tenant::class)->id = $l->team_id;
+        $files = [];
         foreach ((array) $r->json('entry') as $e) {
             foreach ((array) ($e['changes'] ?? []) as $c) {
                 $v = $c['value'] ?? [];
                 if ((string) ($v['metadata']['phone_number_id'] ?? '') !== $l->phone_id) {
                     continue;
                 }
-                array_map(BuyerDesk::moved(...), array_filter((array) ($v['statuses'] ?? []), 'is_array'));
-                array_map(BuyerDesk::replied(...), array_filter((array) ($v['messages'] ?? []), 'is_array'));
+                foreach (array_filter((array) ($v['statuses'] ?? []), 'is_array') as $s) {
+                    BuyerDesk::moved($s) || WaDesk::status($s);
+                }
+                array_push($files, ...WaDesk::news($l, $v));
             }
         }
+
+        // Meta tunggu jawapan cepat, jadi gambar dan fail diambil selepas ini.
+        $files && app()->terminating(function () use ($l, $files) {
+            app(Tenant::class)->id = $l->team_id;
+            WaDesk::files($l, $files, 25);
+        });
 
         return response('ok');
     }

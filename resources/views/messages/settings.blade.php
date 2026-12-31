@@ -8,8 +8,8 @@
     $mail = BuyerDesk::mailReady();
     $mailDemo = BuyerDesk::mailDemo();
     $lang = $p['lang'];
-    $good = $wa ? count(array_filter(BuyerText::KINDS, fn ($k) => $wa->approved($k, $lang))) : 0;
-    $all = count(BuyerText::KINDS);
+    $good = $wa ? count(array_filter(BuyerText::ALL, fn ($k) => $wa->approved($k, $lang))) : 0;
+    $all = count(BuyerText::ALL);
 @endphp
 <x-layout :title="__('Messages to buyers')" at="settings" :back="route('settings')">
 <div class="g2 sama">
@@ -24,7 +24,7 @@
     <dl class="sl-kira"><div><dt>{{ __('Sent, last 30 days') }}</dt><dd>{{ number_format($sum['wa'][0]) }}</dd></div><div><dt>{{ __('Not sent') }}</dt><dd @class(['turun' => $sum['wa'][1]])>{{ number_format($sum['wa'][1]) }}</dd></div><div><dt>{{ __('Approved by Meta') }}</dt><dd>{{ __(':a of :b', ['a' => $good, 'b' => $all]) }}</dd></div></dl>
     <div class="tindak">
         @if (! $wa->demo && $good < $all && $ok)<form method="post" action="{{ route('notices.templates') }}">@csrf<button class="bt h"><x-ico :n="$wa->unsent($lang) ? 'hantar' : 'semula'" />{{ $wa->unsent($lang) ? __('Send for approval') : __('Check approval') }}</button></form>@endif
-        @if (! $wa->demo)<button class="bt" data-buka="p-hook"><x-ico n="sambung" />{{ $wa->hook_at ? __('Delivery news: on') : __('Set up delivery news') }}</button>@endif
+        @if (! $wa->demo)<button class="bt" data-buka="p-hook"><x-ico n="sambung" />{{ $wa->hook_at ? __('Replies and delivery news: on') : __('Set up replies and delivery news') }}</button>@endif
         @if (! $demo)<button @class(['bt', 'h' => ! $ok]) data-buka="p-wa"><x-ico n="ubah" />{{ $wa->demo ? __('Use a real number') : __('Change number') }}</button>@endif
         <button class="bt x" data-buka="p-putus"><x-ico n="silang" />{{ __('Disconnect') }}</button></div>
     @endif
@@ -76,8 +76,8 @@
 @endif
 @if ($wa)
 @if (! $wa->demo)
-<x-panel id="p-hook" :title="__('Delivery news')">
-    <p>{{ __('Lets Orderia know when a message arrives, is read, or when a buyer replies STOP. Paste these into the WhatsApp webhook page at Meta, then tick "messages".') }}</p>
+<x-panel id="p-hook" :title="__('Replies and delivery news')">
+    <p>{{ __('Brings buyer replies into Buyer chats, and shows when a message arrives or is read. Paste these into the WhatsApp webhook page at Meta, then tick "messages". If you also answer from the WhatsApp Business app, tick "smb_message_echoes" too.') }}</p>
     @foreach ([[__('Callback URL'), route('webhooks.whatsapp', $wa->hook)], [__('Verify token'), $wa->verify]] as [$n, $v])<div class="salin-b"><label class="md">{{ $n }}<input readonly value="{{ $v }}"></label><button type="button" class="bt" data-salin="{{ $v }}"><x-ico n="salin" /><span>{{ __('Copy') }}</span></button></div>@endforeach
     <div class="panel-bawah"><button type="button" class="bt h" data-tutup><x-ico n="ok" />{{ __('Done') }}</button></div></x-panel>
 @endif

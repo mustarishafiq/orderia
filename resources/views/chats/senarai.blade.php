@@ -5,7 +5,7 @@
 @if ($loop->first)<ul class="ch-l">@endif
     <li><a href="{{ route('chats.show', [$c] + $keep + ['show' => $show]) }}" @class(['baru' => $c->unread]) @if ($chat?->is($c)) aria-current="true" @endif>
         @include('chats.muka', ['s' => 44])
-        <span class="ch-n"><strong>{{ $c->name }}</strong><span>@if ($c->last && $c->last->from !== 'buyer' && $c->last->from !== 'system'){{ __('You') }}: @endif{{ $c->last ? Str::limit(Str::squish($c->last->brief($c->shop->info()['name'])), 120) : '' }}</span></span>
+        <span class="ch-n"><strong>{{ $c->name }}</strong><span>@if ($c->last && $c->last->from !== 'buyer' && $c->last->from !== 'system'){{ __('You') }}: @endif{{ $c->last ? Str::limit(Str::squish($c->last->brief($c->info()['name'])), 120) : '' }}</span></span>
         <span class="ch-w"><time>{{ $c->last_at?->isToday() ? $c->last_at->format('H:i') : ($c->last_at ? tarikh($c->last_at) : '') }}</time>@if ($c->unread)<b aria-label="{{ trans_choice(':n new message|:n new messages', $c->unread, ['n' => $c->unread]) }}">{{ $c->unread > 9 ? '9+' : $c->unread }}</b>@endif</span>
         @if ($t = $c->waited())<span @class(['ch-t', 'lewat' => $c->late()])>{{ __('Waiting :t', ['t' => $t]) }}</span>@endif
     </a></li>

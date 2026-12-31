@@ -23,7 +23,7 @@ class BackupDesk
 {
     public const FILE = '/^orderia-\d{8}-\d{6}\.zip$/';
 
-    public const PHOTO = '#^photos/\d+/[A-Za-z0-9]+\.webp$#';
+    public const PHOTO = '#^(photos/\d+/[A-Za-z0-9]+\.webp|chats/\d+/[A-Za-z0-9]+\.[a-z0-9]{2,4})$#';
 
     /** Jam tanpa salinan baru sebelum dikira lewat. */
     private const LATE = 36;
@@ -187,7 +187,8 @@ class BackupDesk
     {
         clearstatcache();
         $out = [];
-        foreach (Storage::disk('local')->allFiles('photos') as $f) {
+        // Gambar, dan fail yang pembeli hantar melalui WhatsApp.
+        foreach ([...Storage::disk('local')->allFiles('photos'), ...Storage::disk('local')->allFiles('chats')] as $f) {
             preg_match(self::PHOTO, $f) && $out[$f] = Storage::disk('local')->path($f);
         }
 

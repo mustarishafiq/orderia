@@ -20,7 +20,7 @@ class ChatReply extends Model
     {
         return preg_replace_callback(self::FILL, fn ($m) => match (strtolower($m[1])) {
             'nama', 'name' => $c->name,
-            'order' => $o?->ext,
+            'order' => $c->byWa() && $o ? "#$o->number" : $o?->ext,
             default => $o?->tracking,
         } ?: $m[0], $this->text);
     }

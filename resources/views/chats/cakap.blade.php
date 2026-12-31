@@ -1,4 +1,4 @@
-@php($mp = $chat->shop->info()['name'])
+@php($mp = $chat->info()['name'])
 <div class="ch-b" data-ch-isi>
     @if ($more)<a class="bt" href="{{ route('chats.show', [$chat] + $keep + ['last' => $more]) }}"><x-ico n="atas" />{{ __('Earlier messages') }}</a>@endif
     @forelse ($talk as $m)
@@ -18,10 +18,16 @@
             @if ($o)<a class="ch-i" href="{{ route('orders.show', $o) }}"><x-ico n="order" /><span><strong>{{ __('Order #:n', ['n' => $o->number]) }}</strong><small>{{ $o->hold ? \App\Models\Order::holdNames()[$o->hold] : $o->statusName() }}, {{ rm($o->total) }}</small></span></a>@else<span class="ch-i"><x-ico n="order" /><span><strong>{{ __('Order :n', ['n' => $m->ref]) }}</strong><small>{{ __('Not in Orderia') }}</small></span></span>@endif
             @if ($m->text)<p>{{ $m->text }}</p>@endif
             @elseif ($m->kind === 'product')<span class="ch-i"><x-ico n="kotak" /><span><strong>{{ $cards['product'][$m->ref]->name ?? __('Product card') }}</strong><small>{{ __('Product') }}</small></span></span>
-            @elseif ($m->kind === 'text')<p>{{ $m->text }}</p>
+            @elseif ($m->kind === 'audio' && $m->ref)<audio controls preload="metadata" src="{{ route('chats.file', [$chat, $m]) }}"></audio>
+            @elseif ($m->kind === 'video' && $m->ref)<video controls preload="metadata" src="{{ route('chats.file', [$chat, $m]) }}"></video>@if ($m->text)<p>{{ $m->text }}</p>@endif
+            @elseif ($m->kind === 'file' && $m->ref)<a class="ch-i" href="{{ route('chats.file', [$chat, $m]) }}" target="_blank" rel="noopener"><x-ico n="nota" /><span><strong>{{ $m->title ?: __('File') }}</strong><small>{{ $m->mime === 'application/pdf' ? 'PDF' : __('Download') }}</small></span></a>@if ($m->text)<p>{{ $m->text }}</p>@endif
+            @elseif ($m->kind === 'place')<a class="ch-i" href="{{ $m->url }}" target="_blank" rel="noopener noreferrer"><x-ico n="pin" /><span><strong>{{ $m->title ?: __('Location') }}</strong><small>{{ $m->text ?: __('Open the map') }}</small></span></a>
+            @elseif (in_array($m->kind, ['video', 'audio', 'file'], true))<span class="ch-i"><x-ico n="{{ ['video' => 'main', 'audio' => 'main', 'file' => 'nota'][$m->kind] }}" />{{ $m->brief($mp) }}</span>
+            @elseif (in_array($m->kind, ['text', 'ask', 'phone'], true))<p>{{ $m->text }}</p>
             @else<p class="ch-x">{{ $m->brief($mp) }}</p>@endif
         </div>
-        <small>{{ $m->sent_at->format('H:i') }}@if ($m->from === 'auto'), {{ __('automatic') }}@elseif ($m->user), {{ $m->user->name }}@endif @if ($m->status === 'sending'), {{ __('sending') }}@endif</small>
+        <small>{{ implode(', ', array_filter([$m->sent_at->format('H:i'), $m->from === 'auto' ? __('automatic') : $m->user?->name, $m->status === 'sending' ? __('sending') : ($milik && $m->step > 1 ? ($m->step > 2 ? __('read') : __('arrived')) : null)])) }}</small>
+        @if ($m->media)<div class="ch-e"><span>{{ $m->tries < 6 && ! $m->error ? __('Getting this from WhatsApp') : ($m->error ?: __('This could not be fetched from WhatsApp.')) }}</span>@if ($m->error)<form method="post" action="{{ route('chats.fetch', [$chat, $m]) }}" data-ch-hantar>@csrf<button class="bt"><x-ico n="semula" />{{ __('Try again') }}</button></form>@endif</div>@endif
         @if ($m->status === 'failed')<div class="ch-e"><span>{{ $m->error }}</span><form method="post" action="{{ route('chats.again', [$chat, $m]) }}" data-ch-hantar>@csrf<button class="bt"><x-ico n="semula" />{{ __('Send again') }}</button></form></div>
         @elseif ($m->status === 'blocked')<div class="ch-e"><span>{{ __(':m did not show this to the buyer: :why', ['m' => $mp, 'why' => $m->error]) }}</span></div>@endif
     </div>

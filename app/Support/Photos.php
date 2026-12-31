@@ -17,13 +17,21 @@ class Photos
         if (! $file) {
             return null;
         }
+
+        return self::keep($file->getContent(), $max) ?? throw ValidationException::withMessages(['photo' => __('This photo cannot be read. Try another one.')]);
+    }
+
+    /** Null bermaksud ia bukan gambar yang boleh dibaca. */
+    public static function keep(string $data, int $max = 1280): ?string
+    {
         ini_set('memory_limit', '768M');
-        $img = @imagecreatefromstring($file->getContent());
+        $size = @getimagesizefromstring($data);
+        $img = $size && max($size[0], $size[1]) <= 9000 ? @imagecreatefromstring($data) : false;
         if (! $img) {
-            throw ValidationException::withMessages(['photo' => __('This photo cannot be read. Try another one.')]);
+            return null;
         }
-        $turn = function_exists('exif_read_data') && $file->getMimeType() === 'image/jpeg'
-            ? (@exif_read_data($file->getRealPath())['Orientation'] ?? 1) : 1;
+        $turn = function_exists('exif_read_data') && $size['mime'] === 'image/jpeg'
+            ? (@exif_read_data(self::stream($data))['Orientation'] ?? 1) : 1;
         $img = match ($turn) {
             3 => imagerotate($img, 180, 0),
             6 => imagerotate($img, -90, 0),
@@ -45,6 +53,15 @@ class Photos
         Storage::disk('local')->put('photos/'.$path, ob_get_clean());
 
         return $path;
+    }
+
+    private static function stream(string $data): mixed
+    {
+        $f = fopen('php://memory', 'r+b');
+        fwrite($f, $data);
+        rewind($f);
+
+        return $f;
     }
 
     public static function drop(?string $path): void

@@ -47,7 +47,7 @@ final class Bell
             'cod' => $sales ? CodDesk::late()->count() : 0,
             'loose' => $admin ? Listing::shown()->whereNull('product_id')->count() : 0,
             'unsent' => $sales ? self::unsent()->count() : 0,
-            'chats' => $sales && ChatDesk::shops()->exists() ? Chat::waiting()->count() : null,
+            'chats' => $sales && ChatDesk::any() ? Chat::waiting()->count() : null,
             'invoice' => $l ? InvoiceDesk::todo($l) : null,
             'stuck' => $sales && (GatewayLink::mine() || Payment::exists()) ? Payment::stuck()->count() : null,
             'purchases' => $stock ? Purchase::late()->count() : 0,
@@ -214,7 +214,7 @@ final class Bell
             // Bila ada yang dah lama menunggu, itu yang disebut dulu.
             $late = Chat::waiting()->where('waiting_at', '<', now()->subHours(Chat::LATE))->count();
             $new = Carbon::parse(Chat::waiting()->max('waiting_at'))->timestamp;
-            $out[] = $late ? self::row('chat.late', 'me', 'chat', self::c(__('1 buyer has waited over :h hours for an answer|:n buyers have waited over :h hours for an answer', ['h' => Chat::LATE]), $late), __('Slow answers lower the shop rating'), route('chats'), $late)
+            $out[] = $late ? self::row('chat.late', 'me', 'chat', self::c(__('1 buyer has waited over :h hours for an answer|:n buyers have waited over :h hours for an answer', ['h' => Chat::LATE]), $late), __('Slow answers lower shop ratings, and WhatsApp closes after 24 hours'), route('chats'), $late)
                 : self::row('chat', 'ku', 'chat', self::c(__('1 buyer chat to answer|:n buyer chats to answer'), $n), null, route('chats'), $n, $new);
         }
         if ($n = $this->nums['unsent']) {

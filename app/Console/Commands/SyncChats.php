@@ -2,17 +2,20 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ChatMessage;
+use App\Models\WhatsAppLink;
 use App\Support\ChatDesk;
 use App\Support\Market\MarketError;
 use App\Support\Sub;
 use App\Support\Tenant;
+use App\Support\WaDesk;
 use Illuminate\Console\Command;
 
 class SyncChats extends Command
 {
     protected $signature = 'chats:sync';
 
-    protected $description = 'Get new buyer chats from every connected marketplace shop';
+    protected $description = 'Get new buyer chats from every connected marketplace shop, and files sent by WhatsApp';
 
     public function handle(Tenant $tenant): int
     {
@@ -30,6 +33,11 @@ class SyncChats extends Command
                 // Satu kedai bermasalah tak patut halang kedai lain.
                 report($e);
             }
+        }
+        // Gambar dan fail WhatsApp yang belum sempat diambil.
+        foreach (WhatsAppLink::withoutGlobalScope('team')->whereNull('broken_at')->where('demo', false)->whereIn('team_id', ChatMessage::withoutGlobalScope('team')->whereNotNull('media')->where('tries', '<', 6)->select('team_id'))->get() as $l) {
+            $tenant->id = $l->team_id;
+            WaDesk::files($l);
         }
         $tenant->id = null;
 

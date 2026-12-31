@@ -232,6 +232,8 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::get('chats/{chat}', [ChatController::class, 'index'])->whereNumber('chat')->name('chats.show');
             Route::post('chats/{chat}', [ChatController::class, 'reply'])->whereNumber('chat')->middleware('throttle:60,1')->name('chats.reply');
             Route::post('chats/{chat}/done', [ChatController::class, 'done'])->whereNumber('chat')->name('chats.done');
+            Route::get('chats/{chat}/files/{message}', [ChatController::class, 'file'])->whereNumber('chat')->name('chats.file');
+            Route::post('chats/{chat}/files/{message}', [ChatController::class, 'fetch'])->whereNumber('chat')->middleware('throttle:30,1')->name('chats.fetch');
             Route::post('chats/{chat}/again/{message}', [ChatController::class, 'again'])->whereNumber('chat')->middleware('throttle:60,1')->name('chats.again');
             Route::get('messages', [MessageController::class, 'index'])->name('messages');
             Route::post('messages/again', [MessageController::class, 'againAll'])->middleware('throttle:6,1')->name('messages.all');

@@ -53,6 +53,7 @@ use App\Support\StockDesk;
 use App\Support\Tenant;
 use App\Support\TillDesk;
 use App\Support\Trail;
+use App\Support\WaDemo;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -238,6 +239,7 @@ class DatabaseSeeder extends Seeder
         foreach (ChatDesk::shops()->get() as $k) {
             ChatDesk::pull($k, true);
         }
+        WaDemo::run(WhatsAppLink::first());
         foreach ([['Bila pos', 'Hai {nama}! Order {order} akan keluar hari ini sebelum pukul 5 petang.'], ['Nombor tracking', 'Hai {nama}, nombor tracking order {order} ialah {tracking}.'], ['Barang rosak', 'Maaf atas masalah ni. Boleh hantar gambar barang dan kotaknya? Kami akan gantikan.']] as [$a, $b]) {
             ChatReply::create(['title' => $a, 'text' => $b]);
         }

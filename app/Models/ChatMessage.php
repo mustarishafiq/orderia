@@ -33,7 +33,7 @@ class ChatMessage extends Model
     public function brief(string $market): string
     {
         return match ($this->kind) {
-            'image' => __('Photo'), 'video' => __('Video'), 'sticker' => __('Sticker'), 'order' => __('Order :n', ['n' => $this->ref]), 'product' => __('Product card'), 'gone' => __('Message deleted'),
+            'image' => __('Photo'), 'video' => __('Video'), 'audio' => __('Voice message'), 'file' => $this->title ?: __('File'), 'place' => $this->title ?: __('Location'), 'sticker' => __('Sticker'), 'order' => __('Order :n', ['n' => $this->ref]), 'product' => __('Product card'), 'gone' => __('Message deleted'),
             default => $this->text ?: __('Message that can only be read at :m', ['m' => $market]),
         };
     }

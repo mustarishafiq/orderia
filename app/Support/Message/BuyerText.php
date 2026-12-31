@@ -17,6 +17,9 @@ class BuyerText
     /** Berita e-Invois. Datanya datang dari InvoiceNews, bukan dari order. */
     public const TAX = ['taxready', 'taxfix'];
 
+    /** Semua templat yang Meta perlu luluskan. ask dipakai dalam inbox, bila 24 jam WhatsApp dah tutup. */
+    public const ALL = [...self::KINDS, 'ask'];
+
     public const ICONS = ['received' => 'order', 'paid' => 'bank', 'shipped' => 'lori', 'pickup' => 'kedai', 'delivered' => 'ok', 'cancelled' => 'silang', 'taxready' => 'invois', 'taxfix' => 'ubah'];
 
     private const VERSION = 1;
@@ -31,6 +34,7 @@ class BuyerText
             'cancelled' => ['Order {{no}} dibatalkan', "Hai {{name}}, order {{no}} di {{shop}} dah dibatalkan.\n\nBarang: {{items}}\nJumlah: {{total}}\n\nKalau anda tak minta order ini dibatalkan, sila hubungi kami."],
             'taxready' => ['e-Invois order {{no}} dah siap', "Hai {{name}}, e-Invois untuk order {{no}} di {{shop}} dah diterima oleh LHDN.\n\nNombor e-Invois: {{invoice}}\nJumlah: {{total}}\nLihat di sini: {{link}}\n\nSimpan mesej ini untuk rekod cukai anda."],
             'taxfix' => ['e-Invois order {{no}} perlu dibetulkan', "Hai {{name}}, permintaan e-Invois untuk order {{no}} di {{shop}} belum berjaya.\n\nSebab: {{reason}}\nBetulkan butiran di sini: {{link}}\n\nSila hantar semula secepat mungkin."],
+            'ask' => ['Mesej daripada {{shop}}', "Hai {{name}}, kami dari {{shop}}. Ada perkara tentang {{about}} yang perlu kami sahkan dengan anda.\n\nBalas mesej ini supaya kami boleh sambung di sini."],
             'stop' => 'Balas BERHENTI kalau tak mahu terima mesej order lagi.',
         ],
         'en' => [
@@ -42,6 +46,7 @@ class BuyerText
             'cancelled' => ['Order {{no}} is cancelled', "Hi {{name}}, order {{no}} at {{shop}} has been cancelled.\n\nItems: {{items}}\nTotal: {{total}}\n\nIf you did not ask for this, please contact us."],
             'taxready' => ['e-Invoice for order {{no}} is ready', "Hi {{name}}, LHDN has accepted the e-Invoice for order {{no}} at {{shop}}.\n\ne-Invoice number: {{invoice}}\nTotal: {{total}}\nSee it here: {{link}}\n\nKeep this message for your tax records."],
             'taxfix' => ['e-Invoice for order {{no}} needs a correction', "Hi {{name}}, the e-Invoice request for order {{no}} at {{shop}} did not go through.\n\nReason: {{reason}}\nCorrect the details here: {{link}}\n\nPlease send it again as soon as you can."],
+            'ask' => ['Message from {{shop}}', "Hi {{name}}, this is {{shop}}. There is something about {{about}} that we need to confirm with you.\n\nReply to this message so we can continue here."],
             'stop' => 'Reply STOP if you do not want these order messages.',
         ],
     ];
@@ -124,7 +129,7 @@ class BuyerText
     /** Nilai contoh untuk pratonton, mesej ujian dan permohonan templat. */
     public static function sample(Team $t, string $lang, string $kind = 'received'): array
     {
-        return ['name' => 'Siti Hajar', 'shop' => $t->name, 'no' => '#1024', 'items' => '2 x Sambal Garing Bilis 240 g', 'total' => 'RM45.80', 'address' => $t->address ?: '1, Jalan Contoh 1, 43000 Kajang',
+        return ['name' => 'Siti Hajar', 'shop' => $t->name, 'no' => '#1024', 'about' => __('order #:n', ['n' => 1024], $lang), 'items' => '2 x Sambal Garing Bilis 240 g', 'total' => 'RM45.80', 'address' => $t->address ?: '1, Jalan Contoh 1, 43000 Kajang',
             'courier' => 'J&T Express', 'tracking' => '630012345678', 'pay' => __('Paid', [], $lang),
             'invoice' => 'INV00012', 'link' => $kind === 'taxfix' ? route('ask.order', ['contoh23', 1024]) : 'https://myinvois.hasil.gov.my/CONTOH', 'reason' => __('The company name does not match the TIN', [], $lang)];
     }

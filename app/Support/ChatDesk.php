@@ -7,6 +7,7 @@ use App\Models\ChatMessage;
 use App\Models\MarketShop;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\WhatsAppLink;
 use App\Support\Market\Client;
 use App\Support\Market\MarketError;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
- * Chat pembeli antara Orderia dengan marketplace.
+ * Chat pembeli antara Orderia dengan marketplace. Bahagian WhatsApp yang berbeza ada dalam WaDesk.
  *
  * Marketplace ialah sumber sebenar untuk isi chat. Orderia hanya menyimpan salinan, siapa yang jawab,
  * dan sejak bila pembeli menunggu.
@@ -42,6 +43,12 @@ class ChatDesk
     public static function shops(): Builder
     {
         return MarketShop::open()->whereIn('market', array_keys(array_filter(Client::ALL, fn ($c) => $c::CHAT)));
+    }
+
+    /** Ada tempat yang chatnya masuk ke sini. */
+    public static function any(): bool
+    {
+        return WhatsAppLink::exists() || self::shops()->exists();
     }
 
     /** Ambil chat yang berubah sejak pusingan lepas. @return int bilangan mesej baru */
@@ -124,7 +131,7 @@ class ChatDesk
     }
 
     /** Satu chat satu kerja: mesej yang sedang dihantar tak patut dibaca balik sebagai mesej lain. */
-    private static function on(Chat $c, callable $do): mixed
+    public static function on(Chat $c, callable $do): mixed
     {
         try {
             return Cache::lock("chat-$c->id", 120)->block(20, function () use ($c, $do) {
@@ -140,7 +147,7 @@ class ChatDesk
     /** Baca mesej ke belakang sehingga jumpa yang dah ada. */
     private static function load(Chat $c, Client $api): int
     {
-        if (! $c->ext) {
+        if (! $c->ext || $c->byWa()) {
             return 0;
         }
         $n = 0;
@@ -197,6 +204,7 @@ class ChatDesk
         $new = $all()->whereIn('from', ['buyer', 'shop', 'auto'])->latest('sent_at')->latest('id')->first() ?? $all()->latest('sent_at')->latest('id')->first();
         $c->fill(['waiting_at' => (clone $ask)->min('sent_at'), 'unread' => $seen ? (clone $ask)->where('sent_at', '>', $seen)->count() : $ask->count()]);
         $new && $c->fill(['last_at' => $new->sent_at, 'last_id' => $new->id]);
+        $c->byWa() && $c->asked_at = $all()->where('from', 'buyer')->max('sent_at');
         $last !== null && $last !== '' && $c->last_ext = Str::limit($last, 120, '');
         $c->save();
     }
@@ -208,10 +216,10 @@ class ChatDesk
             return;
         }
         $c->update(['unread' => 0, 'read_at' => now()]);
-        $c->ext && app()->terminating(function () use ($c) {
+        ($c->ext || $c->byWa()) && app()->terminating(function () use ($c) {
             app(Tenant::class)->id = $c->team_id;
             try {
-                $c->shop->api()->readChat($c);
+                $c->api()->readChat($c);
             } catch (MarketError) {
                 // Tanda dibaca sahaja, tak perlu dicuba lagi.
             }
@@ -226,9 +234,9 @@ class ChatDesk
     }
 
     /** Simpan dulu, baru hantar, supaya ayat yang gagal tak hilang. $token elak hantar dua kali. */
-    public static function reply(Chat $c, User $by, string $kind, string $what, string $token): ChatMessage
+    public static function reply(Chat $c, User $by, string $kind, string $what, string $token, ?string $ref = null): ChatMessage
     {
-        $m = ChatMessage::firstOrCreate(['chat_id' => $c->id, 'token' => $token], ['user_id' => $by->id, 'from' => 'shop', 'kind' => $kind, $kind === 'text' ? 'text' : 'ref' => $what, 'status' => 'sending', 'sent_at' => now()]);
+        $m = ChatMessage::firstOrCreate(['chat_id' => $c->id, 'token' => $token], ['user_id' => $by->id, 'from' => 'shop', 'kind' => $kind, in_array($kind, ['image', 'order'], true) ? 'ref' : 'text' => $what, 'status' => 'sending', 'sent_at' => now()] + ($ref ? ['ref' => $ref] : []));
         $m->wasRecentlyCreated && self::send($c, $m);
 
         return $m;
@@ -246,17 +254,18 @@ class ChatDesk
     {
         try {
             self::on($c, function () use ($c, $m, $again) {
-                $api = $c->shop->api();
+                $c->works() || throw new MarketError(__('This chat cannot be answered now.'));
+                $api = $c->api();
                 if ($again) {
                     // Mungkin dah sampai walaupun marketplace tak sempat jawab.
-                    self::load($c, $api);
-                    if ($m->refresh()->ext || $m->status !== 'failed') {
+                    $api instanceof Client && self::load($c, $api);
+                    if (($m->refresh()->ext && ! $c->byWa()) || $m->status !== 'failed') {
                         return;
                     }
                 }
                 $m->update(['status' => 'sending', 'error' => null, 'sent_at' => now()]);
-                $r = $api->say($c, $m->kind, $m->kind === 'image' ? self::jpg($m->ref) : (string) ($m->text ?? $m->ref));
-                $ext = $r['ext'] === '' ? null : Str::limit($r['ext'], 120, '');
+                $r = $api->say($c, $c->byWa() ? $m : $m->kind, $m->kind === 'image' ? self::jpg($m->ref) : (string) ($m->text ?? $m->ref));
+                $ext = $r['ext'] === '' ? null : Str::limit($r['ext'], 255, '');
                 // Mungkin dah dibaca balik sebagai mesej lain.
                 $ext && ChatMessage::where('chat_id', $c->id)->where('ext', $ext)->whereKeyNot($m->id)->delete();
                 $m->update(['ext' => $ext, 'status' => 'sent']);
@@ -292,6 +301,14 @@ class ChatDesk
     /** Chat dengan pembeli order ni, dicari dulu sebelum ditanya kepada marketplace. */
     public static function open(Order $o): Chat
     {
+        if (! $o->market_shop_id) {
+            $l = WhatsAppLink::first();
+            $l?->works() && $o->canCall() || throw new MarketError(__('This order has no phone number to message.'));
+            $c = Chat::firstOrCreate(['wa' => $l->phone_id, 'phone' => $o->phone], ['name' => $o->name]);
+            $c->update(['order_id' => $o->id]);
+
+            return $c;
+        }
         $s = $o->shop;
         $s?->works() || throw new MarketError(__('This shop is no longer connected.'));
         $c = ($o->ext_buyer ? Chat::where('market_shop_id', $s->id)->where('buyer', $o->ext_buyer)->first() : null)

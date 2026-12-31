@@ -6,6 +6,7 @@
 @else
 <form method="post" action="{{ route('orders.store') }}" class="gm" data-manual data-cari-pelanggan="{{ route('customers.find') }}">@csrf
     <input type="hidden" name="token" value="{{ old('token', Str::random(32)) }}">
+    @if ($chat ?? old('chat'))<input type="hidden" name="chat" value="{{ $chat ?? old('chat') }}">@endif
     <div class="gl">
         <section class="kd">
             <div class="kh"><h2>{{ __('Where did the order come from?') }}</h2><a class="bt" href="{{ route('import') }}"><x-ico n="naik" /><span>{{ __('Import') }}</span></a></div>
