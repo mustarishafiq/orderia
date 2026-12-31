@@ -1014,3 +1014,11 @@ input:placeholder-shown { text-overflow: ellipsis } .am-s, .gd .ln, .sbb.turun {
 #sends .sbb { max-width: 100% } @media (max-width: 340px) { .atas h1 { font-size: 17px } }
 .dv-o { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 16px } .dv-o h2 { margin: 0; font-size: 17px } .dv-o p { margin: 2px 0 0 } .dv-l section.dv-o { gap: 4px 16px; margin: 0 }
 @media (max-width: 560px) { .dv-o, .dv-l section.dv-o { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px 14px } .dv-o .bt { grid-column: 2; justify-self: start } }
+
+/* ---------- kedai Shopify ---------- */
+.sf-s { display: flex; gap: 9px; align-items: center; margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--s) } .sf-s .ico { flex: none; color: var(--a) } .sf-s + .tindak { margin-top: 12px }
+.perlu .dua-b .bt, .akhir > .kh > .st { white-space: nowrap } .akhir > .kh { flex-wrap: wrap } .ks-a small, .ks.th > span { white-space: nowrap }
+@media (min-width: 1241px) { .ks { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.5fr) 104px minmax(0, 1.1fr) minmax(0, 1fr) 114px } }
+@media (min-width: 821px) and (max-width: 1240px) { .ks { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.5fr) 102px minmax(0, 1fr) 130px 44px } }
+@media (min-width: 561px) and (max-width: 820px) { .ks { grid-template-columns: minmax(0, 1.3fr) 104px 96px minmax(0, 1fr) 92px 44px; gap: 12px } }
+@media (max-width: 380px) { .perlu .dua-b .bt { padding-inline: 7px; gap: 5px; font-size: 14px } .perlu .dua-b { gap: 6px } .perlu .dua-b .ico { width: 16px } .ks-a small { white-space: normal } }

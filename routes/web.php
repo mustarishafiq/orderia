@@ -37,6 +37,7 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\ShopfrontController;
+use App\Http\Controllers\StoreController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TillController;
 use App\Http\Controllers\TransferController;
@@ -272,6 +273,11 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
         });
 
         Route::post('market/orders/{order}/refresh', [MarketShipController::class, 'refresh'])->middleware('throttle:30,1')->name('market.refresh');
+        Route::post('market/orders/{order}/reload', [StoreController::class, 'refresh'])->middleware('throttle:30,1')->name('store.refresh');
+        Route::middleware('can:sales')->group(function () {
+            Route::post('market/orders/{order}/send', [StoreController::class, 'send'])->middleware('throttle:30,1')->name('store.send');
+            Route::post('market/orders/{order}/checked', [StoreController::class, 'done'])->name('store.done');
+        });
         Route::post('market/orders/{order}/answer', [MarketShipController::class, 'answer'])->middleware('can:sales')->name('market.answer');
         Route::middleware('can:stock')->group(function () {
             Route::post('market/ship/pick', [MarketShipController::class, 'pick'])->name('market.pick');
@@ -286,6 +292,7 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('market/listings/products', [MarketController::class, 'make'])->name('market.make');
             Route::put('market/listings/{listing}', [MarketController::class, 'link'])->name('market.link');
             Route::post('market/{shop}/sync', [MarketController::class, 'sync'])->middleware('throttle:20,1')->name('market.sync');
+            Route::put('market/{shop}/store', [StoreController::class, 'update'])->name('market.store');
             Route::put('market/{shop}/stock', [MarketController::class, 'stock'])->name('market.stock');
             Route::delete('market/{shop}', [MarketController::class, 'disconnect'])->name('market.off');
         });

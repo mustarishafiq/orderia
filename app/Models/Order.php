@@ -97,6 +97,12 @@ class Order extends Model
         return $this->belongsTo(MarketShop::class, 'market_shop_id');
     }
 
+    /** Sebelah Shopify, untuk order yang datang dari kedai Shopify. */
+    public function store(): HasOne
+    {
+        return $this->hasOne(StoreOrder::class);
+    }
+
     public function fromMarket(): bool
     {
         return $this->ext !== null;
@@ -289,7 +295,8 @@ class Order extends Model
         match (true) {
             $tab === 'all' => null,
             $tab === 'hold' && $hold === 'cancel' => $q->asking(),
-            $tab === 'hold' && ! $hold => $q->where(fn ($w) => $w->where(fn ($x) => $x->where('status', 'new')->whereNotNull('hold'))->orWhere(fn ($x) => $x->asking())),
+            $tab === 'hold' && $hold === 'store' => $q->stuck(),
+            $tab === 'hold' && ! $hold => $q->where(fn ($w) => $w->where(fn ($x) => $x->where('status', 'new')->whereNotNull('hold'))->orWhere(fn ($x) => $x->asking())->orWhere(fn ($x) => $x->stuck())),
             $tab === 'hold' => $q->where('status', 'new')->where('hold', $hold),
             $tab === 'new' => $q->where('status', 'new')->whereNull('hold'),
             default => $q->where('status', $tab),
@@ -300,6 +307,12 @@ class Order extends Model
     public function scopeAsking(Builder $q): void
     {
         $q->where('ext_status', 'IN_CANCEL')->whereIn('status', ['new', 'processing', 'ready']);
+    }
+
+    /** Orderia dan Shopify tak sepadan, dan orang perlu tengok. */
+    public function scopeStuck(Builder $q): void
+    {
+        $q->whereIn('orders.id', StoreOrder::whereNotNull('problem')->select('order_id'));
     }
 
     public function scopeFilter(Builder $q, array $f): void
@@ -320,12 +333,12 @@ class Order extends Model
             return;
         }
         if (preg_match('/^#?(\d{1,9})$/', $s, $m)) {
-            $q->where(fn ($w) => $w->where('number', (int) $m[1])->orWhereLike('phone', "%{$m[1]}%")->orWhere('tracking', $m[1])->orWhere('token', 'api:'.$s));
+            $q->where(fn ($w) => $w->where('number', (int) $m[1])->orWhereLike('phone', "%{$m[1]}%")->orWhere('tracking', $m[1])->orWhere('token', 'api:'.$s)->orWhereIn('orders.id', StoreOrder::whereIn('name', [$m[1], "#$m[1]"])->select('order_id')));
 
             return;
         }
         $n = telefon($s);
-        $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('tracking', "%$s%")->orWhereLike('ext', "$s%")->orWhere('token', 'api:'.$s)
+        $q->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('tracking', "%$s%")->orWhereLike('ext', "$s%")->orWhere('token', 'api:'.$s)->orWhereIn('orders.id', StoreOrder::where('name', $s)->select('order_id'))
             ->when(strlen($n) > 6, fn ($p) => $p->orWhereLike('phone', "%$n%"))
             ->orWhereHas('items', fn ($i) => $i->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")));
     }

@@ -108,14 +108,14 @@ class MarketDesk
         $n = 0;
         foreach (array_chunk(array_values(array_unique($sn)), 50) as $part) {
             foreach ($api->details($part) as $d) {
-                $n += (int) (self::take($s, $d) !== null);
+                $n += (int) (($api::OWN ? StoreDesk::take($s, $d) : self::take($s, $d)) !== null);
             }
         }
 
         return $n;
     }
 
-    /** Simpan atau kemas kini satu order. Bentuk $d ada dalam Shopee::order() , TikTok::order() dan Lazada::order(). */
+    /** Simpan atau kemas kini satu order. Bentuk $d ada dalam Shopee::order(), TikTok::order() dan Lazada::order(). */
     public static function take(MarketShop $s, array $d): ?Order
     {
         $sn = $d['sn'];
@@ -186,7 +186,7 @@ class MarketDesk
         ], fn ($v) => $v !== null) + ($status === 'UNPAID' ? ['paid_at' => null] : []) + ($d['package'] === '' ? ['ext_package' => null] : []) + ($o ? [] : ['note' => self::text($d['note'], 500)]);
     }
 
-    private static function text(mixed $v, int $max): ?string
+    public static function text(mixed $v, int $max): ?string
     {
         $v = is_scalar($v) ? trim((string) $v) : '';
 
@@ -194,7 +194,7 @@ class MarketDesk
     }
 
     /** Baris order, dikumpul ikut iklan. Barang promosi boleh muncul dua kali dengan harga berbeza. */
-    private static function lines(MarketShop $s, array $items): array
+    public static function lines(MarketShop $s, array $items): array
     {
         $by = [];
         foreach ($items as $i) {
@@ -220,7 +220,7 @@ class MarketDesk
     {
         $l = Listing::firstOrNew(['market_shop_id' => $s->id, 'item_id' => (int) $i['item_id'], 'model_id' => (int) $i['model_id']]);
         if (! $l->exists) {
-            $l->fill(self::shape($i) + ['product_id' => self::match($i['sku'])])->save();
+            $l->fill(self::shape($i) + ['product_id' => self::match($i['sku']), 'live' => empty($i['loose'])])->save();
         }
 
         return $l;
@@ -246,6 +246,7 @@ class MarketDesk
     private static function listings(MarketShop $s): void
     {
         $api = $s->api();
+        $s->own() && $api->refreshPlaces();
         $seen = [];
         $at = '';
         do {
@@ -290,7 +291,7 @@ class MarketDesk
     {
         $ids = OrderDesk::linked($l);
         // Marketplace mungkin dah hantar parcel tu semasa order tersangkut di sini.
-        Order::whereIn('id', $ids)->get()->each(fn ($o) => self::follow($o, $s));
+        Order::whereIn('id', $ids)->get()->each(fn ($o) => $s->own() ? StoreDesk::catchUp($o) : self::follow($o, $s));
 
         return count($ids);
     }

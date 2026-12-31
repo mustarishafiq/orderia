@@ -39,10 +39,11 @@ class Listing extends Model
         return max(0, $w ? $this->product->freeAt($w) : $this->product->free());
     }
 
-    /** Iklan yang masih dijual di kedai yang masih disambung. */
+    /** Iklan yang masih dijual di kedai yang masih disambung, dan yang dah tiada tapi ordernya masih menunggu dipadan. */
     public function scopeShown(Builder $q): void
     {
-        $q->where('live', true)->whereHas('shop', fn ($s) => $s->open());
+        $q->whereHas('shop', fn ($s) => $s->open())->where(fn ($w) => $w->where('live', true)->orWhere(fn ($x) => $x->whereNull('listings.product_id')
+            ->whereIn('listings.id', OrderItem::whereNull('order_items.product_id')->whereHas('order', fn ($o) => $o->where('status', 'new')->where('hold', 'link'))->select('listing_id'))));
     }
 
     /** Stok Orderia berbeza dengan stok terakhir di marketplace. */

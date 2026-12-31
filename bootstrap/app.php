@@ -33,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 Route::post('webhooks/shopee', [MarketWebhook::class, 'shopee'])->name('webhooks.shopee');
                 Route::post('webhooks/tiktok', [MarketWebhook::class, 'tiktok'])->name('webhooks.tiktok');
                 Route::post('webhooks/lazada', [MarketWebhook::class, 'lazada'])->name('webhooks.lazada');
+                Route::post('webhooks/shopify', [MarketWebhook::class, 'shopify'])->name('webhooks.shopify');
             });
             // API untuk laman web kedai. Kuncinya disemak dalam ApiAuth.
             Route::middleware(['throttle:api', ApiAuth::class])->prefix('api/v1')->group(function () {

@@ -171,7 +171,7 @@ final class Bell
     /** Nama pendek dalam senarai loceng. Bilangannya ditunjuk berasingan. */
     private static function label(string $k): string
     {
-        return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'),
+        return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'), 'hold.store' => __('Does not match Shopify'),
             'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
             'pay.stuck' => __('Online payments to check'), 'cod' => __('Late COD money'), 'invoice.ask' => __('e-Invoice requests'), 'invoice.bad' => __('Rejected e-Invoices'), 'pay.in' => __('Paid online'), 'loose' => __('Marketplace products not matched')][$k] ?? '';
     }
@@ -192,6 +192,7 @@ final class Bell
         $sales = $this->can('sales');
         $say = [
             'cancel' => ['me', 'silang', __('1 buyer wants to cancel|:n buyers want to cancel'), $sales],
+            'store' => ['me', 'semula', __('1 order does not match Shopify|:n orders do not match Shopify'), $sales],
             'stock' => ['me', 'stok', __('1 order without enough stock|:n orders without enough stock'), true],
             'address' => ['ku', 'pin', __('1 order with an incomplete address|:n orders with an incomplete address'), $sales],
             'unpaid' => ['ku', 'bank', __('1 payment to confirm|:n payments to confirm'), $sales],
@@ -199,6 +200,7 @@ final class Bell
         ];
         $say = array_filter($say, fn ($x, $k) => $x[3] && $b[$k], ARRAY_FILTER_USE_BOTH);
         $last = $say ? Order::where('status', 'new')->whereIn('hold', array_keys($say))->toBase()->selectRaw('hold, max(id) as id')->groupBy('hold')->pluck('id', 'hold')->all() : [];
+        isset($say['store']) && $last['store'] = Order::stuck()->max('id');
         isset($say['cancel']) && $last['cancel'] = Order::asking()->max('id');
         $who = $last ? Order::whereIn('id', $last)->get(['id', 'number', 'name'])->keyBy('id') : collect();
         $out = [];

@@ -236,6 +236,7 @@ class ShipDesk
         if ($awb && $s->order->tracking !== $awb) {
             $s->order->update(['tracking' => $awb]);
             BuyerDesk::tell([$s->order_id], 'shipped');
+            StoreDesk::mark([$s->order_id], 'tracking');
         }
     }
 

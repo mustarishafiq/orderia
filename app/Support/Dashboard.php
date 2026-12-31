@@ -14,7 +14,7 @@ class Dashboard
     public static function counts(): array
     {
         $rows = Order::toBase()->selectRaw('status, hold, count(*) as n')->groupBy('status', 'hold')->get();
-        $c = ['new' => 0, 'processing' => 0, 'ready' => 0, 'shipped' => 0, 'done' => 0, 'returned' => 0, 'cancelled' => 0, 'hold' => 0, 'all' => 0, 'address' => 0, 'stock' => 0, 'unpaid' => 0, 'link' => 0, 'cancel' => 0];
+        $c = ['new' => 0, 'processing' => 0, 'ready' => 0, 'shipped' => 0, 'done' => 0, 'returned' => 0, 'cancelled' => 0, 'hold' => 0, 'all' => 0, 'address' => 0, 'stock' => 0, 'unpaid' => 0, 'link' => 0, 'cancel' => 0, 'store' => 0];
         foreach ($rows as $r) {
             $c['all'] += $r->n;
             if ($r->status === 'new' && $r->hold) {
@@ -28,6 +28,9 @@ class Dashboard
         $ask = Order::asking()->toBase()->selectRaw("count(*) as n, sum(case when status = 'new' and hold is not null then 1 else 0 end) as held")->first();
         $c['cancel'] = (int) $ask->n;
         $c['hold'] += $ask->n - (int) $ask->held;
+        $odd = Order::stuck()->toBase()->selectRaw("count(*) as n, sum(case when status = 'new' and hold is not null then 1 else 0 end) as held")->first();
+        $c['store'] = (int) $odd->n;
+        $c['hold'] += $odd->n - (int) $odd->held;
 
         return $c;
     }

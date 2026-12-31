@@ -265,8 +265,8 @@ class ExportDesk
             __('Orders') => self::sheet([__('Order') => 10, __('Date') => 17, __('Channel') => 14, __('Shop') => 18, __('Marketplace order number') => 24, __('Status') => 14, __('Customer name') => 26, __('Phone') => 16, __('Email') => 24, __('Address') => 38, __('Postcode') => 10, __('City') => 16, __('State') => 16,
                 __('Courier') => 14, __('Tracking') => 20, __('Payment') => 16, __('Paid') => 17, __('Shipped') => 17, __('Delivered') => 17, __('Products total (RM)') => 14, __('Shipping (RM)') => 13, __('Discount (RM)') => 13, __('Discount code') => 14, __('Total (RM)') => 12, __('Refunded (RM)') => 13, __('Marketplace fee (RM)') => 14, __('Courier cost (RM)') => 14,
                 __('Commission (RM)') => 14, __('Seller') => 18, __('Warehouse') => 18, __('Note') => 34],
-                self::each($all()->with(['warehouse', 'seller', 'shop'])->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund'), true)->map(fn ($o) => [
-                    $o->number, $o->created_at, $o->channelInfo()['name'], $o->shop?->name, $o->ext, $o->statusName(), $o->name, $o->phone, $o->email, $o->address, $o->postcode, $o->city, $o->state,
+                self::each($all()->with(['warehouse', 'seller', 'shop', 'store'])->withSum(['returns as refunded' => fn ($q) => $q->whereNotNull('refunded_at')], 'refund'), true)->map(fn ($o) => [
+                    $o->number, $o->created_at, $o->channelInfo()['name'], $o->shop?->name, $o->ext ?? $o->store?->name, $o->statusName(), $o->name, $o->phone, $o->email, $o->address, $o->postcode, $o->city, $o->state,
                     __($o->courierInfo()['name']), $o->tracking, $o->payName(), $o->paid_at, $o->shipped_at, $o->done_at, self::rm($o->subtotal), self::rm($o->shipping), self::rm($o->discount), $o->coupon, self::rm($o->total), self::rm((int) $o->refunded), self::rm($o->market_fee), self::rm($o->courier_cost),
                     self::rm($o->commissionNow()), $o->seller?->name, $o->warehouse?->name, $o->note,
                 ])),

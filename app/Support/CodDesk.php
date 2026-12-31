@@ -126,5 +126,6 @@ class CodDesk
     private static function log(Collection $ids, string $kind, User $by): void
     {
         OrderEvent::insert($ids->map(fn ($id) => ['order_id' => $id, 'user_id' => $by->id, 'kind' => $kind, 'created_at' => now()])->values()->all());
+        StoreDesk::mark($ids, $kind);
     }
 }

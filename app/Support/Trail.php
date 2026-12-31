@@ -44,7 +44,7 @@ class Trail
         Models\Team::class => ['setting', 'team', ['name' => 'text', 'phone' => 'text', 'address' => 'hide', 'commission' => 'rate', 'couriers' => 'hide', 'receipt' => 'hide', 'pickup' => 'hide', 'messages' => 'hide', 'auto' => 'hide', 'two' => 'bool']],
         Models\CourierRule::class => ['setting', 'rule', ['courier' => 'courier', 'states' => 'hide', 'pays' => 'hide', 'channels' => 'hide', 'min_grams' => 'gram', 'max_grams' => 'gram', 'min_total' => 'rm', 'max_total' => 'rm', 'active' => 'bool']],
         Models\Shopfront::class => ['setting', 'shopfront', ['slug' => 'text', 'open' => 'bool', 'intro' => 'hide', 'banner' => 'hide', 'cod' => 'bool', 'bank' => 'bool', 'online' => 'bool', 'bank_name' => 'hide', 'bank_account' => 'hide', 'bank_holder' => 'hide', 'deliver' => 'bool', 'pickup' => 'bool']],
-        Models\MarketShop::class => ['setting', 'market', ['push_stock' => 'bool', 'warehouse_id' => 'hide']],
+        Models\MarketShop::class => ['setting', 'market', ['push_stock' => 'bool', 'warehouse_id' => 'hide', 'place' => 'hide', 'tell' => 'bool']],
         Models\CourierLink::class => ['setting', 'courier', []],
         Models\WhatsAppLink::class => ['setting', 'whatsapp', []],
         Models\GatewayLink::class => ['setting', 'gateway', ['kind' => 'text', 'account' => 'hide', 'secret' => 'hide', 'hours' => 'int']],
@@ -261,7 +261,7 @@ class Trail
             'couriers' => __('Couriers and fees'), 'receipt' => __('Receipt note'), 'pickup' => __('Parcel size'), 'messages' => __('Buyer messages'), 'auto' => __('Automation'), 'two' => __('Two-step login required'),
             'courier' => __('Courier'), 'states' => __('States'), 'pays' => __('Payment'), 'channels' => __('Channel'), 'min_grams' => __('Weight from'), 'max_grams' => __('Weight up to'), 'min_total' => __('Total from'), 'max_total' => __('Total up to'),
             'slug' => __('Shop link'), 'open' => __('Open'), 'intro' => __('Introduction'), 'banner' => __('Banner'), 'cod' => __('COD'), 'online' => __('Online payment'), 'bank_name' => __('Bank'), 'bank_account' => __('Bank account'), 'bank_holder' => __('Account holder'), 'deliver' => __('Delivery'),
-            'write' => __('Can make changes'), 'url' => __('Address'), 'events' => __('Events'), 'push_stock' => __('Send stock'), 'kind' => __('Provider'), 'secret' => __('Secret key'), 'hours' => __('Payment time limit (hours)'),
+            'write' => __('Can make changes'), 'url' => __('Address'), 'events' => __('Events'), 'push_stock' => __('Send stock'), 'place' => __('Shopify location'), 'tell' => __('Orderia messages buyers'), 'kind' => __('Provider'), 'secret' => __('Secret key'), 'hours' => __('Payment time limit (hours)'),
             'tin' => __('TIN'), 'id_no' => __('Registration number'), 'sst' => __('SST number'), 'msic' => __('MSIC code'), 'ask' => __('Buyer requests'), 'ask_auto' => __('Issue requests automatically'),
         ][$f] ?? $f;
     }

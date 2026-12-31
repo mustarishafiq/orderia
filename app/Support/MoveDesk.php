@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Import;
 use App\Models\Order;
 use App\Models\PastOrder;
+use App\Models\StoreOrder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -264,7 +265,8 @@ class MoveDesk
         foreach (array_chunk($out, self::CHUNK) as $part) {
             $rows = array_column(array_column($part, 'data'), 'row');
             $old += PastOrder::whereIn('token', array_column($rows, 'token'))->pluck('id', 'token')->all();
-            $live += Order::whereIn('ext', array_filter(array_column($rows, 'ref')))->pluck('number', 'ext')->all();
+            $live += Order::whereIn('ext', array_filter(array_column($rows, 'ref')))->pluck('number', 'ext')->all()
+                + StoreOrder::whereIn('name', array_filter(array_column($rows, 'ref')))->with('order:id,number')->get()->mapWithKeys(fn ($x) => [$x->name => $x->order->number])->all();
         }
         foreach ($out as &$x) {
             $r = $x['data']['row'];

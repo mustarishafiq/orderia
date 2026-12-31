@@ -15,6 +15,7 @@ return [
         'shopee' => ['name' => 'Shopee', 'mark' => 'S', 'color' => '#d9441f', 'manual' => false],
         'tiktok' => ['name' => 'TikTok Shop', 'mark' => 'T', 'color' => '#0a6f86', 'manual' => false],
         'lazada' => ['name' => 'Lazada', 'mark' => 'L', 'color' => '#3b3fc4', 'manual' => false],
+        'shopify' => ['name' => 'Shopify', 'mark' => 'SF', 'color' => '#4f7d1f', 'manual' => false],
     ],
 
     // Caj asal dalam sen. Setiap kedai boleh ubah dalam Tetapan.

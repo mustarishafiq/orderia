@@ -68,7 +68,7 @@ final readonly class Guide
         return [
             'shop' => __('Your phone number and address are printed on every label. Tick the couriers you use and what you charge for shipping.'),
             'product' => __('Add them one by one with a photo, price and how many you have, or upload your whole list from Excel.'),
-            'market' => __('Shopee, TikTok Shop and Lazada orders come in by themselves, and stock is counted once for all of them.'),
+            'market' => __('Shopee, TikTok Shop, Lazada and Shopify orders come in by themselves, and stock is counted once for all of them.'),
             'order' => __('Enter an order from WhatsApp or anywhere else. Orders from a connected marketplace show up without typing.'),
             'send' => __('Open the order, print its label and pack it. Mark it as shipped when the courier takes it.'),
         ][$k];

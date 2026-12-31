@@ -1,6 +1,6 @@
 @php($all = $o->items->sum(fn ($i) => $i->qty * $i->parts->sum('each')))
 <x-layout :title="__('Pack #:n', ['n' => $o->number])" at="pack" :back="route('pack')">
-<form class="g2" method="post" action="{{ route('pack.store', $o) }}" data-pack data-label="{{ json_encode(array_values(array_filter([(string) $o->number, "#$o->number", $o->tracking, $o->ext]))) }}">@csrf<input type="hidden" name="hand" value="0">
+<form class="g2" method="post" action="{{ route('pack.store', $o) }}" data-pack data-label="{{ json_encode(array_values(array_filter([(string) $o->number, "#$o->number", $o->tracking, $o->ext ?? $o->store?->name]))) }}">@csrf<input type="hidden" name="hand" value="0">
     <div class="gl">
         <div class="kd imb-k">
             @if ($o->note)<p class="nota-kos"><x-ico n="nota" s="18" /><span>{{ $o->note }}</span></p>@endif

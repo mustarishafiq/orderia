@@ -20,6 +20,7 @@ use App\Models\Promo;
 use App\Models\Purchase;
 use App\Models\Seller;
 use App\Models\Shopfront;
+use App\Models\StoreOrder;
 use App\Models\SubBill;
 use App\Models\Supplier;
 use App\Models\Team;
@@ -34,6 +35,7 @@ use App\Support\CodDesk;
 use App\Support\Commission;
 use App\Support\InvoiceAsk;
 use App\Support\InvoiceDesk;
+use App\Support\Market\ShopifyDemo;
 use App\Support\MarketDesk;
 use App\Support\Message\BuyerText;
 use App\Support\Message\WhatsApp;
@@ -231,6 +233,13 @@ class DatabaseSeeder extends Seeder
             MarketDesk::sync($s, true);
             OrderDesk::advance(Order::where('market_shop_id', $s->id)->toArrange()->orderBy('id')->limit($m === 'shopee' ? 5 : 3)->pluck('id'), 'new', $u['hakim']);
         }
+        // Kedai Shopify. Satu order ditukar pembeli selepas labelnya dicetak.
+        $sf = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => 'shopify', 'ext' => "demo-$team->id", 'claim' => "shopify:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()] + ShopifyDemo::PLACE);
+        MarketDesk::sync($sf, true);
+        $kini = Order::where('market_shop_id', $sf->id)->where('status', 'new')->whereNull('hold')->orderBy('id')->limit(2)->pluck('id');
+        OrderDesk::advance($kini, 'new', $u['hakim']);
+        Order::whereKey($kini->last())->update(['printed_at' => now()]);
+        StoreOrder::where('order_id', $kini->last())->update(['problem' => 'changed']);
         // Sebar order marketplace supaya graf seminggu nampak hidup.
         foreach (Order::whereNotNull('market_shop_id')->orderBy('id')->get() as $i => $o) {
             $o->update(['created_at' => $end->copy()->subDays([0, 1, 0, 3, 2, 5, 1, 4, 0, 6][$i % 10])]);
@@ -299,7 +308,7 @@ class DatabaseSeeder extends Seeder
             CourierRule::create($x + ['courier' => $k, 'rank' => $i + 1]);
         }
         AutoDesk::save($team, 'courier', 'jt');
-        AutoDesk::save($team, 'process', ['on' => true, 'skip' => ['whatsapp', 'facebook', 'instagram', 'walkin', 'shopee', 'tiktok', 'lazada'], 'pays' => ['paid'], 'max' => 30000]);
+        AutoDesk::save($team, 'process', ['on' => true, 'skip' => ['whatsapp', 'facebook', 'instagram', 'walkin', 'shopee', 'tiktok', 'lazada', 'shopify'], 'pays' => ['paid'], 'max' => 30000]);
         AutoDesk::save($team, 'cancel', ['on' => true, 'days' => 3]);
         AutoDesk::catchUp($team, $u['nadia']);
         $u['aisyah']->unsetRelation('team');

@@ -200,6 +200,12 @@ class Nudge
         return $u->devices->filter(fn ($d) => $d->exists && WebPush::send($d, $msg, $now))->count();
     }
 
+    /** Satu email tentang satu perkara, tak kira pilihan notis orang tu. Hanya untuk yang wajib dijawab. */
+    public static function note(User $u, string $title, string $text, string $url): int
+    {
+        return self::mail($u, $title, null, collect([['title' => $title, 'text' => $text, 'url' => $url, 'tone' => 'me']]));
+    }
+
     private static function mail(User $u, string $title, ?array $facts, Collection $rows): int
     {
         try {

@@ -38,6 +38,7 @@
 - **COD money** still held by each courier, with late payments flagged. Paste the numbers from a courier statement to match hundreds of orders at once, then record one payment and its fee.
 - **e-Invoices for LHDN MyInvois.** A month of sales goes out as one consolidated e-Invoice, and a buyer who asks gets their own from the order page, with a QR code to check it. Buyers can fill in their own tax details from a QR code on the packing label. Refunds after an e-Invoice get a refund note. Marketplace orders are left out, because the marketplaces issue those.
 - **API and webhooks.** Let your own website send orders in and hear when they are paid, packed or shipped. The admin makes the keys, and a guide for the website builder is part of the app at `/docs/api`.
+- **Shopify shops.** Orders come in with the full address, so the shop uses its own couriers and labels. Shipping, tracking, payment, cancellation and stock go back to Shopify by themselves, and anything that could not be sent is shown with the reason and a button to send it again.
 - **WooCommerce plugin.** Orders, payments, tracking and stock stay the same in WordPress and Orderia after pasting one key.
 - **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
@@ -92,6 +93,8 @@ Packing labels do not replace a courier consignment note. Orders booked through 
 ![Connected marketplace shops](docs/shops.png)
 
 ![Arranging marketplace orders](docs/marketplace.png)
+
+![A Shopify order, with what Shopify knows about it](docs/shopify.png)
 
 ![Choosing what buyers are told](docs/messages.png)
 
@@ -504,6 +507,33 @@ For a real shop:
 - Lazada accepts different cancellation reasons for different orders. If it refuses the one chosen, cancel the order in Seller Center.
 
 Requests, answers and signatures follow the Lazada Open Platform documentation as of December 2026. Everything has been tested against simulated answers, not yet with a live shop.
+
+## Connect Shopify
+
+`SHOPIFY_DEMO=true` in `.env` turns on trial mode, the same way as Shopee.
+
+For a real shop:
+
+1. Create an app in the [Shopify Dev Dashboard](https://dev.shopify.com). Set its app URL to `APP_URL/market`, turn off embedding in Shopify admin, and set its redirect URL to `APP_URL/market/callback`.
+2. Give it these access scopes: `read_products`, `write_inventory`, `read_locations`, `write_orders` and `write_merchant_managed_fulfillment_orders`.
+3. Ask for protected customer data access, with name, address, phone and email. Without it Shopify refuses to give any order.
+4. Put the client ID and client secret in `.env` as `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET`, and set `SHOPIFY_DEMO=false`.
+5. In the app configuration, set the three compliance webhooks (`customers/data_request`, `customers/redact` and `shop/redact`) to `APP_URL/webhooks/shopify`. Orderia registers the order webhooks itself. All of them need an https address.
+6. Each shop's admin opens Marketplace, chooses Connect Shopify, enters the address that ends with `myshopify.com` and logs in.
+7. Match the products and check the stock counts, as for Shopee. If the shop has several Shopify locations, choose which one gets the stock under Manage.
+
+An app made for one organisation can only be installed on that organisation's own shops. To connect other people's shops, the app has to be public and pass Shopify's review.
+
+Run `php artisan schedule:run` every minute. `stores:send` tells Shopify about shipped, paid and cancelled orders, and tries again for about 9 hours when Shopify does not answer. `market:sync` fetches changes every 5 minutes, even if a webhook is missed.
+
+- The first connection brings in orders that are still open. Shopify only gives apps the last 60 days. Orders sold at Shopify POS, already shipped, or with nothing to ship are left out.
+- Until work on an order starts, a new address or new items in Shopify change the order here too. After a label is printed or a courier is booked, Orderia only warns, under Needs attention.
+- Shopify emails the buyer, unless the admin chooses Orderia under Manage. Either way the buyer hears it once.
+- Cancelling here cancels in Shopify, but does not send the money back. Refund the buyer in Shopify.
+- When Shopify asks for a buyer's details to be removed, they are removed once the order is finished. Totals stay for the accounts.
+- Only shops that sell in ringgit can be connected.
+
+Every request was checked against Shopify's own schema for version 2026-10, in December 2026. The connection has been tested against simulated answers, not yet with a live shop.
 
 ## Message buyers by WhatsApp and email
 

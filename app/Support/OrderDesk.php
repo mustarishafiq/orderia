@@ -181,23 +181,61 @@ class OrderDesk
      * Order dari marketplace. Pembeli tak dimasukkan dalam senarai pelanggan, sebab nombor dan namanya biasanya disembunyikan.
      *
      * @param  array<int,array{listing_id:int,product_id:?int,name:string,variant:?string,sku:string,price:int,qty:int}>  $lines
+     * @param  \Closure(Order):void|null  $also  disimpan bersama order, sebelum stok dan automasi disentuh
      */
-    public static function take(array $d, array $lines, int $teamId): Order
+    public static function take(array $d, array $lines, int $teamId, ?string $ref = null, ?\Closure $also = null): Order
     {
-        return DB::transaction(function () use ($d, $lines, $teamId) {
+        return DB::transaction(function () use ($d, $lines, $teamId, $ref, $also) {
             $team = Team::lockForUpdate()->find($teamId);
             $sub = array_sum(array_map(fn ($l) => $l['price'] * $l['qty'], $lines));
             $o = Order::create($d + ['number' => $team->next_order, 'pay' => 'paid', 'subtotal' => $sub, 'shipping' => 0, 'discount' => 0, 'total' => $sub]);
             $team->increment('next_order');
-            $cost = Product::whereIn('id', array_filter(array_column($lines, 'product_id')))->with('parts')->get()->mapWithKeys(fn ($p) => [$p->id => $p->unitCost()]);
-            $o->items()->createMany(array_map(fn ($l) => $l + ['cost' => $cost[$l['product_id']] ?? 0], $lines));
-            $o->ext && MoveDesk::replaced($o->ext);
-            self::log($o->id, null, 'created', $o->channelInfo()['name'].' '.$o->ext);
+            self::outside($o, $lines);
+            $ref ??= $o->ext;
+            $ref && MoveDesk::replaced($ref);
+            $also && $also($o);
+            self::log($o->id, null, 'created', $o->channelInfo()['name'].' '.$ref);
             self::reserve($o);
             self::check($o);
 
             return $o;
         }, 3);
+    }
+
+    /** Baris yang datang daripada sistem lain, dengan kos produk di sini. */
+    private static function outside(Order $o, array $lines): void
+    {
+        $cost = Product::whereIn('id', array_filter(array_column($lines, 'product_id')))->with('parts')->get()->mapWithKeys(fn ($p) => [$p->id => $p->unitCost()]);
+        $o->items()->createMany(array_map(fn ($l) => $l + ['cost' => $cost[$l['product_id']] ?? 0], $lines));
+    }
+
+    /** Alamat atau barang ditukar di kedai Shopify sebelum order ni disentuh. @param array<int,array>|null $lines kosong bermaksud barang tak berubah */
+    public static function remake(Order $o, array $d, ?array $lines, string $note): void
+    {
+        $free = DB::transaction(function () use ($o, $d, $lines, $note) {
+            $o = self::lock($o);
+            if (! in_array($o->status, ['new', 'processing'], true)) {
+                return [];
+            }
+            $was = $lines && $o->stock_held ? array_keys(self::need($o)) : [];
+            if ($lines) {
+                self::release($o);
+                $o->items()->get()->each->delete();
+                self::outside($o, $lines);
+                $o->stock_held = false;
+            }
+            $o->fill($d)->save();
+            $lines && $o->seller_id && Commission::stamp($o);
+            self::log($o->id, null, 'edited', $note);
+            // Order yang dah diproses balik ke senarai baru kalau barang barunya tak cukup.
+            if (! $o->stock_held && ! self::reserve($o)) {
+                $o->update(['status' => 'new', 'processed_at' => null]);
+            }
+            self::check($o);
+
+            return $was;
+        }, 3);
+        $free && self::fill($free);
     }
 
     /** Maklumat baharu daripada marketplace. */
@@ -289,6 +327,7 @@ class OrderDesk
                 Order::whereIn('id', $ok)->update(['status' => $to, Order::STAMP[$to] => now()]);
                 OrderEvent::insert($ok->map(fn ($id) => ['order_id' => $id, 'user_id' => $by?->id, 'kind' => $to, 'note' => $note, 'created_at' => now()])->all());
                 HookDesk::order($ok, $to);
+                StoreDesk::mark($ok, $to);
                 isset(self::NEWS[$to]) && BuyerDesk::tell($ok, self::NEWS[$to]);
 
                 return $ok->count();
@@ -580,7 +619,9 @@ class OrderDesk
         $o->update(['hold' => match (true) {
             $o->fromMarket() && $o->ext_status === 'UNPAID' => 'unpaid',
             $o->fromMarket() => $o->stock_held ? null : ($o->items()->whereNull('product_id')->exists() ? 'link' : 'stock'),
-            $o->courier !== 'self' && ! ($o->address && $o->postcode && $o->city) => 'address',
+            // Baris kedai Shopify yang belum dipadan. Perlu dipadan dulu, kerana stoknya tak diketahui.
+            ! $o->stock_held && $o->items()->whereNull('product_id')->whereNotNull('listing_id')->exists() => 'link',
+            $o->courier !== 'self' && ! ($o->address && $o->postcode && $o->city && $o->phone) => 'address',
             ! $o->stock_held => 'stock',
             in_array($o->pay, Order::OWES, true) && ! $o->paid_at => 'unpaid',
             default => null,
@@ -603,5 +644,6 @@ class OrderDesk
     {
         OrderEvent::create(['order_id' => $order, 'user_id' => $by?->id, 'kind' => $kind, 'note' => $note]);
         HookDesk::order([$order], $kind);
+        StoreDesk::mark([$order], $kind);
     }
 }

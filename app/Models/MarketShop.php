@@ -18,11 +18,11 @@ class MarketShop extends Model
 
     protected $hidden = ['access_token', 'refresh_token', 'cipher'];
 
-    protected $attributes = ['demo' => false, 'push_stock' => false];
+    protected $attributes = ['demo' => false, 'push_stock' => false, 'tell' => false];
 
     protected function casts(): array
     {
-        return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'cipher' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean']
+        return ['access_token' => 'encrypted', 'refresh_token' => 'encrypted', 'cipher' => 'encrypted', 'demo' => 'boolean', 'push_stock' => 'boolean', 'tell' => 'boolean', 'places' => 'array']
             + array_fill_keys(['expires_at', 'relogin_at', 'broken_at', 'since', 'synced_at', 'listed_at'], 'datetime');
     }
 
@@ -44,6 +44,12 @@ class MarketShop extends Model
     public function api(): Client
     {
         return Client::for($this);
+    }
+
+    /** Kedai sendiri di Shopify, bukan marketplace. */
+    public function own(): bool
+    {
+        return Client::ALL[$this->market]::OWN;
     }
 
     public function info(): array

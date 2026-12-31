@@ -37,7 +37,7 @@ class OrderController extends Controller
     public function index(Request $r)
     {
         [$tab, $hold, $f] = OrderPick::where($r);
-        $orders = OrderPick::find($tab, $hold, $f)->with(['items.product', 'shipment', 'warehouse'])->paginate(25)->withQueryString();
+        $orders = OrderPick::find($tab, $hold, $f)->with(['items.product', 'shipment', 'warehouse', 'store'])->paginate(25)->withQueryString();
         if ($orders->isEmpty() && $orders->currentPage() > 1) {
             return redirect($orders->url($orders->lastPage()));
         }
@@ -49,7 +49,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['items.product', 'items.parts.product.stocks', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'messages', 'warehouse', 'seller.user', 'payments.link']);
+        $order->load(['items.product', 'items.parts.product.stocks', 'events.user', 'customer', 'returns', 'payout', 'shipment.batch', 'shipments', 'shop', 'store.shop', 'messages', 'warehouse', 'seller.user', 'payments.link']);
 
         // Untuk order yang menunggu, kira gudang mana yang ada semua barangnya.
         $gudang = Warehouse::choices();

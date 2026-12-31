@@ -21,10 +21,13 @@ use Illuminate\Support\Str;
  */
 abstract class Client
 {
-    public const ALL = ['shopee' => Shopee::class, 'tiktok' => TikTok::class, 'lazada' => Lazada::class];
+    public const ALL = ['shopee' => Shopee::class, 'tiktok' => TikTok::class, 'lazada' => Lazada::class, 'shopify' => Shopify::class];
 
     /** Kunci dalam config orderia.channels dan services. */
     public const MARKET = '';
+
+    /** Kedai sendiri, bukan marketplace: order jadi order biasa, dan courier dipilih di sini. */
+    public const OWN = false;
 
     /** Jarak antara semakan caj, dalam saat. */
     public const FEE_GAP = 0;

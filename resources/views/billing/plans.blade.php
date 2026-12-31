@@ -1,7 +1,7 @@
 @php
     $hari = $o->trial_days;
     $cuba = $hari ? trans_choice('Try free for :n day|Try free for :n days', $hari, ['n' => $hari]) : __('Register your shop');
-    $ada = [['order', 'a', __('Orders from everywhere'), __('Shopee, TikTok Shop, Lazada, WhatsApp and your own shop in one list.')], ['lori', 'b', __('Couriers'), __('Compare prices, book and print labels for many orders at once.')], ['imbas', 'c', __('Pick and pack'), __('Scan every parcel so the right items go out.')], ['stok', 'a', __('Stock'), __('One count for every channel, across several warehouses.')],
+    $ada = [['order', 'a', __('Orders from everywhere'), __('Shopee, TikTok Shop, Lazada, Shopify, WhatsApp and your own shop in one list.')], ['lori', 'b', __('Couriers'), __('Compare prices, book and print labels for many orders at once.')], ['imbas', 'c', __('Pick and pack'), __('Scan every parcel so the right items go out.')], ['stok', 'a', __('Stock'), __('One count for every channel, across several warehouses.')],
         ['kaunter', 'b', __('Counter'), __('Sell in person with receipts and a till for each shift.')], ['beg', 'c', __('Online shop'), __('One link where buyers order and pay by themselves.')], ['invois', 'a', __('e-Invoice'), __('Sent to LHDN MyInvois every month, or when a buyer asks.')], ['laporan', 'b', __('Reports'), __('Sales, profit, COD money and commission.')]];
     $soal = array_filter([
         [__('Is my card charged every month?'), __('No. You get a reminder before the plan ends and pay when you are ready.')],

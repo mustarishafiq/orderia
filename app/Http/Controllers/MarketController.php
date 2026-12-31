@@ -9,14 +9,17 @@ use App\Models\Product;
 use App\Models\Warehouse;
 use App\Support\Market\Client;
 use App\Support\Market\MarketError;
+use App\Support\Market\ShopifyDemo;
 use App\Support\MarketDesk;
 use App\Support\OrderDesk;
+use App\Support\StoreDesk;
 use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /** Kedai marketplace yang disambung, dan padanan iklannya dengan produk. */
 class MarketController extends Controller
@@ -40,8 +43,11 @@ class MarketController extends Controller
             ->selectRaw('market_shop_id as shop, date(created_at) as day, count(*) as n, sum(total) as rm')->groupBy('shop', 'day')->get()->groupBy('shop')
             ->map(fn ($rows) => ['n' => (int) $rows->sum('n'), 'rm' => (int) $rows->sum('rm'), 'days' => $days->merge($rows->pluck('n', 'day'))->map(fn ($n) => (int) $n)->all()]);
         $arrange = Order::toArrange()->toBase()->selectRaw('market_shop_id as shop, count(*) as n')->groupBy('shop')->pluck('n', 'shop');
+        // Kedai Shopify tiada langkah atur, jadi kira order yang belum diserah kepada courier.
+        $own = $shops->filter->own()->modelKeys();
+        $send = $own ? Order::whereIn('market_shop_id', $own)->whereIn('status', ['new', 'processing', 'ready'])->toBase()->selectRaw('market_shop_id as shop, count(*) as n')->groupBy('shop')->pluck('n', 'shop') : collect();
 
-        return view('market.shops', ['shops' => $shops, 'push' => $push, 'loose' => self::loose(), 'sales' => $sales, 'arrange' => $arrange, 'gudang' => Warehouse::choices(), 'none' => ['n' => 0, 'rm' => 0, 'days' => $days->all()]]);
+        return view('market.shops', ['shops' => $shops, 'push' => $push, 'loose' => self::loose(), 'sales' => $sales, 'arrange' => $arrange, 'send' => $send, 'gudang' => Warehouse::choices(), 'none' => ['n' => 0, 'rm' => 0, 'days' => $days->all()]]);
     }
 
     public function connect(Request $r)
@@ -53,13 +59,18 @@ class MarketController extends Controller
             if ($why = $this->room($r, $m, 'demo-'.$r->user()->team_id)) {
                 return back()->withErrors(['market' => $why]);
             }
-            $s = $this->keep($r, $m, 'demo-'.$r->user()->team_id, ['name' => $r->user()->team->name, 'access_token' => 'demo', 'demo' => true]);
+            $s = $this->keep($r, $m, 'demo-'.$r->user()->team_id, ['name' => $r->user()->team->name, 'access_token' => 'demo', 'demo' => true] + ($api::OWN ? ShopifyDemo::PLACE : []));
 
             return $this->pull($s, __('Trial mode is on. The orders are made up.'));
         }
+        // Kedai Shopify log masuk di alamatnya sendiri, jadi alamat tu kena tahu dulu.
+        $at = null;
+        if ($api::OWN && ! $at = $api::domain($r->validate(['domain' => 'required|string|max:200'])['domain'])) {
+            throw ValidationException::withMessages(['domain' => __('Use the address that ends with myshopify.com. In Shopify, open Settings, then Domains to find it.')]);
+        }
         $r->session()->put(self::STATE, [$m, $state = Str::random(40)]);
 
-        return redirect()->away($api::loginUrl($state));
+        return redirect()->away($at ? $api::loginUrl($state, $at) : $api::loginUrl($state));
     }
 
     /** Pelan kedai dah penuh? Menyambung semula kedai yang sama sentiasa boleh. */
@@ -165,7 +176,7 @@ class MarketController extends Controller
         $d = $r->validate(['id' => 'nullable|integer']);
         $made = 0;
         foreach (Listing::shown()->with('shop')->whereNull('product_id')->when($d['id'] ?? null, fn ($q, $id) => $q->whereKey($id))->orderBy('id')->limit(500)->get() as $l) {
-            $sku = Str::upper(Str::squish(Str::limit((string) $l->sku, 57, ''))) ?: ['shopee' => 'SP-', 'tiktok' => 'TT-', 'lazada' => 'LZ-'][$l->shop->market].($l->model_id ?: $l->item_id);
+            $sku = Str::upper(Str::squish(Str::limit((string) $l->sku, 57, ''))) ?: ['shopee' => 'SP-', 'tiktok' => 'TT-', 'lazada' => 'LZ-', 'shopify' => 'SF-'][$l->shop->market].($l->model_id ?: $l->item_id);
             $p = Product::firstWhere('sku', $sku);
             $p ??= DB::transaction(function () use ($l, $sku, $r) {
                 $p = Product::create(['name' => Str::limit($l->name, 117), 'variant' => $l->variant ? Str::limit($l->variant, 57) : null, 'sku' => $sku, 'price' => $l->price, 'cost' => 0, 'low_at' => 0, 'grams' => min(30000, $l->grams)]);
@@ -203,9 +214,14 @@ class MarketController extends Controller
     private function keep(Request $r, string $market, string $ext, array $d): MarketShop
     {
         $s = MarketShop::firstOrNew(['market' => $market, 'ext' => $ext]);
+        // Lokasi yang kedai dah pilih kekal bila disambung semula.
+        if (isset($d['places'][$s->place])) {
+            unset($d['place']);
+        }
         $s->fill($d + ['relogin_at' => null, 'user_id' => $r->user()->id, 'claim' => "$market:$ext", 'broken_at' => null, 'error' => null]);
         $s->since ??= now();
         $s->save();
+        $s->own() && StoreDesk::resume($s);
 
         return $s;
     }

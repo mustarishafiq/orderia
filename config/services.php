@@ -51,6 +51,14 @@ return [
         'demo' => (bool) env('LAZADA_DEMO', false),
     ],
 
+    // Satu aplikasi Shopify Dev Dashboard untuk semua kedai.
+    'shopify' => [
+        'key' => env('SHOPIFY_CLIENT_ID'),
+        'secret' => env('SHOPIFY_CLIENT_SECRET'),
+        // Kedai contoh tanpa akaun. Diabaikan di server sebenar.
+        'demo' => (bool) env('SHOPIFY_DEMO', false),
+    ],
+
     // WhatsApp Cloud API rasmi Meta. Setiap kedai guna nombor dan token sendiri, disimpan dalam Tetapan.
     'whatsapp' => [
         'version' => env('WHATSAPP_API_VERSION', 'v26.0'),

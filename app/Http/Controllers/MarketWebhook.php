@@ -6,12 +6,15 @@ use App\Models\MarketShop;
 use App\Support\Market\Lazada;
 use App\Support\Market\MarketError;
 use App\Support\Market\Shopee;
+use App\Support\Market\Shopify;
 use App\Support\Market\TikTok;
 use App\Support\MarketDesk;
+use App\Support\StoreDesk;
 use App\Support\Sub;
 use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 /** Berita order terus daripada marketplace. Jawab dulu, kemudian baru ambil butiran order. */
 class MarketWebhook extends Controller
@@ -48,6 +51,29 @@ class MarketWebhook extends Controller
 
         // Berita order dan parcel sahaja yang ada nombor order.
         return $this->news('lazada', $r->json('seller_id'), false, (string) $r->string('data.trade_order_id'));
+    }
+
+    public function shopify(Request $r): Response
+    {
+        abort_unless(Shopify::genuine($r->getContent(), (string) $r->header('X-Shopify-Hmac-Sha256')), 401);
+        $all = MarketShop::withoutGlobalScope('team')->where('market', 'shopify')->where('domain', Str::lower((string) $r->header('X-Shopify-Shop-Domain')));
+        $topic = Str::lower((string) $r->header('X-Shopify-Topic'));
+        $ids = fn (string $k) => array_map(strval(...), array_filter((array) $r->json($k), is_numeric(...)));
+        if (in_array($topic, ['customers/redact', 'shop/redact', 'customers/data_request'], true)) {
+            // Kedai mungkin dah diputuskan, tapi ordernya masih ada di sini.
+            foreach ($all->get() as $s) {
+                app(Tenant::class)->id = $s->team_id;
+                match ($topic) {
+                    'customers/redact' => StoreDesk::forget($s, $ids('orders_to_redact')),
+                    'shop/redact' => StoreDesk::forget($s, null),
+                    default => StoreDesk::asked($s, $ids('orders_requested')),
+                };
+            }
+
+            return response('', 200);
+        }
+
+        return $this->news('shopify', $all->whereNotNull('claim')->value('ext'), $topic === 'app/uninstalled', str_starts_with($topic, 'orders/') ? (string) $r->input('id') : null);
     }
 
     private function news(string $market, mixed $id, bool $off, mixed $sn): Response

@@ -110,7 +110,9 @@ class AutoDesk
     /** Order pindahan bank yang duitnya tak disahkan sampai tempohnya. Yang dah ada resit menunggu kedai, bukan pembeli. */
     public static function unpaid(int $days)
     {
-        return Order::where('status', 'new')->whereNull('ext')->where('pay', 'bank')->whereNull('paid_at')->whereNull('proof')->where('created_at', '<', now()->subDays($days));
+        return Order::where('status', 'new')->whereNull('ext')->where('pay', 'bank')->whereNull('paid_at')->whereNull('proof')->where('created_at', '<', now()->subDays($days))
+            // Duitnya dah ditahan di Shopify, cuma kedai belum ambil.
+            ->whereDoesntHave('store', fn ($q) => $q->where('money', 'AUTHORIZED'));
     }
 
     public static function expire(Team $t): int
