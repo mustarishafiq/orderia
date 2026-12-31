@@ -36,6 +36,11 @@ class Order extends Model
         return ['stock_held' => 'boolean', 'notify' => 'boolean', 'courier_auto' => 'boolean', 'from_shop' => 'boolean'] + array_fill_keys(['paid_at', 'proof_at', 'printed_at', 'returned_at', 'ship_by', 'arranged_at', ...array_values(self::STAMP)], 'datetime');
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);

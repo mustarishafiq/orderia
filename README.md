@@ -210,6 +210,23 @@ If you have [set opening hours](#set-opening-hours), buyers see whether you are 
 | --- | --- | --- |
 | ![Shop page showing it is open](docs/phone-shop-open.png) | ![Opening hours for buyers](docs/phone-shop-hours.png) | ![Checkout while the shop is closed](docs/phone-shop-closed.png) |
 
+### Product reviews
+
+Buyers can give stars, a few words and a photo for what they received, from their own order page. Nothing appears in the shop until you show it.
+
+- **Who can review.** Only buyers whose online shop order has arrived, for 90 days. Couriers do not always say when a parcel arrives, so an order also counts one day after it was shipped. The email that says the order has arrived has a button to review it, and the order page in Orderia has a button to ask on WhatsApp.
+- **Checking them.** Open Reviews in the menu (admin and sales). Show, hide or reply to each one, or show the whole page once you have read it. The bell tells you when there is something to check.
+- **Changes.** A buyer can change a review. It then leaves the shop until you check it again.
+- **What others see.** The first name and one letter, the stars, the words, the photo and your reply. The rating counts only the reviews you show, and the shop page tells buyers that you check them first.
+
+Turn off Product reviews in Online shop to hide all reviews and stop new ones.
+
+![Checking reviews](docs/reviews.png)
+
+| In the shop | On the product page | Writing a review |
+| --- | --- | --- |
+| ![Ratings in the shop](docs/phone-shop-ratings.png) | ![Reviews of a product](docs/phone-shop-reviews.png) | ![Writing a review](docs/phone-shop-review.png) |
+
 Buyers can also pay online. See [Online payment with Billplz or CHIP](#online-payment-with-billplz-or-chip).
 
 ![Online shop](docs/shop.png)

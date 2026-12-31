@@ -21,6 +21,7 @@ use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Promo;
 use App\Models\Purchase;
+use App\Models\Review;
 use App\Models\Seller;
 use App\Models\Shopfront;
 use App\Models\StoreOrder;
@@ -48,9 +49,11 @@ use App\Support\Message\WhatsApp;
 use App\Support\OrderDesk;
 use App\Support\Pay\Fact;
 use App\Support\PayDesk;
+use App\Support\Photos;
 use App\Support\PickDesk;
 use App\Support\PurchaseDesk;
 use App\Support\ReturnDesk;
+use App\Support\ReviewDesk;
 use App\Support\ShipDesk;
 use App\Support\ShopDesk;
 use App\Support\StockDesk;
@@ -432,12 +435,40 @@ class DatabaseSeeder extends Seeder
         Carbon::setTestNow($end);
         $this->online($kedai, $p, $u['nadia'], $end);
         Carbon::setTestNow($end);
+        $this->ulasan($p, $end);
+        Carbon::setTestNow($end);
         Message::whereIn('kind', BuyerText::TAX)->update(['status' => 'delivered', 'demo' => false, 'attempts' => 1]);
         InvoiceDesk::fresh($team->id);
         $this->jejak($team, $u, $p, $end);
         $this->langganan($u['nadia'], $team, $end);
 
         $this->command?->info('Log in with nadia@example.test and the password "password".');
+    }
+
+    /** Order laman web yang dah sampai dijadikan order kedai online, dan sebahagiannya diulas. */
+    private function ulasan(array $p, Carbon $end): void
+    {
+        $kata = [
+            [5, 'Sedap sangat, pedas dia cukup. Dah repeat kali ketiga.', null], [5, 'Bungkusan kemas, sampai elok tanpa tumpah.', 'Terima kasih! Kami memang balut lebih sikit untuk balang.'], [4, 'Rasa macam mak buat. Cuma harap ada saiz lebih besar.', null],
+            [5, null, null], [3, 'Rasa okay, tapi penghantaran lambat dua hari.', 'Maaf ya, courier tersangkut minggu lepas. Order seterusnya kami hantar lebih awal.'], [5, 'Anak-anak suka. Habis dalam sehari.', null], [4, 'Rangup dan tak berminyak.', null],
+            [2, 'Balang kemek sikit masa sampai.', 'Maaf, sila WhatsApp kami gambar balang tu dan kami ganti yang baru.'], [5, 'Beli untuk hadiah, semua orang puji.', null], [5, 'Berbaloi dengan harga.', null], [4, null, null], [5, 'Fresh, tarikh luput pun lama lagi.', null],
+        ];
+        $ids = collect($p)->pluck('id', 'id');
+        $ke = 0;
+        $all = Order::where('channel', 'website')->where('status', 'done')->whereNull('ext')->whereNotNull('done_at')->where('from_shop', false)->with('items.product')->orderBy('done_at')->limit(60)->get();
+        foreach ($all->values() as $i => $o) {
+            $o->timestamps = false;
+            $o->update(['from_shop' => true]);
+            foreach (ReviewDesk::items($o)->filter(fn ($x) => $ids->has($x->product_id)) as $x) {
+                Carbon::setTestNow($o->done_at->copy()->addHours(6 + $i % 9)->min($end->copy()->subMinutes(($all->count() - $i) * 7)));
+                $baru = $i >= $all->count() - 4;
+                // Yang belum disemak semuanya ada kata-kata, supaya ada yang perlu dibaca.
+                $guna = $baru ? array_values(array_filter($kata, fn ($k) => $k[1])) : $kata;
+                [$s, $t, $b] = $guna[$ke++ % count($guna)];
+                $foto = $i % 6 === 5 && $x->product->photo ? Photos::keep(Storage::disk('local')->get("photos/{$x->product->photo}"), 900) : null;
+                Review::create(['order_id' => $o->id, 'product_id' => $x->product_id, 'stars' => $s, 'text' => $t, 'photo' => $foto, 'name' => ReviewDesk::mask($o->name), 'shown' => $baru ? null : true, 'reply' => $baru ? null : $b, 'sent_at' => now()]);
+            }
+        }
     }
 
     /** Beberapa perubahan sebenar supaya log aktiviti ada isi. */

@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\Message;
 use App\Models\Team;
 use App\Support\Message\BuyerText;
+use App\Support\ReviewDesk;
 use App\Support\ShopDesk;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -33,7 +34,7 @@ class OrderMail extends Mailable
         }
         // Order dari kedai online ada halaman sendiri untuk disemak semula.
         if (! $this->go && $m->order?->from_shop && ($u = ShopDesk::link($m->order))) {
-            $this->go = [__('See your order', [], $this->lang), $u];
+            $this->go = $m->kind === 'delivered' && ReviewDesk::open($m->order) ? [__('Review your items', [], $this->lang), "$u#reviews"] : [__('See your order', [], $this->lang), $u];
         }
         $this->locale($this->lang);
     }

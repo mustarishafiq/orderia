@@ -15,7 +15,7 @@
 @if ($products->isEmpty())
 <section class="kd kosong besar"><x-ico :n="$tapis ? 'cari' : 'kotak'" s="40" /><strong>{{ $tapis ? __('No products match.') : __('No products here yet.') }}</strong>@if ($tapis)<a class="bt" href="{{ route('shop', $f->slug) }}"><x-ico n="kotak" />{{ __('See all products') }}</a>@endif</section>
 @else
-<div class="sf-g">@foreach ($products as $p)<x-sbrg :f="$f" :p="$p" :steps="$harga[$p->id]" :n="$qty[$p->id] ?? 0" />@endforeach</div>
+<div class="sf-g">@foreach ($products as $p)<x-sbrg :f="$f" :p="$p" :steps="$harga[$p->id]" :n="$qty[$p->id] ?? 0" :nilai="$nilai[$p->id] ?? null" />@endforeach</div>
 {{ $products->links('pager') }}
 @endif
 </x-awam>

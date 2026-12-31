@@ -14,6 +14,8 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Review;
+use App\Models\Shopfront;
 use App\Models\User;
 use App\Models\WhatsAppLink;
 use Illuminate\Http\Request;
@@ -50,6 +52,7 @@ final class Bell
             'chats' => $sales && ChatDesk::any() ? Chat::waiting()->count() : null,
             'invoice' => $l ? InvoiceDesk::todo($l) : null,
             'stuck' => $sales && (GatewayLink::mine() || Payment::exists()) ? Payment::stuck()->count() : null,
+            'reviews' => $sales && Shopfront::exists() ? Review::waiting()->count() : null,
             'purchases' => $stock ? Purchase::late()->count() : 0,
         ];
     }
@@ -174,7 +177,7 @@ final class Bell
     private static function label(string $k): string
     {
         return ['hold.cancel' => __('Buyer wants to cancel'), 'hold.stock' => __('Not enough stock'), 'hold.address' => __('Incomplete address'), 'hold.unpaid' => __('Payment not confirmed'), 'hold.link' => __('Product not matched'), 'hold.store' => __('Does not match Shopify'),
-            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'chat.given' => __('Chats given to you'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
+            'chat' => __('Buyer chats to answer'), 'chat.late' => __('Buyer chats waiting too long'), 'chat.given' => __('Chats given to you'), 'message' => __('Messages not sent'), 'returns' => __('Returns to finish'), 'review' => __('Reviews to check'), 'stock.out' => __('Out of stock'), 'stock.low' => __('Low stock'), 'purchase' => __('Late purchases'),
             'pay.stuck' => __('Online payments to check'), 'cod' => __('Late COD money'), 'invoice.ask' => __('e-Invoice requests'), 'invoice.bad' => __('Rejected e-Invoices'), 'pay.in' => __('Paid online'), 'loose' => __('Marketplace products not matched')][$k] ?? '';
     }
 
@@ -225,6 +228,9 @@ final class Bell
         }
         if ($n = $this->nums['returns']) {
             $out[] = self::row('returns', 'ku', 'pulang', self::c(__('1 return to finish|:n returns to finish'), $n), null, route('returns'), $n);
+        }
+        if ($n = $this->nums['reviews']) {
+            $out[] = self::row('review', 'ku', 'bintang', self::c(__('1 review to check|:n reviews to check'), $n), __('Buyers do not see them until you show them'), route('reviews', ['tab' => 'wait']), $n, Carbon::parse(Review::waiting()->max('sent_at'))->timestamp);
         }
 
         return [...$out, ...$this->fresh()];

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\InvoiceLink;
 use App\Models\Order;
+use App\Models\Review;
 use App\Models\Shopfront;
 use App\Models\Team;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Support\OrderDesk;
 use App\Support\PayDesk;
 use App\Support\Photos;
 use App\Support\PriceDesk;
+use App\Support\ReviewDesk;
 use App\Support\ShopDesk;
 use App\Support\Sub;
 use App\Support\Tenant;
@@ -41,7 +43,7 @@ class ShopController extends Controller
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->whereLike('name', "%$q%")->orWhereLike('variant', "%$q%")->orWhereLike('category', "%$q%")))
             ->orderBy('name')->orderBy('variant')->paginate(self::PER)->withQueryString();
 
-        return $this->page('shop.index', $this->cartInfo($r) + compact('f', 't', 'products', 'q', 'k', 'kategori') + ['harga' => PriceDesk::steps($products->getCollection()), 'muka' => ShopDesk::shown()->whereNotNull('photo')->orderBy('id')->limit(3)->get()]);
+        return $this->page('shop.index', $this->cartInfo($r) + compact('f', 't', 'products', 'q', 'k', 'kategori') + ['harga' => PriceDesk::steps($products->getCollection()), 'nilai' => $f->reviews ? ReviewDesk::scores($products->modelKeys()) : [], 'muka' => ShopDesk::shown()->whereNotNull('photo')->orderBy('id')->limit(3)->get()]);
     }
 
     public function item(Request $r, string $slug, string $item)
@@ -54,7 +56,8 @@ class ShopController extends Controller
         $p = ShopDesk::shown()->with($with)->findOrFail((int) $item);
         $lain = ShopDesk::shown()->with($with)->whereKeyNot($p->id)->when($p->category, fn ($q, $c) => $q->orderByRaw('case when category = ? then 0 else 1 end', [$c]))->orderBy('name')->limit(4)->get();
 
-        return $this->page('shop.item', $this->cartInfo($r) + compact('f', 't', 'p', 'lain') + ['harga' => PriceDesk::steps($lain->concat([$p]))]);
+        return $this->page('shop.item', $this->cartInfo($r) + compact('f', 't', 'p', 'lain') + ['harga' => PriceDesk::steps($lain->concat([$p])), 'nilai' => $f->reviews ? ReviewDesk::scores($lain->modelKeys()) : [], 'bintang' => $f->reviews ? ReviewDesk::spread($p->id) : ['n' => 0],
+            'ulasan' => $f->reviews ? Review::shown()->where('product_id', $p->id)->latest('sent_at')->latest('id')->paginate(6)->fragment('reviews') : null]);
     }
 
     /** add menambah, qty menetapkan bilangan. */
@@ -165,11 +168,11 @@ class ShopController extends Controller
     public function order(Request $r, string $slug, string $number, string $key)
     {
         [$f, $t] = $this->enter($r, $slug);
-        $o = $this->find($number, $key)->load(['items.product', 'shipment', 'warehouse']);
+        $o = $this->find($number, $key)->load(['items.product', 'shipment', 'warehouse', 'reviews']);
         $l = InvoiceLink::live();
         $had = AutoDesk::prefs($t)['cancel'];
 
-        return PayController::page($this->page('shop.order', compact('f', 't', 'o') + ['k' => ShopDesk::says($o), 'invois' => $l?->ask && ! in_array($o->status, Order::VOID, true) ? InvoiceAsk::url($l, $o) : null,
+        return PayController::page($this->page('shop.order', compact('f', 't', 'o') + ['ulas' => ReviewDesk::open($o, $f), 'k' => ShopDesk::says($o), 'invois' => $l?->ask && ! in_array($o->status, Order::VOID, true) ? InvoiceAsk::url($l, $o) : null,
             'sebelum' => $had['on'] && $o->status === 'new' && $o->pay === 'bank' && ! $o->paid_at && ! $o->proof ? $o->created_at->copy()->addDays($had['days']) : null]), $r, $o);
     }
 
@@ -196,11 +199,45 @@ class ShopController extends Controller
         return redirect(ShopDesk::link($o, $f))->with('ok', __('Receipt sent. The shop will check it.'));
     }
 
+    public function review(Request $r, string $slug, string $number, string $key)
+    {
+        [$f] = $this->enter($r, $slug);
+        $o = $this->find($number, $key)->load('items.product');
+        $back = redirect(ShopDesk::link($o, $f).'#reviews');
+        if (! ReviewDesk::open($o, $f)) {
+            return $back->withErrors(['r' => __('This order can no longer be reviewed.')]);
+        }
+        $ids = ReviewDesk::items($o)->pluck('product_id');
+        $rows = array_intersect_key(is_array($r->input('r')) ? $r->input('r') : [], $ids->flip()->all());
+        $r->merge(['r' => $rows]);
+        $v = validator($r->all(), ['r' => 'required|array', 'r.*' => 'array', 'r.*.stars' => 'nullable|integer|between:1,5', 'r.*.text' => 'nullable|string|max:600', 'r.*.drop' => 'nullable|boolean',
+            'r.*.photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240', 'dimensions:max_width=6000,max_height=6000']], ['r.required' => __('Choose the stars first.'), 'r.*.text.max' => __('Keep the review under :n letters.', ['n' => 600])]);
+        if ($v->fails()) {
+            return $back->withErrors($v)->withInput();
+        }
+        $in = [];
+        foreach ($rows as $id => $x) {
+            $x += ['stars' => null, 'text' => null];
+            $photo = $r->file("r.$id.photo");
+            $text = trim((string) $x['text']) ?: null;
+            if ($x['stars']) {
+                $in[$id] = ['stars' => (int) $x['stars'], 'text' => $text, 'photo' => $photo, 'drop' => (bool) ($x['drop'] ?? false)];
+            } elseif ($text || $photo) {
+                return $back->withErrors(['r' => __('Choose the stars first.')])->withInput();
+            }
+        }
+        if (! $in) {
+            return $back->withErrors(['r' => __('Choose the stars first.')])->withInput();
+        }
+
+        return ReviewDesk::write($o, $in) ? $back->with('ok', __('Thank you. Your review appears in the shop after the shop checks it.')) : $back->with('ok', __('Nothing was changed.'));
+    }
+
     public function photo(Request $r, string $slug, string $file)
     {
         [$f] = $this->enter($r, $slug);
         $path = "$f->team_id/$file";
-        abort_unless($this->seen($r, $f) && ($f->banner === $path || ShopDesk::shown()->where('photo', $path)->exists()), 404);
+        abort_unless($this->seen($r, $f) && ($f->banner === $path || ShopDesk::shown()->where('photo', $path)->exists() || ($f->reviews && Review::shown()->where('photo', $path)->exists())), 404);
 
         return Photos::respond($path, true);
     }

@@ -16,11 +16,11 @@ class Shopfront extends Model
 
     protected $guarded = ['id'];
 
-    protected $attributes = ['open' => false, 'cod' => true, 'bank' => false, 'online' => false, 'deliver' => true, 'pickup' => false];
+    protected $attributes = ['open' => false, 'cod' => true, 'bank' => false, 'online' => false, 'deliver' => true, 'pickup' => false, 'reviews' => true];
 
     protected function casts(): array
     {
-        return ['open' => 'boolean', 'cod' => 'boolean', 'bank' => 'boolean', 'online' => 'boolean', 'deliver' => 'boolean', 'pickup' => 'boolean'];
+        return ['open' => 'boolean', 'cod' => 'boolean', 'bank' => 'boolean', 'online' => 'boolean', 'deliver' => 'boolean', 'pickup' => 'boolean', 'reviews' => 'boolean'];
     }
 
     public static function mine(): ?self

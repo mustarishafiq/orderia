@@ -16,6 +16,7 @@ use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Promo;
 use App\Models\Purchase;
+use App\Models\Review;
 use App\Models\Seller;
 use App\Models\Stock;
 use App\Models\StockMove;
@@ -65,7 +66,7 @@ class ExportDesk
     public static function counts(): array
     {
         return ['orders' => Order::count(), 'products' => Product::count(), 'customers' => Customer::count(), 'past' => PastOrder::count(), 'purchases' => Purchase::count(),
-            'photos' => Product::whereNotNull('photo')->count() + Order::whereNotNull('proof')->count()];
+            'photos' => Product::whereNotNull('photo')->count() + Order::whereNotNull('proof')->count() + Review::whereNotNull('photo')->count()];
     }
 
     public static function start(User $by, bool $photos): ?Export
@@ -186,6 +187,7 @@ class ExportDesk
             $add(__('photos'), $name, $photo);
         }
         Order::whereNotNull('proof')->select('id', 'number', 'proof')->lazyById(self::CHUNK)->each(fn ($o) => $add(__('receipts'), "$o->number.webp", $o->proof));
+        Review::whereNotNull('photo')->select('id', 'photo')->lazyById(self::CHUNK)->each(fn ($v) => $add(__('review photos'), "$v->id.webp", $v->photo));
 
         return $out;
     }
@@ -296,6 +298,8 @@ class ExportDesk
                 Promo::with('products')->orderBy('id')->get()->map(fn ($p) => [$p->name, ...$diskaun($p), $p->everything ? __('All products') : $p->products->pluck('sku')->implode(', ')])),
             __('Discount codes') => self::sheet([__('Code') => 18, __('Discount') => 12, __('Starts') => 13, __('Ends') => 13, __('Status') => 14, __('Conditions') => 50, __('Used') => 10],
                 Coupon::withCount(['orders as used' => fn ($q) => $q->where('status', '!=', 'cancelled')])->orderBy('id')->get()->map(fn ($c) => [$c->code, ...$diskaun($c), implode(', ', $c->says()), $c->getAttribute('used')])),
+            __('Reviews') => self::sheet([__('Date') => 18, __('Product') => 32, 'SKU' => 16, __('Order') => 11, __('Name') => 20, __('Stars') => 9, __('Review') => 60, __('Reply') => 40, __('Status') => 14, __('Photo') => 14],
+                self::each(Review::with(['product', 'order:id,number']), true)->map(fn ($v) => [$v->sent_at, self::name($v->product), $v->product->sku, $v->order->number, $v->who(), $v->stars, $v->text, $v->reply, $v->stage()[0], $v->photo ? "$v->id.webp" : ''])),
             __('Stock per warehouse') => self::sheet([__('Warehouse') => 20, __('Product') => 32, 'SKU' => 16, __('Stock') => 11, __('Reserved') => 12, __('Shelf') => 12],
                 self::each(Stock::with(['warehouse', 'product']))->map(fn ($s) => [$s->warehouse->name, self::name($s->product), $s->product->sku, $s->on_hand, $s->reserved, $s->shelf])),
             __('Stock history') => self::sheet([__('Date') => 17, __('Product') => 32, 'SKU' => 16, __('Warehouse') => 20, __('What happened') => 22, __('Quantity') => 11, __('Balance') => 11, __('Order') => 10, __('By') => 20, __('Note') => 34],

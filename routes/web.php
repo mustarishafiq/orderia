@@ -35,6 +35,7 @@ use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReturnController;
+use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\ShopController;
@@ -89,6 +90,7 @@ Route::prefix('s/{slug}')->where(['slug' => Shopfront::SLUG, 'item' => '[0-9]{1,
         Route::post('code', [ShopController::class, 'code'])->middleware('throttle:kedai-kod')->name('shop.code');
         Route::get('orders/{number}/{key}', [ShopController::class, 'order'])->name('shop.order');
         Route::post('orders/{number}/{key}', [ShopController::class, 'proof'])->middleware('throttle:10,1');
+        Route::post('orders/{number}/{key}/reviews', [ShopController::class, 'review'])->middleware('throttle:10,1')->name('shop.review');
     });
 });
 
@@ -200,6 +202,9 @@ Route::middleware(['auth', 'auth.session', 'tenant'])->group(function () {
             Route::post('orders/{order}/paid', [OrderController::class, 'paid'])->name('orders.paid');
             Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
 
+            Route::get('reviews', [ReviewController::class, 'index'])->name('reviews');
+            Route::post('reviews', [ReviewController::class, 'many'])->name('reviews.many');
+            Route::put('reviews/{review}', [ReviewController::class, 'update'])->whereNumber('review')->name('reviews.update');
             Route::get('promotions', [PromotionController::class, 'index'])->name('promotions');
             Route::middleware('can:admin')->group(function () {
                 Route::post('promotions/codes', [PromotionController::class, 'storeCode'])->name('coupons.store');

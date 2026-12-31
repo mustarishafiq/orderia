@@ -29,6 +29,7 @@ class Trail
         Models\Product::class => ['product', 'product', ['name' => 'text', 'variant' => 'text', 'sku' => 'text', 'barcode' => 'text', 'price' => 'rm', 'cost' => 'rm', 'low_at' => 'int', 'grams' => 'gram', 'category' => 'text', 'about' => 'hide', 'photo' => 'hide', 'active' => 'bool', 'shop' => 'bool', 'com' => 'rate']],
         Models\Promo::class => ['product', 'promo', ['name' => 'text', 'off' => 'off', 'everything' => 'bool', 'starts_on' => 'date', 'ends_on' => 'date', 'active' => 'bool']],
         Models\Coupon::class => ['product', 'coupon', ['code' => 'text', 'off' => 'off', 'max_off' => 'rm', 'min_spend' => 'rm', 'starts_on' => 'date', 'ends_on' => 'date', 'max_uses' => 'int', 'per_buyer' => 'int', 'active' => 'bool']],
+        Models\Review::class => ['product', 'review', ['shown' => 'bool', 'reply' => 'hide']],
         Models\Customer::class => ['order', 'customer', ['name' => 'hide', 'phone' => 'hide', 'email' => 'hide', 'address' => 'hide', 'postcode' => 'hide', 'city' => 'hide', 'state' => 'hide', 'note' => 'hide']],
         Models\Purchase::class => ['stock', 'purchase', ['status' => 'stage', 'total' => 'rm', 'shipping' => 'rm', 'paid' => 'rm', 'expect_on' => 'date', 'note' => 'hide']],
         Models\Transfer::class => ['stock', 'transfer', ['status' => 'stage']],
@@ -43,7 +44,7 @@ class Trail
         Models\Import::class => ['access', 'import', []],
         Models\Team::class => ['setting', 'team', ['name' => 'text', 'phone' => 'text', 'address' => 'hide', 'commission' => 'rate', 'couriers' => 'hide', 'receipt' => 'hide', 'pickup' => 'hide', 'messages' => 'hide', 'auto' => 'hide', 'chat_staff' => 'hide', 'hours' => 'hide', 'two' => 'bool']],
         Models\CourierRule::class => ['setting', 'rule', ['courier' => 'courier', 'states' => 'hide', 'pays' => 'hide', 'channels' => 'hide', 'min_grams' => 'gram', 'max_grams' => 'gram', 'min_total' => 'rm', 'max_total' => 'rm', 'active' => 'bool']],
-        Models\Shopfront::class => ['setting', 'shopfront', ['slug' => 'text', 'open' => 'bool', 'intro' => 'hide', 'banner' => 'hide', 'cod' => 'bool', 'bank' => 'bool', 'online' => 'bool', 'bank_name' => 'hide', 'bank_account' => 'hide', 'bank_holder' => 'hide', 'deliver' => 'bool', 'pickup' => 'bool']],
+        Models\Shopfront::class => ['setting', 'shopfront', ['slug' => 'text', 'open' => 'bool', 'intro' => 'hide', 'banner' => 'hide', 'cod' => 'bool', 'bank' => 'bool', 'online' => 'bool', 'bank_name' => 'hide', 'bank_account' => 'hide', 'bank_holder' => 'hide', 'deliver' => 'bool', 'pickup' => 'bool', 'reviews' => 'bool']],
         Models\MarketShop::class => ['setting', 'market', ['push_stock' => 'bool', 'warehouse_id' => 'hide', 'place' => 'hide', 'tell' => 'bool']],
         Models\CourierLink::class => ['setting', 'courier', []],
         Models\WhatsAppLink::class => ['setting', 'whatsapp', []],
@@ -173,6 +174,7 @@ class Trail
         return match ($type) {
             'product', 'tier' => trim("$m->name $m->variant"),
             'coupon' => $m->code,
+            'review' => $m->product?->name,
             'purchase', 'transfer' => $m->code(),
             'cod' => config("orderia.couriers.$m->courier.name"),
             'payout' => Models\Seller::find($m->seller_id)?->name,
@@ -217,7 +219,7 @@ class Trail
             return $own;
         }
         $t = [
-            'product' => __('Product'), 'promo' => __('Promotion'), 'coupon' => __('Discount code'), 'tier' => __('Wholesale price'), 'customer' => __('Customer'), 'purchase' => __('Purchase'), 'transfer' => __('Stock transfer'),
+            'product' => __('Product'), 'promo' => __('Promotion'), 'coupon' => __('Discount code'), 'review' => __('Review'), 'tier' => __('Wholesale price'), 'customer' => __('Customer'), 'purchase' => __('Purchase'), 'transfer' => __('Stock transfer'),
             'warehouse' => __('Warehouse'), 'supplier' => __('Supplier'), 'seller' => __('Commission seller'), 'user' => __('Staff'), 'team' => __('Shop settings'), 'rule' => __('Courier rule'), 'shopfront' => __('Online shop'),
             'market' => __('Marketplace'), 'apikey' => __('API key'), 'hook' => __('Webhook'), 'gateway' => __('Online payment'), 'einvoice' => __('e-Invoice'),
         ][$type] ?? $type;
@@ -260,7 +262,7 @@ class Trail
             'role' => __('Role'), 'password' => __('Password'), 'invite_hash' => __('Invite link'), 'warehouse_id' => __('Warehouse'),
             'couriers' => __('Couriers and fees'), 'receipt' => __('Receipt note'), 'pickup' => __('Parcel size'), 'messages' => __('Buyer messages'), 'auto' => __('Automation'), 'chat_staff' => __('Who gets new chats'), 'two' => __('Two-step login required'),
             'courier' => __('Courier'), 'states' => __('States'), 'pays' => __('Payment'), 'channels' => __('Channel'), 'min_grams' => __('Weight from'), 'max_grams' => __('Weight up to'), 'min_total' => __('Total from'), 'max_total' => __('Total up to'),
-            'slug' => __('Shop link'), 'open' => __('Open'), 'intro' => __('Introduction'), 'banner' => __('Banner'), 'cod' => __('COD'), 'online' => __('Online payment'), 'bank_name' => __('Bank'), 'bank_account' => __('Bank account'), 'bank_holder' => __('Account holder'), 'deliver' => __('Delivery'),
+            'slug' => __('Shop link'), 'open' => __('Open'), 'reviews' => __('Reviews'), 'shown' => __('In the online shop'), 'reply' => __('Reply'), 'intro' => __('Introduction'), 'banner' => __('Banner'), 'cod' => __('COD'), 'online' => __('Online payment'), 'bank_name' => __('Bank'), 'bank_account' => __('Bank account'), 'bank_holder' => __('Account holder'), 'deliver' => __('Delivery'),
             'write' => __('Can make changes'), 'url' => __('Address'), 'events' => __('Events'), 'push_stock' => __('Send stock'), 'place' => __('Shopify location'), 'tell' => __('Orderia messages buyers'), 'kind' => __('Provider'), 'secret' => __('Secret key'), 'hours' => __('Payment time limit (hours)'),
             'tin' => __('TIN'), 'id_no' => __('Registration number'), 'sst' => __('SST number'), 'msic' => __('MSIC code'), 'ask' => __('Buyer requests'), 'ask_auto' => __('Issue requests automatically'),
         ][$f] ?? $f;
@@ -306,6 +308,7 @@ class Trail
             'payout' => route('commission.payment', $a->subject_id),
             'shift' => route('counter.shift', $a->subject_id),
             'user' => route('settings').'#staff',
+            'review' => route('reviews'),
             'promo', 'coupon' => route('promotions'),
             'supplier' => route('suppliers'),
             'market' => route('market'),
