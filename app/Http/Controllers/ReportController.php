@@ -2,8 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Chat;
+use App\Models\MarketShop;
 use App\Models\PastOrder;
 use App\Models\Product;
+use App\Models\User;
+use App\Support\ChatDesk;
+use App\Support\ChatReport;
+use App\Support\ChatShare;
 use App\Support\Report;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,6 +27,13 @@ class ReportController extends Controller
             $rows = $all->forPage($page, 50);
             $data += ['rows' => new LengthAwarePaginator($rows, $all->count(), 50, $page, ['path' => route('reports'), 'query' => $r->except('page')]),
                 'photos' => Product::whereIn('id', $rows->pluck('id'))->get()->keyBy('id')];
+        } elseif ($tab === 'chats') {
+            [$c, $o] = ChatReport::both($rep);
+            // Angka rakan sekerja hanya untuk admin. Yang lain nampak kedai seluruhnya dan diri sendiri.
+            $mine = $data['admin'] ? $c : $c->of($r->user()->id);
+            $wait = Chat::waiting();
+            $data += ['c' => $c, 't' => $c->total(), 'o' => $o->total(), 'old' => $o->rep, 'dates' => $c->dates(), 'staff' => $mine->staff(), 'people' => User::ours()->get()->keyBy('id'), 'places' => $c->places(), 'shops' => MarketShop::get()->keyBy('id'),
+                'orders' => $mine->orders->take(5), 'load' => ChatShare::load(), 'wait' => $wait->count(), 'longest' => $wait->oldest('waiting_at')->first()];
         } elseif ($tab === 'dates') {
             $data += ['rows' => $rep->dates()->reverse()->values(), 't' => $rep->total()];
         } else {
@@ -45,6 +58,12 @@ class ReportController extends Controller
             $rows = $rep->products($d['sort']);
             $p = Product::whereIn('id', $rows->pluck('id'))->get()->keyBy('id');
             $rows = $rows->map(fn ($x) => array_merge([$p[$x->id]->name, (string) $p[$x->id]->variant, $p[$x->id]->sku, $x->units, $x->back, $m($x->sales)], $d['admin'] ? [$m($x->cost), $m($x->profit)] : []));
+        } elseif ($d['tab'] === 'chats') {
+            [$c] = ChatReport::both($rep);
+            $c = $d['admin'] ? $c : $c->of($r->user()->id);
+            $names = User::ours()->pluck('name', 'id');
+            $head = [__('Staff'), __('Chats answered'), __('Questions answered'), __('Usual wait (minutes)'), __('Within 1 hour (%)'), __('Over 8 hours'), __('Chat orders'), __('Sales (RM)')];
+            $rows = $c->staff()->map(fn ($x, $u) => [$names[$u] ?? __('Outside Orderia'), $x->chats, $x->asked, round($x->speed / 60, 1), $x->quick, $x->late, $x->orders, $m($x->sales)]);
         } elseif ($d['tab'] === 'dates') {
             $head = [$rep->byMonth() ? __('Month') : __('Date'), __('Orders'), ...$money, ...$gain];
             $rows = $rep->dates()->map(fn ($x) => [$x->date->format($rep->byMonth() ? 'Y-m' : 'Y-m-d'), ...$sum($x)]);
@@ -69,8 +88,10 @@ class ReportController extends Controller
         $admin = Gate::check('admin');
         $sort = in_array($r->input('sort'), ['units', 'back', ...($admin ? ['profit'] : [])], true) ? $r->input('sort') : 'sales';
 
-        return [$rep = Report::between($a, $b), ['rep' => $rep, 'range' => $range, 'a' => $a, 'b' => $b, 'admin' => $admin, 'sort' => $sort,
-            'tab' => in_array($r->input('tab'), ['products', 'dates'], true) ? $r->input('tab') : 'summary',
+        $chats = ChatDesk::any();
+
+        return [$rep = Report::between($a, $b), ['rep' => $rep, 'range' => $range, 'a' => $a, 'b' => $b, 'admin' => $admin, 'chats' => $chats, 'sort' => $sort,
+            'tab' => in_array($r->input('tab'), ['products', 'dates', ...($chats ? ['chats'] : [])], true) ? $r->input('tab') : 'summary',
             'period' => $range === 'custom' ? ['from' => $a->toDateString(), 'to' => $b->toDateString()] : ['range' => $range]]];
     }
 }

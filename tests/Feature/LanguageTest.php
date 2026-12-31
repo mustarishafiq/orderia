@@ -29,6 +29,10 @@ class LanguageTest extends TestCase
             preg_match_all('/:[a-z]+/', $k, $a);
             preg_match_all('/:[a-z]+/', $v, $b);
             $this->assertEqualsCanonicalizing(array_unique($a[0]), array_unique($b[0]), $k);
+            // Laravel sentiasa ambil bentuk pertama untuk bahasa Melayu, jadi bentuk pertama mesti betul untuk semua bilangan.
+            if (str_contains($k, '|') && ! str_starts_with($v, '{')) {
+                $this->assertCount(1, array_unique(explode('|', $v)), $k);
+            }
         }
     }
 

@@ -30,7 +30,7 @@ final class WaDemo
             return;
         }
         Chat::where('wa', $l->phone_id)->exists() || self::start($l);
-        foreach (Chat::where('wa', $l->phone_id)->get() as $c) {
+        foreach (Chat::where('wa', $l->phone_id)->where(fn ($q) => $q->whereNull('ext')->orWhereNotLike('ext', 'lama-%'))->get() as $c) {
             // Dua balasan sahaja, supaya chat contoh tak berpanjangan.
             $mine = ChatMessage::where('chat_id', $c->id)->whereNotNull('user_id')->where('from', 'shop')->where('status', 'sent')->orderBy('id')->limit(count(self::ANSWER))->get();
             foreach ($mine as $k => $m) {

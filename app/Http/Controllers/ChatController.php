@@ -159,7 +159,7 @@ class ChatController extends Controller
 
     public function done(Request $r, Chat $chat)
     {
-        ChatDesk::done($chat, $r->boolean('on'));
+        ChatDesk::done($chat, $r->boolean('on'), $r->user());
 
         return $this->answer($r, $chat);
     }

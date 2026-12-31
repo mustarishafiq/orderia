@@ -254,6 +254,7 @@ class DatabaseSeeder extends Seeder
         $c = Chat::where('name', 'Farid')->first();
         ChatMessage::create(['chat_id' => $c->id, 'user_id' => $u['aisyah']->id, 'from' => 'note', 'kind' => 'text', 'text' => 'Dah janji ganti satu balang. Tunggu dia sahkan alamat dulu.', 'sent_at' => $c->last_at->copy()->addMinutes(3)]);
         ChatShare::give($c, $u['nadia'], $u['aisyah']);
+        $this->talked($u);
         // Kedai Shopify. Satu order ditukar pembeli selepas labelnya dicetak.
         $sf = MarketShop::create(['user_id' => $u['nadia']->id, 'market' => 'shopify', 'ext' => "demo-$team->id", 'claim' => "shopify:demo-$team->id", 'name' => $team->name, 'access_token' => 'demo', 'demo' => true, 'since' => now()] + ShopifyDemo::PLACE);
         MarketDesk::sync($sf, true);
@@ -524,5 +525,37 @@ class DatabaseSeeder extends Seeder
         Storage::disk('local')->put('photos/'.($p = "$team/demoresit.webp"), ob_get_clean());
 
         return $p;
+    }
+
+    /** Chat yang dah dijawab sebulan lepas, supaya laporan chat ada isi. */
+    private function talked(array $u): void
+    {
+        $ask = ['Hai, ada stok lagi?', 'Berapa hari sampai ke Sabah?', 'Boleh COD tak?', 'Ada harga borong?', 'Tahan berapa lama lepas buka?', 'Pedas tak yang ni?'];
+        $say = ['Ada ya, boleh terus order.', 'Dalam 3 hingga 5 hari bekerja.', 'Boleh, untuk Semenanjung.', 'Ada, mula 10 unit.', 'Sebulan dalam peti sejuk.', 'Pedas sedang sahaja.'];
+        // Minit menunggu. Aisyah biasanya lebih cepat, dan ada yang ditanya tengah malam.
+        $wait = ['aisyah' => [4, 11, 7, 26, 9, 18, 52, 6, 14, 95], 'nadia' => [21, 48, 12, 75, 33, 160, 27, 540, 40, 66], '' => [15, 130, 44]];
+        $have = Chat::whereNotNull('phone')->pluck('phone')->all();
+        $wa = Order::where('channel', 'whatsapp')->whereNull('market_shop_id')->whereNotIn('phone', $have)->where('created_at', '<', now()->subHours(3))->orderBy('id')->get()->map(fn ($o) => [$o, null]);
+        $mp = Order::whereIn('market_shop_id', ChatDesk::shops()->select('id'))->whereNotNull('ext_buyer')->whereNotIn('ext_buyer', Chat::whereNotNull('buyer')->select('buyer'))->where('created_at', '<', now()->subHours(3))->orderBy('id')->get()->map(fn ($o) => [$o, $o->market_shop_id]);
+        $i = 0;
+        foreach ($wa->concat($mp)->values() as $k => [$o, $shop]) {
+            // Tak semua order bermula dengan chat, dan tak semua chat jadi order.
+            if (! $shop && $k % 5) {
+                continue;
+            }
+            $by = $i % 11 === 10 ? '' : ($i % 5 < 3 ? 'aisyah' : 'nadia');
+            $min = $wait[$by][$i % count($wait[$by])];
+            $sold = $i % 2 === 0 || $shop;
+            $answered = $sold ? $o->created_at->copy()->subMinutes(8 + $i * 37 % 300) : $o->created_at->copy()->addHours(2);
+            $answered = $answered->min(now()->subHour());
+            $c = Chat::firstOrCreate($shop ? ['market_shop_id' => $shop, 'buyer' => $o->ext_buyer] : ['wa' => '0', 'phone' => $o->phone], ['name' => $o->name, 'ext' => "lama-$o->id"]);
+            foreach ([['buyer', $ask[$i % 6], $answered->copy()->subMinutes($min), null], ['shop', $say[$i % 6], $answered, $by ? $u[$by]->id : null]] as $n => [$from, $text, $at, $who]) {
+                ChatMessage::create(['chat_id' => $c->id, 'ext' => "lama-$o->id-$n", 'user_id' => $who, 'from' => $from, 'kind' => 'text', 'text' => $text, 'status' => 'sent', 'step' => 3, 'sent_at' => $at]);
+            }
+            $c->user_id ??= $by ? $u[$by]->id : null;
+            ChatDesk::settle($c);
+            $c->update(['unread' => 0]);
+            $i++;
+        }
     }
 }

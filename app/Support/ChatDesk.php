@@ -201,7 +201,7 @@ class ChatDesk
         $from = collect([$said, $c->done_at])->filter()->map(fn ($t) => Carbon::parse($t))->max();
         $ask = $all()->where('from', 'buyer')->where('kind', '!=', 'gone')->when($from, fn ($q) => $q->where('sent_at', '>', $from));
         $seen = collect([$from, $c->read_at])->filter()->max();
-        $new = $all()->whereIn('from', ['buyer', 'shop', 'auto'])->latest('sent_at')->latest('id')->first() ?? $all()->where('from', '!=', 'note')->where('kind', '!=', 'give')->latest('sent_at')->latest('id')->first();
+        $new = $all()->whereIn('from', ['buyer', 'shop', 'auto'])->latest('sent_at')->latest('id')->first() ?? $all()->where('from', '!=', 'note')->whereNotIn('kind', ['give', 'done'])->latest('sent_at')->latest('id')->first();
         $c->fill(['waiting_at' => (clone $ask)->min('sent_at'), 'unread' => $seen ? (clone $ask)->where('sent_at', '>', $seen)->count() : $ask->count()]);
         $new && $c->fill(['last_at' => $new->sent_at, 'last_id' => $new->id]);
         $c->byWa() && $c->asked_at = $all()->where('from', 'buyer')->max('sent_at');
@@ -228,8 +228,14 @@ class ChatDesk
     }
 
     /** Selesai tanpa jawapan, contohnya bila pembeli hanya cakap terima kasih. */
-    public static function done(Chat $c, bool $on): void
+    public static function done(Chat $c, bool $on, ?User $by = null): void
     {
+        // Disimpan juga sebagai mesej, sebab done_at hanya ingat yang terakhir dan laporan perlu semuanya.
+        if ($on && $c->waiting_at) {
+            ChatMessage::create(['chat_id' => $c->id, 'user_id' => $by?->id, 'from' => 'system', 'kind' => 'done', 'sent_at' => now()]);
+        } elseif (! $on && $c->done_at) {
+            ChatMessage::where('chat_id', $c->id)->where('kind', 'done')->where('sent_at', '>=', $c->done_at->copy()->subSeconds(2))->delete();
+        }
         $c->done_at = $on ? now() : null;
         self::settle($c);
     }

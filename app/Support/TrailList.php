@@ -115,7 +115,7 @@ class TrailList
 
     private function with(string $src): array
     {
-        return ['log' => [], 'order' => ['order:id,number,name'], 'stock' => ['product:id,name,variant,bundle', 'warehouse:id,name']][$src];
+        return ['log' => [], 'order' => ['order:id,number,name'], 'stock' => ['product:id,name,variant,bundle,photo', 'warehouse:id,name']][$src];
     }
 
     private function fill(Collection $rows): void

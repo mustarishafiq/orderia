@@ -41,7 +41,7 @@
 - **API and webhooks.** Let your own website send orders in and hear when they are paid, packed or shipped. The admin makes the keys, and a guide for the website builder is part of the app at `/docs/api`.
 - **Shopify shops.** Orders come in with the full address, so the shop uses its own couriers and labels. Shipping, tracking, payment, cancellation and stock go back to Shopify by themselves, and anything that could not be sent is shown with the reason and a button to send it again.
 - **WooCommerce plugin.** Orders, payments, tracking and stock stay the same in WordPress and Orderia after pasting one key.
-- **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV.
+- **Reports** for any dates up to a year: sales, profit, products and channels, compared with the period before. Refunds, product cost, courier charges and COD fees are taken off, and every table exports to CSV. The chat report shows how fast each person answers buyers and how many chats become orders.
 - **Returns** by scanning the parcel or typing the order number. Good units go back to stock, damaged and missing ones do not, and refunds are recorded with a reference.
 - **Customers** with past orders and total spent.
 - **Staff access** for admins, sales and store, through one-time invite links.
@@ -540,6 +540,18 @@ Each chat can have one person looking after it, so two people do not answer the 
 - **Mine** lists your own chats. The person button next to it shows how many buyers wait for each person, and for nobody.
 - Admins can tick who gets new chats there. Each new chat goes to the ticked person with the fewest buyers waiting, and a returning buyer stays with the same person.
 - A chat given to you shows up under the bell until you open it. When someone is deactivated or moved to the store, their chats are free again.
+
+### See how chats are answered
+
+**Reports**, **Buyer chats** shows how fast buyers get an answer and how many of them order. The tab appears once a chat channel is connected.
+
+![Chat report with answer times and orders by staff](docs/chats-report.png)
+
+- A wait runs from the buyer's first unanswered message to the first answer by a person. Automatic replies, notes and messages that failed do not count, and neither does a chat marked as done without an answer. Nights and days off are included.
+- **Usual wait** is the middle value, so one very late answer does not hide the rest. Answers later than 8 hours are counted on their own.
+- The first order a buyer places within 7 days after an answer counts as a **chat order**. It goes to whoever answered last before it. WhatsApp buyers are matched by phone number, marketplace buyers by their account.
+- Answers sent from the WhatsApp or marketplace app are listed as **Outside Orderia**, because those do not say who wrote them.
+- Admins see everyone and can export the table to CSV. Sales staff see the shop's totals and their own row.
 
 ### WhatsApp replies
 

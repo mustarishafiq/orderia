@@ -7,7 +7,8 @@
     $hari = fn ($d) => $d->isToday() ? __('Today') : ($d->isYesterday() ? __('Yesterday') : $d->copy()->locale(app()->getLocale())->translatedFormat($d->isCurrentYear() || $d->diffInDays(today()) < 60 ? 'l, j F' : 'l, j F Y'));
 @endphp
 <x-layout :title="__('Activity log')" at="activity">
-<section class="kd ak-a">
+<section class="kd ak-h">
+<div class="ak-a">
     @if ($f['on'])
     <div class="ak-f"><span>{{ __('Changes to :p', ['p' => $any ?? __('this product')]) }}</span><a class="bt" href="{{ route('activity') }}"><x-ico n="semula" />{{ __('Show everything') }}</a></div>
     @else
@@ -22,9 +23,8 @@
         </div>
     </form>
     @endif
-</section>
+</div>
 @forelse ($rows->getCollection()->groupBy(fn ($b) => $b->at->format('Y-m-d')) as $day)
-<section class="kd ak-h">
     <h2>{{ $hari($day[0]->at) }}</h2>
     <ol>
     @foreach ($day as $b)
@@ -32,23 +32,24 @@
     @php($lagi = $b->n - TrailList::SHOW)
     @php($semua = route('activity.show', ['src' => $b->src, 'by' => $b->user_id, 'type' => $b->type ?: null, 'kind' => $b->kind, 'hour' => $b->h] + $q))
     <li>
-        <span class="ak-m"><x-muka :u="$b->user" s="44" /><i class="{{ $w }}"><x-ico :n="$ikon" s="13" /></i></span>
-        <div>
-            <div class="ak-u"><strong>{{ $b->title }}@if ($b->n > 1)<em>{{ number_format($b->n) }}</em>@endif</strong><time datetime="{{ $b->at->toIso8601String() }}">{{ $b->at->format('H:i') }}</time></div>
-            <p>{{ $b->user->name }}@if ($b->note), {{ $b->note }}@endif</p>
+        <i class="ikon-g {{ $w }}"><x-ico :n="$ikon" s="21" /></i>
+        <div class="ak-u"><strong>{{ $b->title }} @if ($b->n > 1)<em>{{ number_format($b->n) }}</em>@endif</strong>
+            <p><x-muka :u="$b->user" s="22" /><span>{{ $b->user->name }}@if ($b->note), {{ $b->note }}@endif</span></p></div>
+        <div @class(['ak-i', 'ak-o' => $b->src === 'order' && $b->n > 1, 'ak-c' => $b->src === 'stock'])>
             @if ($b->src === 'order' && $b->n > 1)
-            <div class="ak-o">@foreach ($b->items as $x)<a class="ln" href="{{ route('orders.show', $x->order_id) }}">#{{ $x->order->number }}</a>@endforeach @if ($lagi > 0)<a class="ln" href="{{ $semua }}">{{ __('and :n more', ['n' => number_format($lagi)]) }}</a>@endif</div>
+            @foreach ($b->items as $x)<a class="ln" href="{{ route('orders.show', $x->order_id) }}">#{{ $x->order->number }}</a>@endforeach
             @else
             @foreach ($b->type === 'login' ? $b->items->unique(fn ($x) => $x->name.$x->ip) : $b->items as $x)<x-log-isi :x="$x" :src="$b->src" :nota="! $b->note" />@endforeach
- @if ($lagi > 0)<a class="ln ak-r" href="{{ $semua }}">{{ __('and :n more', ['n' => number_format($lagi)]) }}</a>@endif
             @endif
+            @if ($lagi > 0)<a class="ln ak-r" href="{{ $semua }}">{{ __('and :n more', ['n' => number_format($lagi)]) }}</a>@endif
         </div>
+        <time datetime="{{ $b->at->toIso8601String() }}">{{ $b->at->format('H:i') }}</time>
     </li>
     @endforeach
     </ol>
-</section>
 @empty
-<section class="kd kosong besar"><x-ico :n="$aktif || $f['search'] !== '' ? 'cari' : 'sejarah'" s="40" /><strong>{{ $aktif || $f['search'] !== '' ? __('Nothing matches in this period.') : __('No activity yet.') }}</strong><p>{{ $aktif || $f['search'] !== '' ? __('Try a longer period or another person.') : __('Changes to prices, stock, orders, staff and settings show up here with the name of who made them.') }}</p></section>
+<div class="kosong besar"><x-ico :n="$aktif || $f['search'] !== '' ? 'cari' : 'sejarah'" s="40" /><strong>{{ $aktif || $f['search'] !== '' ? __('Nothing matches in this period.') : __('No activity yet.') }}</strong><p>{{ $aktif || $f['search'] !== '' ? __('Try a longer period or another person.') : __('Changes to prices, stock, orders, staff and settings show up here with the name of who made them.') }}</p></div>
 @endforelse
+</section>
 {{ $rows->links('pager') }}
 </x-layout>
